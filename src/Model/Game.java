@@ -196,22 +196,26 @@ public class Game {
     // ---------------------------------------------------------------- תור
 
     /**
-     * מטיל את הקובייה של השחקן הנוכחי (FR-15). אם אין מהלך חוקי, התור עובר (או שהשחקן מטיל שוב
-     * אם יצא 6). 6 שלישי ברצף מבוטל והתור עובר (FR-19).
+     * Rolls the step die for the current player (FR-15). If there is no legal move and no extra
+     * roll, the turn passes (FR-19); a 6 with no legal move rolls again (FR-17). A third 6 in a row
+     * is cancelled and the turn passes (FR-18).
      *
-     * @return מה יצא ומה קורה עכשיו
-     * @throws IllegalStateException אם עכשיו לא שלב ההטלה
+     * @return what was rolled and what happens now
+     * @throws IllegalStateException if it is not the roll phase
      */
     public RollResult roll() {
         if (phase != GamePhase.ROLL) {
             throw new IllegalStateException("Not the roll phase: " + phase);
         }
         Player player = getCurrentPlayer();
+        // FR-15: throw the step die once and keep the value for the screen
         int value = die.roll();
         lastRoll = value;
+        // FR-18: count the 6s this player rolled in a row
         sixesInRow = (value == 6) ? sixesInRow + 1 : 0;
 
         RollResult result;
+        // FR-18: a third 6 in a row is cancelled and the turn passes
         if (value == 6 && sixesInRow == 3) {
             legalMoves = Collections.emptyList();
             result = new RollResult(player, value, true, false, false);
@@ -222,13 +226,16 @@ public class Game {
 
         legalMoves = computeLegalMoves(player, value);
         if (!legalMoves.isEmpty()) {
+            // at least one legal move: wait for the player to pick a piece
             phase = GamePhase.MOVE;
             result = new RollResult(player, value, false, true, false);
             fireRolled(result);
         } else if (value == 6) {
+            // FR-17: a 6 with no legal move, so the same player rolls again
             result = new RollResult(player, value, false, false, true);
             fireRolled(result);
         } else {
+            // FR-19: no legal move and no extra roll, so the turn passes
             result = new RollResult(player, value, false, false, false);
             fireRolled(result);
             advanceTurn();
@@ -237,7 +244,10 @@ public class Game {
     }
 
     /**
-     * @return המהלך החוקי של הכלי, או null אם הכלי לא יכול לזוז בתוצאה הנוכחית
+     * Finds the legal move of the piece the player clicked (FR-23). Only pieces with a legal move
+     * are marked on the screen; a click on any other piece gets an explanation instead of a move.
+     *
+     * @return the legal move of this piece, or null if it cannot move with the current roll
      */
     public Move legalMoveFor(Pawn pawn) {
         for (Move m : legalMoves) {
@@ -245,7 +255,8 @@ public class Game {
                 return m;
             }
         }
-        // כמה כלים בטירה: המהלך נשמר לכלי אחד מהם, וכל כלי בטירה מייצג אותו
+        // FR-20: pieces in the castle are all the same, so one exit move is kept for all of them,
+        // and a click on any of them takes a piece out
         if (pawn.isInBase()) {
             for (Move m : legalMoves) {
                 if (m.getPawn().isInBase() && m.getPawn().getOwner() == pawn.getOwner()) {
@@ -257,28 +268,33 @@ public class Game {
     }
 
     /**
-     * מבצע מהלך חוקי (FR-20 עד FR-22): מזיז את הכלי, אוכל כלי יחיד של יריב במשבצת לא מוגנת,
-     * מעדכן סיום ודירוג, ונותן הטלה נוספת אם יצא 6.
+     * Makes a legal move (FR-20 to FR-22): the one piece the player chose moves the whole roll,
+     * a single opponent piece on a square that is not safe is captured, finishing and ranking are
+     * updated, and a 6 gives another roll.
      * <p>
      * אם הכלי נחת על משבצת שאלה, האכילה קורית קודם (FR-39), המשחק עובר לשלב
      * {@link GamePhase#QUESTION} והתור ממשיך רק אחרי {@link #answer(int)}.
      *
-     * @param move אחד מהמהלכים ב-{@link #getLegalMoves()}
-     * @return מה קרה
+     * @param move one of the moves in {@link #getLegalMoves()}
+     * @return what happened
+     * @throws IllegalStateException if it is not the move phase
+     * @throws IllegalArgumentException if the move is not legal (FR-23)
      */
     public MoveResult move(Move move) {
         if (phase != GamePhase.MOVE) {
             throw new IllegalStateException("Not the move phase: " + phase);
         }
+        // FR-23: only a move from the legal list is made; any other move is refused
         if (!legalMoves.contains(move)) {
             throw new IllegalArgumentException("Illegal move: " + move);
         }
         Player player = getCurrentPlayer();
         Pawn pawn = move.getPawn();
+        // FR-21: only this piece moves, and the target was already worked out in computeLegalMoves
         pawn.setPathIndex(move.getTo());
         legalMoves = Collections.emptyList();
 
-        List<Pawn> captured = captureAt(player, squareOf(pawn));
+        List<Pawn> captured = captureAt(pawn);
         Question question = drawQuestion(pawn);
         if (question != null) {
             MoveResult result = new MoveResult(move, captured, false, false, false, false, question);
@@ -291,6 +307,8 @@ public class Game {
         boolean reachedFinish = isFinished(pawn);
         boolean playerFinished = reachedFinish && recordFinish(player);
         boolean gameOver = checkGameOver();
+        // FR-17: a 6 gives another roll, unless the game ended or this player has just finished.
+        // Otherwise the turn passes (FR-19).
         boolean extraTurn = !gameOver && lastRoll == 6 && !player.isDone();
         MoveResult result = new MoveResult(move, captured, reachedFinish, playerFinished, extraTurn, gameOver);
         for (GameListener l : listeners) {
@@ -335,7 +353,7 @@ public class Game {
         List<Pawn> captured = Collections.emptyList();
         Question next = null;
         if (to != from) {
-            captured = captureAt(player, squareOf(pawn));
+            captured = captureAt(pawn);
             next = drawQuestion(pawn);
         }
         if (next != null) {
@@ -359,8 +377,13 @@ public class Game {
     // ---------------------------------------------------------------- עזר
 
     /**
-     * המהלכים החוקיים לתוצאה. מהלכים מלאים קודמים; רק אם אין אף מהלך מלא, כלי שנתקל ב-Double Block
-     * נעצר במשבצת שלפניו (תשובות המתרגלים על Double Block).
+     * The legal moves for this roll (FR-20, FR-21, FR-23). Each move is one piece going the whole
+     * roll along its own path. Only if no piece can do that, a piece that meets a Double Block may
+     * stop on the square before it (FR-35).
+     * <p>
+     * The path of each color is built by {@link BoardBuilder}: it goes clockwise, and at each arrow
+     * of that color it turns into the next inner track (FR-22). So moving is just going forward on
+     * the path, the same way on every level.
      */
     List<Move> computeLegalMoves(Player player, int value) {
         List<Square> path = board.getPath(player.getColor());
@@ -370,8 +393,10 @@ public class Game {
         boolean baseMoveAdded = false;
 
         for (Pawn pawn : player.getPawns()) {
+            // FR-20: a piece in the castle may leave only on a 6, to its start square (#); an
+            // opponent's Double Block on that square keeps it in (FR-36). One exit move is enough.
             if (pawn.isInBase()) {
-                if (value == 6 && !baseMoveAdded && !isBlockedFor(path.get(0), player)) {
+                if (value == 6 && !baseMoveAdded && canLeaveBase(player)) {
                     full.add(new Move(pawn, Pawn.IN_BASE, 0, false));
                     baseMoveAdded = true;
                 }
@@ -379,12 +404,14 @@ public class Game {
             }
             int from = pawn.getPathIndex();
             if (from == finish) {
-                continue;
+                continue; // already home: it does not move any more
             }
+            // FR-21, FR-22: the piece goes forward the whole roll on its own path
             int to = from + value;
             if (to > finish) {
-                continue; // נכנסים לבית רק בתוצאה מדויקת
+                continue; // FR-24: home only with the exact number
             }
+            // FR-33: the piece may not pass or land on an opponent's Double Block
             int blockedAt = -1;
             for (int i = from + 1; i <= to; i++) {
                 if (isBlockedFor(path.get(i), player)) {
@@ -395,21 +422,42 @@ public class Game {
             if (blockedAt < 0) {
                 full.add(new Move(pawn, from, to, false));
             } else if (blockedAt - 1 > from) {
+                // FR-35: stop on the square before the block, if that still moves the piece
                 partial.add(new Move(pawn, from, blockedAt - 1, true));
             }
         }
+        // FR-35: a piece that can move the whole roll must be moved; stopping early is only
+        // allowed when there is no such piece
         return full.isEmpty() ? partial : full;
     }
 
-    /** אוכל כלי יחיד של כל יריב במשבצת, אם היא לא מוגנת. */
-    private List<Pawn> captureAt(Player player, Square target) {
+    /**
+     * אכילה אחרי שכלי נחת על משבצת (FR-29, FR-30, FR-31).
+     * <ul>
+     *   <li>משבצת לא מוגנת: כלי <b>יחיד</b> של יריב חוזר לטירה. שני כלים או יותר של אותו יריב הם
+     *       Double Block ולא נאכלים.</li>
+     *   <li>משבצת מוגנת ({@link Square#isSafe()}): כוכב, # של כל צבע, הפתעה, מסלול בית וסיום. אין אכילה,
+     *       וכלים של שחקנים שונים עומדים בה יחד.</li>
+     *   <li>משבצת חץ ומשבצת שאלה אינן מוגנות, ולכן אכילה חלה עליהן (FR-31).</li>
+     *   <li>אכילה לא נותנת תור נוסף; רק 6 נותן (זה מטופל ב-{@link #move(Move)}).</li>
+     * </ul>
+     * <b>כל סוג תזוזה חייב לקרוא לכאן</b>: מהלך רגיל, יציאה מהטירה, וגם תזוזה אחורה או תזוזה בעקבות
+     * תשובה לשאלה / הפתעה (איטרציה 2). במשבצת שאלה קוראים לכאן <b>לפני</b> הצגת השאלה: קודם אכילה,
+     * אחר כך השאלה.
+     *
+     * @param mover הכלי שזה עתה נחת; המשבצת שלו היא משבצת היעד
+     * @return הכלים שנאכלו (ריק אם לא נאכל אף כלי)
+     * @author Nimer Ziad (Zebra) – Iteration 1, SDP table 2
+     */
+    List<Pawn> captureAt(Pawn mover) {
         List<Pawn> captured = new ArrayList<Pawn>();
-        if (target.isSafe()) {
+        Square target = squareOf(mover);
+        if (target == null || target.isSafe()) {
             return captured;
         }
         Map<Player, List<Pawn>> byOwner = new HashMap<Player, List<Pawn>>();
         for (Pawn other : pawnsAt(target)) {
-            if (other.getOwner() != player) {
+            if (other.getOwner() != mover.getOwner()) {
                 List<Pawn> list = byOwner.get(other.getOwner());
                 if (list == null) {
                     list = new ArrayList<Pawn>();
@@ -511,6 +559,38 @@ public class Game {
         }
     }
 
+    /**
+     * האם כלי של השחקן יכול לצאת עכשיו מהטירה למשבצת ההתחלה (#) שלו, בהנחה שיצא 6 (FR-20).
+     * <p>
+     * זו הנקודה היחידה שמחליטה על יציאה מהטירה. היום היא בודקת רק את FR-36: אי אפשר לצאת כשעל ה-#
+     * יש Double Block של יריב. חוקים נוספים ליציאה (למשל באיטרציות הבאות) נכנסים כאן.
+     *
+     * @param player השחקן שבתור
+     * @return true אם מותר להוציא כלי מהטירה
+     * @author Nimer Ziad (Zebra) – Iteration 1, SDP table 2 (FR-36 check: Wasim)
+     */
+    public boolean canLeaveBase(Player player) {
+        Square start = board.getPath(player.getColor()).get(0);
+        return !isBlockedFor(start, player);
+    }
+
+    /**
+     * @return true אם יש במהלכים החוקיים גם יציאה מהטירה וגם תזוזה של כלי על הלוח, כלומר השחקן
+     *         צריך לבחור (FR-20)
+     */
+    public boolean hasExitAndBoardChoice() {
+        boolean exit = false;
+        boolean onBoard = false;
+        for (Move m : legalMoves) {
+            if (m.getFrom() == Pawn.IN_BASE) {
+                exit = true;
+            } else {
+                onBoard = true;
+            }
+        }
+        return exit && onBoard;
+    }
+
     private boolean allFinished(Player player) {
         for (Pawn pawn : player.getPawns()) {
             if (!isFinished(pawn)) {
@@ -538,6 +618,10 @@ public class Game {
         return false;
     }
 
+    /**
+     * Passes the turn to the next player in entry order (FR-07, FR-19). Players who finished are
+     * skipped, and the new player's 6s are counted from zero (FR-18).
+     */
     private void advanceTurn() {
         sixesInRow = 0;
         legalMoves = Collections.emptyList();
