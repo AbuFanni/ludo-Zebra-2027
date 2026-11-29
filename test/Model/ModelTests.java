@@ -32,6 +32,8 @@ public final class ModelTests {
         run("six gives extra roll", ModelTests::sixGivesExtraRoll);
         run("third six cancelled", ModelTests::thirdSixCancelled);
         run("six without move still rolls again", ModelTests::sixWithoutMoveRollsAgain);
+        DieAndTurnTests.runAll();
+        MovementTests.runAll();
         run("capture sends pawn to base", ModelTests::captureSendsToBase);
         run("no capture on safe square", ModelTests::noCaptureOnSafe);
         run("double block stops opponent", ModelTests::doubleBlockStops);
@@ -46,6 +48,10 @@ public final class ModelTests {
         run("history csv format", ModelTests::historyCsv);
         SetupValidationTests.runAll();
         QuestionTests.runAll();
+        BoardSpecialSquaresTests.runAll();
+        CastleExitTests.runAll();
+        CaptureTests.runAll();
+        DoubleBlockTests.runAll();
         SurpriseTests.runAll();
 
         System.out.println();
