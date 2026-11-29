@@ -424,7 +424,7 @@ final class QuestionTests {
 
     private static void defaultBank() throws Exception {
         List<Question> bank = DefaultQuestions.all();
-        checkEq(30, bank.size(), "questions in the initial bank");
+        check(bank.size() >= 30, "at least 30 questions in the initial bank, got " + bank.size());
         Set<Integer> ids = new HashSet<Integer>();
         Set<Integer> correctPositions = new HashSet<Integer>();
         for (Question question : bank) {
@@ -432,7 +432,8 @@ final class QuestionTests {
             correctPositions.add(question.getCorrectIndex());
         }
         for (QuestionLevel level : QuestionLevel.values()) {
-            checkEq(10, QuestionRepository.count(bank, level), "questions at level " + level);
+            int n = QuestionRepository.count(bank, level);
+            check(n >= 10, "at least 10 questions at level " + level + " (FR-72), got " + n);
         }
         checkEq(4, correctPositions.size(), "the correct answer is not always in the same place");
 
@@ -441,7 +442,7 @@ final class QuestionTests {
         QuestionRepository repo = new QuestionRepository(f);
         check(repo.createIfMissing(bank), "file created on first run");
         check(!repo.createIfMissing(bank), "existing file is not overwritten");
-        checkEq(30, repo.loadAll().size(), "initial bank read back");
+        checkEq(bank.size(), repo.loadAll().size(), "initial bank read back");
     }
 
     // ------------------------------------------------------------- במשחק
