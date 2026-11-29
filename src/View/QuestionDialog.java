@@ -109,8 +109,7 @@ public final class QuestionDialog {
         answers.setOpaque(false);
         for (int i = 0; i < Question.ANSWERS; i++) {
             final int index = i;
-            // סימני RLM שומרים את המספר מימין גם כשהתשובה מתחילה במילה באנגלית
-            buttons[i] = new AnswerButton("‏" + (i + 1) + ".‏  " + question.getAnswers().get(i));
+            buttons[i] = new AnswerButton(i + 1, question.getAnswers().get(i));
             buttons[i].addActionListener(e -> choose(index));
             answers.add(buttons[i]);
         }
@@ -228,6 +227,19 @@ public final class QuestionDialog {
                 + (bold ? "<b>" + safe + "</b>" : safe) + "</div></html>";
     }
 
+    /**
+     * טקסט כפתור התשובה: המספר בתא נפרד מימין והתשובה בתא שלידו, כך שהמספר נשאר מימין גם בתשובה
+     * באנגלית. בלי סימני RLM: ב-Windows, RLM בתוך HTML עם עברית גורם ל-IllegalArgumentException
+     * ("TextHitInfo is out of range") כבר ביצירת הכפתור, החלון לא נפתח והמשחק נתקע בשלב השאלה.
+     */
+    static String answerHtml(int number, String text) {
+        String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return "<html><table cellpadding='0' cellspacing='0'><tr>"
+                + "<td width='" + (TEXT_WIDTH - 30) + "' align='right'>" + safe + "</td>"
+                + "<td width='30' align='right' valign='top'>" + number + ".</td>"
+                + "</tr></table></html>";
+    }
+
     private static void add(JPanel parent, JComponent c) {
         c.setAlignmentX(Component.CENTER_ALIGNMENT);
         parent.add(c);
@@ -242,8 +254,8 @@ public final class QuestionDialog {
 
         private State state = State.OPEN;
 
-        AnswerButton(String text) {
-            super(html(text, false));
+        AnswerButton(int number, String text) {
+            super(answerHtml(number, text));
             setFont(UiTheme.BODY);
             setHorizontalAlignment(RIGHT);
             setFocusPainted(false);
