@@ -299,7 +299,7 @@ public final class SurpriseHandler {
         moved.setPathIndex(to);
         List<Pawn> captured = Collections.emptyList();
         if (to != from) {
-            captured = game.captureAt(moved.getOwner(), game.squareOf(moved));
+            captured = game.captureAt(moved);
             Question next = game.drawQuestion(moved);
             boolean surprise = next == null && draw(moved);
             if (next != null || surprise) {
