@@ -47,6 +47,7 @@ public final class ModelTests {
         run("setup validation", ModelTests::setupValidation);
         run("history csv format", ModelTests::historyCsv);
         SetupValidationTests.runAll();
+        QuestionTests.runAll();
         BoardSpecialSquaresTests.runAll();
         CastleExitTests.runAll();
         CaptureTests.runAll();

@@ -313,6 +313,13 @@ namespace View {
     -Style style
     #paintComponent(Graphics g)
   }
+  class QuestionDialog {
+    -Question question
+    -AnswerButton[] buttons
+    -int chosen
+    +ask(Component parent, Question q, Player answerer) int$
+    -choose(int index)
+  }
 }
 
 namespace Model {
@@ -412,6 +419,9 @@ namespace Model {
     +roll() RollResult
     +legalMoveFor(Pawn pawn) Move
     +move(Move move) MoveResult
+    +answer(int choice) AnswerResult
+    +getPendingQuestion() Question
+    +getQuestionPawn() Pawn
     ~computeLegalMoves(Player player, int value) List~Move~
     ~captureAt(Pawn mover) List~Pawn~
     +canLeaveBase(Player player) boolean
@@ -425,6 +435,7 @@ namespace Model {
     <<interface>>
     +onRolled(RollResult result)
     +onMoved(MoveResult result)
+    +onAnswered(AnswerResult result)
     +onTurnChanged(Player current)
     +onGameOver(List~Player~ ranking)
   }
@@ -432,6 +443,7 @@ namespace Model {
     <<enumeration>>
     ROLL
     MOVE
+    QUESTION
     OVER
   }
   class GameRecord {
@@ -646,18 +658,57 @@ namespace Model {
     +getKind() SquareKind
     +isSafe() boolean
   }
-}
-
-namespace Planned_Iteration2_3 {
   class Question {
-    <<planned>>
+    -int id
+    -QuestionLevel level
     -String text
     -List~String~ answers
     -int correctIndex
-    -QuestionLevel level
-    +isCorrect(int answer) boolean
+    +check(int choice) AnswerCheck
     +getCorrectAnswer() String
   }
+  class AnswerCheck {
+    -Question question
+    -int chosenIndex
+    -boolean correct
+    +getSteps() int
+    +getSignedSteps() int
+  }
+  class AnswerResult {
+    -AnswerCheck check
+    -Pawn pawn
+    -int from
+    -int to
+    -Limit limit
+    -List~Pawn~ captured
+    -Question nextQuestion
+  }
+  class QuestionFactory {
+    <<abstract>>
+    +forLevel(QuestionLevel l) QuestionFactory$
+    #level() QuestionLevel*
+    +create(int id, String text, List~String~ answers, int correct) Question
+  }
+  class EasyQuestionFactory
+  class MediumQuestionFactory
+  class HardQuestionFactory
+  class QuestionDeck {
+    -Map~QuestionLevel,List~Question~~ remaining
+    +next(QuestionLevel l) Question
+  }
+  class QuestionRepository {
+    -File file
+    +loadAll() List~Question~
+    +saveAll(List~Question~ q)
+    +createIfMissing(List~Question~ q) boolean
+  }
+  class QuestionFileException
+  class DefaultQuestions {
+    +all() List~Question~$
+  }
+}
+
+namespace Planned_Iteration2_3 {
   class QuestionBank {
     <<planned>>
     -QuestionBank instance$
@@ -742,11 +793,6 @@ namespace Planned_Iteration2_3 {
     +login(String user, String password) boolean
     +logout()
     +openWizard()
-  }
-  class QuestionDialog {
-    <<planned>>
-    +ask(Question q) int
-    +showResult(boolean correct, String correctAnswer)
   }
   class AdminLoginPanel {
     <<planned>>
@@ -858,6 +904,23 @@ GameSettings --> PlayerColor
 GameSettings ..> Player : creates
 HistoryRepository ..> GameRecord
 HistoryRepository ..> Game
+
+%% ---- Iteration 2: questions (US-7, #18)
+QuestionFactory <|-- EasyQuestionFactory
+QuestionFactory <|-- MediumQuestionFactory
+QuestionFactory <|-- HardQuestionFactory
+QuestionFactory ..> Question : creates
+Question ..> AnswerCheck
+AnswerResult --> AnswerCheck
+QuestionDeck "1" o-- "many" Question
+QuestionRepository ..> QuestionFactory
+QuestionRepository ..> QuestionFileException
+DefaultQuestions ..> QuestionFactory
+Game --> QuestionDeck
+Game ..> AnswerResult
+GameController --> QuestionRepository
+GameController ..> QuestionDialog
+QuestionDialog ..> Question : reads
 
 %% ---- Planned (Iterations 2-3)
 Die <|.. BoostDie
