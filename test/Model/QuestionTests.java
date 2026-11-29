@@ -35,7 +35,7 @@ final class QuestionTests {
         ModelTests.run("T8.03 FR-41 exactly one answer is correct, and the check names it", QuestionTests::oneCorrect);
         ModelTests.run("T8.04 FR-38 answer outside 1-4 is rejected", QuestionTests::choiceRange);
         // Factory Method
-        ModelTests.run("T8.05 Factory Method: one creator per level, questions get its level", QuestionTests::factoryPerLevel);
+        ModelTests.run("T8.05 Factory Method: one creator per level, each makes its own kind of question", QuestionTests::factoryPerLevel);
         ModelTests.run("T8.06 Factory Method rejects broken questions (FR-43, FR-71)", QuestionTests::factoryRejects);
         // בלי חזרות (FR-42)
         ModelTests.run("T8.07 FR-42 no question repeats before all of its level were shown", QuestionTests::noRepeatInRound);
@@ -237,17 +237,27 @@ final class QuestionTests {
 
     private static void factoryPerLevel() {
         Set<Class<?>> creators = new HashSet<Class<?>>();
+        Set<Class<?>> products = new HashSet<Class<?>>();
         for (QuestionLevel level : QuestionLevel.values()) {
             QuestionFactory f = QuestionFactory.forLevel(level);
             check(f == QuestionFactory.forLevel(level), level + " same creator every time");
             creators.add(f.getClass());
             Question question = f.create(7, "  text  ", Arrays.asList(" a ", "b", "c", "d"), 3);
             checkEq(level, question.getLevel(), "level");
+            checkEq(level.getSteps(), question.getSteps(), "steps of the level");
+            products.add(question.getClass());
             checkEq("text", question.getText(), "text trimmed");
             checkEq("a", question.getAnswers().get(0), "answer trimmed");
             checkEq("d", question.getCorrectAnswer(), "correct answer");
         }
         checkEq(3, creators.size(), "a different creator for each level");
+        checkEq(3, products.size(), "each creator makes its own kind of question");
+        check(QuestionFactory.forLevel(QuestionLevel.EASY).create(1, "t", Arrays.asList("a", "b", "c", "d"), 0)
+                instanceof EasyQuestion, "easy creator makes an EasyQuestion");
+        check(QuestionFactory.forLevel(QuestionLevel.MEDIUM).create(1, "t", Arrays.asList("a", "b", "c", "d"), 0)
+                instanceof MediumQuestion, "medium creator makes a MediumQuestion");
+        check(QuestionFactory.forLevel(QuestionLevel.HARD).create(1, "t", Arrays.asList("a", "b", "c", "d"), 0)
+                instanceof HardQuestion, "hard creator makes a HardQuestion");
     }
 
     private static void factoryRejects() {
