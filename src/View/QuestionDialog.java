@@ -92,6 +92,8 @@ public final class QuestionDialog {
         add(root, header);
         root.add(Box.createVerticalStrut(16));
 
+        // שאלה באנגלית מוצגת משמאל לימין, כדי שסימן השאלה והמילים יישארו במקומם
+        boolean ltr = !hasHebrew(question.getText());
         JTextArea text = new JTextArea(question.getText());
         text.setEditable(false);
         text.setFocusable(false);
@@ -110,7 +112,9 @@ public final class QuestionDialog {
         for (int i = 0; i < Question.ANSWERS; i++) {
             final int index = i;
             // סימני RLM שומרים את המספר מימין גם כשהתשובה מתחילה במילה באנגלית
-            buttons[i] = new AnswerButton("‏" + (i + 1) + ".‏  " + question.getAnswers().get(i));
+            String answer = question.getAnswers().get(i);
+            buttons[i] = ltr ? new AnswerButton((i + 1) + ".  " + answer, true)
+                    : new AnswerButton("‏" + (i + 1) + ".‏  " + answer, false);
             buttons[i].addActionListener(e -> choose(index));
             answers.add(buttons[i]);
         }
@@ -129,6 +133,9 @@ public final class QuestionDialog {
         add(root, bottom);
 
         root.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        if (ltr) {
+            text.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        }
         dialog.setContentPane(root);
         dialog.getRootPane().setDefaultButton(null);
         dialog.pack();
@@ -223,9 +230,24 @@ public final class QuestionDialog {
     }
 
     private static String html(String text, boolean bold) {
+        return html(text, bold, false);
+    }
+
+    /** @param ltr true לטקסט באנגלית: משמאל לימין ומיושר לשמאל */
+    private static String html(String text, boolean bold, boolean ltr) {
         String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        return "<html><div dir='rtl' style='width:" + TEXT_WIDTH + "px;text-align:right'>"
-                + (bold ? "<b>" + safe + "</b>" : safe) + "</div></html>";
+        return "<html><div dir='" + (ltr ? "ltr" : "rtl") + "' style='width:" + TEXT_WIDTH + "px;text-align:"
+                + (ltr ? "left" : "right") + "'>" + (bold ? "<b>" + safe + "</b>" : safe) + "</div></html>";
+    }
+
+    /** @return true אם בטקסט יש לפחות אות עברית אחת */
+    static boolean hasHebrew(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            if (Character.UnicodeBlock.of(text.charAt(i)) == Character.UnicodeBlock.HEBREW) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void add(JPanel parent, JComponent c) {
@@ -242,10 +264,10 @@ public final class QuestionDialog {
 
         private State state = State.OPEN;
 
-        AnswerButton(String text) {
-            super(html(text, false));
+        AnswerButton(String text, boolean ltr) {
+            super(html(text, false, ltr));
             setFont(UiTheme.BODY);
-            setHorizontalAlignment(RIGHT);
+            setHorizontalAlignment(ltr ? LEFT : RIGHT);
             setFocusPainted(false);
             setContentAreaFilled(false);
             setBorderPainted(false);

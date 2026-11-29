@@ -7,8 +7,9 @@ import java.util.Set;
 /**
  * Factory Method: יוצר שאלות לפי רמה (SDP 6.2).
  * <p>
- * לכל רמה יש יוצר משלה ({@link #forLevel(QuestionLevel)}), והמתודה {@link #create} בודקת את השאלה
- * באותו אופן לכל הרמות לפני שהיא נוצרת. מי שקורא שאלות (הקובץ, המאגר ההתחלתי, ובאיטרציה 3 אשף
+ * לכל רמה יש יוצר משלה ({@link #forLevel(QuestionLevel)}). המתודה {@link #create} בודקת את השאלה
+ * באותו אופן לכל הרמות, ואז קוראת ל-Factory Method {@link #newQuestion}, שכל יוצר מממש כדי ליצור את
+ * סוג השאלה שלו: {@link EasyQuestion}, {@link MediumQuestion} או {@link HardQuestion}. מי שקורא שאלות (הקובץ, המאגר ההתחלתי, ובאיטרציה 3 אשף
  * המנהל) לא יוצר {@link Question} בעצמו, ולכן אי אפשר שתגיע למשחק שאלה פגומה (FR-43, FR-71).
  * הוספת רמה חדשה משנה רק את {@link QuestionLevel} ואת היוצר שלה.
  *
@@ -37,8 +38,11 @@ public abstract class QuestionFactory {
         }
     }
 
-    /** Factory Method: הרמה של השאלות שהיוצר הזה יוצר. */
-    protected abstract QuestionLevel level();
+    /**
+     * Factory Method: יוצר את סוג השאלה של היוצר הזה. נקרא רק מ-{@link #create}, אחרי שהנתונים נבדקו
+     * ונוקו.
+     */
+    protected abstract Question newQuestion(int id, String text, String[] answers, int correctIndex);
 
     /**
      * יוצר שאלה ברמה של היוצר, אחרי בדיקה שהיא תקינה.
@@ -69,7 +73,7 @@ public abstract class QuestionFactory {
         if (correctIndex < 0 || correctIndex >= Question.ANSWERS) {
             throw new IllegalArgumentException("התשובה הנכונה חייבת להיות 1 עד 4");
         }
-        return new Question(id, level(), cleanText, clean, correctIndex);
+        return newQuestion(id, cleanText, clean, correctIndex);
     }
 
     /** מוריד רווחים מהקצוות ובודק שהשדה לא ריק ושאין בו טאב או ירידת שורה (שמפרידים בקובץ). */
@@ -86,24 +90,24 @@ public abstract class QuestionFactory {
     /** יוצר שאלות קלות: תשובה נכונה מקדמת צעד אחד. */
     static final class EasyQuestionFactory extends QuestionFactory {
         @Override
-        protected QuestionLevel level() {
-            return QuestionLevel.EASY;
+        protected Question newQuestion(int id, String text, String[] answers, int correctIndex) {
+            return new EasyQuestion(id, text, answers, correctIndex);
         }
     }
 
     /** יוצר שאלות בינוניות: 2 צעדים. */
     static final class MediumQuestionFactory extends QuestionFactory {
         @Override
-        protected QuestionLevel level() {
-            return QuestionLevel.MEDIUM;
+        protected Question newQuestion(int id, String text, String[] answers, int correctIndex) {
+            return new MediumQuestion(id, text, answers, correctIndex);
         }
     }
 
     /** יוצר שאלות קשות: 3 צעדים. */
     static final class HardQuestionFactory extends QuestionFactory {
         @Override
-        protected QuestionLevel level() {
-            return QuestionLevel.HARD;
+        protected Question newQuestion(int id, String text, String[] answers, int correctIndex) {
+            return new HardQuestion(id, text, answers, correctIndex);
         }
     }
 }

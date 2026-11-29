@@ -674,14 +674,19 @@ namespace Model {
     +isSafe() boolean
   }
   class Question {
+    <<abstract>>
     -int id
-    -QuestionLevel level
     -String text
     -List~String~ answers
     -int correctIndex
+    +getLevel() QuestionLevel*
+    +getSteps() int
     +check(int choice) AnswerCheck
     +getCorrectAnswer() String
   }
+  class EasyQuestion
+  class MediumQuestion
+  class HardQuestion
   class AnswerCheck {
     -Question question
     -int chosenIndex
@@ -701,7 +706,7 @@ namespace Model {
   class QuestionFactory {
     <<abstract>>
     +forLevel(QuestionLevel l) QuestionFactory$
-    #level() QuestionLevel*
+    #newQuestion(int id, String text, String[] answers, int correct) Question*
     +create(int id, String text, List~String~ answers, int correct) Question
   }
   class EasyQuestionFactory
@@ -929,6 +934,12 @@ HistoryRepository ..> Game
 QuestionFactory <|-- EasyQuestionFactory
 QuestionFactory <|-- MediumQuestionFactory
 QuestionFactory <|-- HardQuestionFactory
+Question <|-- EasyQuestion
+Question <|-- MediumQuestion
+Question <|-- HardQuestion
+EasyQuestionFactory ..> EasyQuestion : creates
+MediumQuestionFactory ..> MediumQuestion : creates
+HardQuestionFactory ..> HardQuestion : creates
 QuestionFactory ..> Question : creates
 Question ..> AnswerCheck
 AnswerResult --> AnswerCheck
