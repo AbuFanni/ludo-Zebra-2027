@@ -52,6 +52,7 @@ public final class ModelTests {
         CastleExitTests.runAll();
         CaptureTests.runAll();
         DoubleBlockTests.runAll();
+        SurpriseTests.runAll();
 
         System.out.println();
         System.out.println(passed + " passed, " + failures.size() + " failed");
