@@ -48,6 +48,7 @@ namespace Controller {
     +showSetup()
     +showHistory()
     +startGame(GameSettings settings)
+    +showGameOver(List~Player~ ranking, String duration, String difficulty, String note)
     +requestLeaveGame()
     -confirmLeaveGame() boolean
     +requestQuit()
@@ -313,6 +314,22 @@ namespace View {
     -Style style
     #paintComponent(Graphics g)
   }
+  class QuestionDialog {
+    -Question question
+    -AnswerButton[] buttons
+    -int chosen
+    +ask(Component parent, Question q, Player answerer) int$
+    -choose(int index)
+  }
+  class SurpriseDialog {
+    +show(Component parent, SurpriseEvent e, Pawn p, Map opponents, Actions a) SurpriseResult$
+    +describe(SurpriseResult r) String$
+  }
+  class GameOverPanel {
+    +showResults(List~Player~ ranking, String duration, String difficulty, String note)
+    +getNewGameButton() JButton
+    +getMenuButton() JButton
+  }
 }
 
 namespace Model {
@@ -412,6 +429,10 @@ namespace Model {
     +roll() RollResult
     +legalMoveFor(Pawn pawn) Move
     +move(Move move) MoveResult
+    +answer(int choice) AnswerResult
+    +getPendingQuestion() Question
+    +getQuestionPawn() Pawn
+    +getSurprises() SurpriseHandler
     ~computeLegalMoves(Player player, int value) List~Move~
     ~captureAt(Pawn mover) List~Pawn~
     +canLeaveBase(Player player) boolean
@@ -425,6 +446,10 @@ namespace Model {
     <<interface>>
     +onRolled(RollResult result)
     +onMoved(MoveResult result)
+    +onAnswered(AnswerResult result)
+    +onSurprise(SurpriseEvent event, Pawn pawn)
+    +onSurpriseResolved(SurpriseResult result)
+    +onTurnSkipped(Player player)
     +onTurnChanged(Player current)
     +onGameOver(List~Player~ ranking)
   }
@@ -432,6 +457,8 @@ namespace Model {
     <<enumeration>>
     ROLL
     MOVE
+    QUESTION
+    SURPRISE
     OVER
   }
   class GameRecord {
@@ -646,18 +673,96 @@ namespace Model {
     +getKind() SquareKind
     +isSafe() boolean
   }
-}
-
-namespace Planned_Iteration2_3 {
   class Question {
-    <<planned>>
+    -int id
+    -QuestionLevel level
     -String text
     -List~String~ answers
     -int correctIndex
-    -QuestionLevel level
-    +isCorrect(int answer) boolean
+    +check(int choice) AnswerCheck
     +getCorrectAnswer() String
   }
+  class AnswerCheck {
+    -Question question
+    -int chosenIndex
+    -boolean correct
+    +getSteps() int
+    +getSignedSteps() int
+  }
+  class AnswerResult {
+    -AnswerCheck check
+    -Pawn pawn
+    -int from
+    -int to
+    -Limit limit
+    -List~Pawn~ captured
+    -Question nextQuestion
+  }
+  class QuestionFactory {
+    <<abstract>>
+    +forLevel(QuestionLevel l) QuestionFactory$
+    #level() QuestionLevel*
+    +create(int id, String text, List~String~ answers, int correct) Question
+  }
+  class EasyQuestionFactory
+  class MediumQuestionFactory
+  class HardQuestionFactory
+  class QuestionDeck {
+    -Map~QuestionLevel,List~Question~~ remaining
+    +next(QuestionLevel l) Question
+  }
+  class QuestionRepository {
+    -File file
+    +loadAll() List~Question~
+    +saveAll(List~Question~ q)
+    +createIfMissing(List~Question~ q) boolean
+  }
+  class QuestionFileException
+  class DefaultQuestions {
+    +all() List~Question~$
+  }
+  class SurpriseEvent {
+    <<enumeration>>
+    JUMP_TO_FINISH
+    MOVE_OPPONENT
+    BACK_TO_BASE
+    BACK_THREE
+    LOSE_NEXT_TURN
+    ULTRA_BOOST
+    +getPercent() int
+  }
+  class SurpriseHandler {
+    -SurpriseDeck deck
+    -Set~Player~ skipNextTurn
+    +resolveSurprise() SurpriseResult
+    +moveOpponent(Pawn target) SurpriseResult
+    +rollUltraBoost() SurpriseResult
+    +surpriseOpponents() List~Player~
+    +surpriseTargets(Player p) List~Pawn~
+    +getPendingSurprise() SurpriseEvent
+    ~draw(Pawn p) boolean
+    ~extraRollDue(int lastRoll) boolean
+    ~skipsTurn(Player p) boolean
+  }
+  class SurpriseDeck {
+    -Drawer drawer
+    -Die ultraBoost
+    +draw() SurpriseEvent
+    +rollUltraBoost() int
+    +drawWeighted(Random r) SurpriseEvent$
+  }
+  class SurpriseResult {
+    -SurpriseEvent event
+    -Pawn movedPawn
+    -int from
+    -int to
+    -List~Pawn~ captured
+    +isExtraTurn() boolean
+    +isContinues() boolean
+  }
+}
+
+namespace Planned_Iteration2_3 {
   class QuestionBank {
     <<planned>>
     -QuestionBank instance$
@@ -681,40 +786,6 @@ namespace Planned_Iteration2_3 {
     <<planned>>
     -Random random
     +roll() int
-  }
-  class SurpriseEvent {
-    <<interface>>
-    +apply(Game game, Pawn pawn)*
-    +getMessage() String*
-  }
-  class SurpriseFactory {
-    <<planned>>
-    -Random random
-    +createRandom() SurpriseEvent
-  }
-  class JumpToFinishEvent {
-    <<planned>>
-    +apply(Game game, Pawn pawn)
-  }
-  class MoveOpponentEvent {
-    <<planned>>
-    +apply(Game game, Pawn pawn)
-  }
-  class BackToCastleEvent {
-    <<planned>>
-    +apply(Game game, Pawn pawn)
-  }
-  class BackThreeStepsEvent {
-    <<planned>>
-    +apply(Game game, Pawn pawn)
-  }
-  class LoseNextTurnEvent {
-    <<planned>>
-    +apply(Game game, Pawn pawn)
-  }
-  class UltraBoostRollEvent {
-    <<planned>>
-    +apply(Game game, Pawn pawn)
   }
   class AdminAccount {
     <<planned>>
@@ -742,11 +813,6 @@ namespace Planned_Iteration2_3 {
     +login(String user, String password) boolean
     +logout()
     +openWizard()
-  }
-  class QuestionDialog {
-    <<planned>>
-    +ask(Question q) int
-    +showResult(boolean correct, String correctAnswer)
   }
   class AdminLoginPanel {
     <<planned>>
@@ -859,21 +925,41 @@ GameSettings ..> Player : creates
 HistoryRepository ..> GameRecord
 HistoryRepository ..> Game
 
+%% ---- Iteration 2: questions (US-7, #18)
+QuestionFactory <|-- EasyQuestionFactory
+QuestionFactory <|-- MediumQuestionFactory
+QuestionFactory <|-- HardQuestionFactory
+QuestionFactory ..> Question : creates
+Question ..> AnswerCheck
+AnswerResult --> AnswerCheck
+QuestionDeck "1" o-- "many" Question
+QuestionRepository ..> QuestionFactory
+QuestionRepository ..> QuestionFileException
+DefaultQuestions ..> QuestionFactory
+Game --> QuestionDeck
+Game ..> AnswerResult
+GameController --> QuestionRepository
+GameController ..> QuestionDialog
+QuestionDialog ..> Question : reads
+
+%% ---- Iteration 2: surprises and the end screen (US-8, US-9, #19)
+Game *-- SurpriseHandler
+SurpriseHandler --> SurpriseDeck
+SurpriseHandler ..> Game : uses capture, back moves, questions
+SurpriseDeck ..> SurpriseEvent
+Game ..> SurpriseResult
+SurpriseResult --> SurpriseEvent
+GameController ..> SurpriseDialog
+SurpriseDialog ..> SurpriseResult : reads
+MainFrame *-- GameOverPanel
+MainController ..> GameOverPanel : fills
+
 %% ---- Planned (Iterations 2-3)
 Die <|.. BoostDie
 Die <|.. UltraBoostDie
 QuestionBank "1" o-- "many" Question
 Question --> QuestionLevel
-SurpriseFactory ..> SurpriseEvent : creates
-SurpriseEvent <|.. JumpToFinishEvent
-SurpriseEvent <|.. MoveOpponentEvent
-SurpriseEvent <|.. BackToCastleEvent
-SurpriseEvent <|.. BackThreeStepsEvent
-SurpriseEvent <|.. LoseNextTurnEvent
-SurpriseEvent <|.. UltraBoostRollEvent
-SurpriseEvent ..> Game : changes
 GameController --> QuestionController
-GameController ..> SurpriseFactory
 QuestionController --> QuestionBank
 QuestionController --> QuestionDialog
 MainController *-- AdminController

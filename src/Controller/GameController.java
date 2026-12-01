@@ -1,9 +1,15 @@
 package Controller;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+
+import Model.AnswerCheck;
+import Model.AnswerResult;
 
 import Model.Board;
 import Model.BoardBuilder;
@@ -17,15 +23,26 @@ import Model.Move;
 import Model.MoveResult;
 import Model.Pawn;
 import Model.Player;
+import Model.Question;
+import Model.QuestionDeck;
+import Model.QuestionFileException;
+import Model.QuestionRepository;
 import Model.RollResult;
 import Model.StepDie;
+import Model.SurpriseDeck;
+import Model.SurpriseEvent;
+import Model.SurpriseHandler;
+import Model.SurpriseResult;
 import View.Dialogs;
 import View.GameScreenPanel;
 import View.MainFrame;
+import View.QuestionDialog;
+import View.SurpriseDialog;
 
 /**
  * מחבר בין מסך המשחק למודל: הטלת קובייה, בחירת כלי, השעון, יומן הפעולות ושמירת ההיסטוריה בסוף
- * (FR-12, FR-13, FR-15, FR-19 עד FR-23).
+ * (FR-12, FR-13, FR-15, FR-19 עד FR-23), שאלות על משבצת {@code ?} (FR-38 עד FR-43), הפתעות על
+ * משבצת {@code !} (FR-44 עד FR-52) ומסך הסיום (FR-53, FR-54).
  * <p>
  * במקור ({@code GamePanel} ו-{@code Gameplay} בפרויקט Ludo-Griniaris-Game) המאזינים של הכפתורים
  * הכילו את החוקים עצמם. כאן ה-Controller רק מעביר את הפעולה למודל ומעדכן את המסך לפי
@@ -36,15 +53,21 @@ public class GameController implements GameListener {
     private final MainFrame frame;
     private final GameScreenPanel view;
     private final HistoryRepository history;
+    private final QuestionRepository questions;
     private final MainController main;
     private final Random random = new Random();
     private final Timer clock;
     private Game game;
+    private boolean asking;
+    /** הודעת סיום המשחק, אם המשחק נגמר בזמן שחלון שאלה פתוח; מוצגת אחרי שהוא נסגר. */
+    private Runnable gameOverAfterQuestion;
 
-    public GameController(MainFrame frame, GameScreenPanel view, HistoryRepository history, MainController main) {
+    public GameController(MainFrame frame, GameScreenPanel view, HistoryRepository history,
+                          QuestionRepository questions, MainController main) {
         this.frame = frame;
         this.view = view;
         this.history = history;
+        this.questions = questions;
         this.main = main;
         this.clock = new Timer(1000, e -> updateClock());
     }
@@ -58,12 +81,29 @@ public class GameController implements GameListener {
         return game != null && !game.isOver();
     }
 
-    /** מתחיל משחק חדש עם לוח חדש לרמה (המשבצות המיוחדות מוגרלות מחדש). */
-    public void start(GameSettings settings) {
+    /**
+     * מתחיל משחק חדש עם לוח חדש לרמה (המשבצות המיוחדות מוגרלות מחדש). השאלות נקראות מהקובץ בכל
+     * משחק, כך ששינויים במאגר חלים מהמשחק הבא (FR-73).
+     *
+     * @return false אם המשחק לא התחיל, כי קובץ השאלות חסר או פגום ברמה בינונית או קשה (FR-43)
+     */
+    public boolean start(GameSettings settings) {
+        QuestionDeck deck = null;
+        if (settings.getDifficulty().getQuestionsPerLevel() > 0) {
+            try {
+                deck = new QuestionDeck(questions.loadAll(), random);
+            } catch (QuestionFileException e) {
+                Dialogs.error(frame, "קובץ השאלות",
+                        e.getMessage() + "\nאי אפשר להתחיל משחק ברמה " + settings.getDifficulty().getHebrewName()
+                                + ". אפשר לשחק ברמה קלה, שאין בה שאלות.");
+                return false;
+            }
+        }
         stop();
         Board board = BoardBuilder.build(settings.getDifficulty(), random);
         List<Player> players = settings.createPlayers();
-        game = new Game(board, players, new StepDie(random), System::currentTimeMillis);
+        game = new Game(board, players, new StepDie(random), System::currentTimeMillis, deck,
+                new SurpriseDeck(random));
         game.addListener(this);
         view.showGame(game);
         view.appendLog("המשחק התחיל ברמה " + settings.getDifficulty().getHebrewName()
@@ -72,6 +112,7 @@ public class GameController implements GameListener {
         view.setHint("לחצו על \"הטל קובייה\"");
         updateClock();
         clock.start();
+        return true;
     }
 
     /** עוצר את המשחק הנוכחי (יציאה לתפריט). */
@@ -104,7 +145,9 @@ public class GameController implements GameListener {
     }
 
     private String reasonCannotMove(Pawn pawn) {
-        int roll = game.getLastRoll();
+        // אחרי הטלת UltraBoost של הפתעה זזים לפי הצעדים שלה (FR-51)
+        int special = game.getSurprises().getSpecialSteps();
+        int roll = special >= 0 ? special : game.getLastRoll();
         if (pawn.isInBase()) {
             return roll == 6 ? "משבצת ההתחלה חסומה ב-Double Block" : "יוצאים מהטירה רק ב-6";
         }
@@ -176,6 +219,147 @@ public class GameController implements GameListener {
             view.setRollEnabled(true);
             view.setHint("יצא 6: הטילו שוב");
         }
+        if (r.getQuestion() != null) {
+            announceQuestion(p, r.getQuestion());
+        }
+        view.updatePlayers(game);
+        view.getBoardPanel().repaint();
+    }
+
+    // ------------------------------------------------------------ שאלות
+
+    private void announceQuestion(Player p, Question q) {
+        view.appendLog(p.getName() + " נחת על משבצת שאלה " + q.getLevel().getHebrewName() + ".");
+        view.setRollEnabled(false);
+        view.setHint("ענו על השאלה");
+        if (!asking) {
+            // אחרי שהמסך מתעדכן, כדי שרואים איפה הכלי נחת
+            SwingUtilities.invokeLater(this::askPendingQuestions);
+        }
+    }
+
+    // ------------------------------------------------------------ הפתעות
+
+    @Override
+    public void onSurprise(SurpriseEvent event, Pawn pawn) {
+        view.appendLog(pawn.getOwner().getName() + " נחת על משבצת הפתעה: " + event.getHebrewName() + "!");
+        view.setRollEnabled(false);
+        view.setHint("הפתעה!");
+        view.getBoardPanel().repaint();
+        if (!asking) {
+            SwingUtilities.invokeLater(this::askPendingQuestions);
+        }
+    }
+
+    /** מציג את חלון ההפתעה (FR-44) ומעביר לו את הפעולות במשחק. */
+    private void showSurprise() {
+        final SurpriseHandler current = game.getSurprises();
+        Map<Player, List<Pawn>> opponents = new LinkedHashMap<Player, List<Pawn>>();
+        for (Player p : current.surpriseOpponents()) {
+            opponents.put(p, current.surpriseTargets(p));
+        }
+        SurpriseDialog.show(frame, current.getPendingSurprise(), current.getSurprisePawn(), opponents,
+                new SurpriseDialog.Actions() {
+                    @Override
+                    public SurpriseResult resolve() {
+                        return current.resolveSurprise();
+                    }
+
+                    @Override
+                    public SurpriseResult moveOpponent(Pawn target) {
+                        return current.moveOpponent(target);
+                    }
+
+                    @Override
+                    public SurpriseResult rollUltraBoost() {
+                        return current.rollUltraBoost();
+                    }
+                });
+    }
+
+    @Override
+    public void onSurpriseResolved(SurpriseResult r) {
+        if (r.getStepRoll() > 0) {
+            view.showDice(r.getStepRoll());
+        }
+        view.appendLog(SurpriseDialog.describe(r));
+        Player owner = r.getPawn().getOwner();
+        if (r.hasMoves()) {
+            view.setRollEnabled(false);
+            view.setHint(owner.getName() + ": בחרו כלי מסומן (" + r.getUltraBoostSteps() + " צעדים"
+                    + (r.getStepRoll() == 6 ? ", או הוצאה מהטירה" : "") + ")");
+        } else if (r.isContinues() && game != null && game.getPhase() == GamePhase.QUESTION) {
+            announceQuestion(game.getQuestionPawn().getOwner(), game.getPendingQuestion());
+        } else if (r.isExtraTurn()) {
+            view.setRollEnabled(true);
+            view.setHint("יצא 6: הטילו שוב");
+        }
+        view.updatePlayers(game);
+        view.getBoardPanel().repaint();
+    }
+
+    @Override
+    public void onTurnSkipped(Player player) {
+        view.appendLog(player.getName() + " מפסיד את התור הזה (הפתעה).");
+    }
+
+    /**
+     * מציג את השאלה שמחכה, ושולח את התשובה למודל. אם הכלי נחת על עוד משבצת שאלה, שואלים שוב באותו
+     * תור (FR-27).
+     */
+    private void askPendingQuestions() {
+        if (asking) {
+            return;
+        }
+        asking = true;
+        try {
+            while (game != null && (game.getPhase() == GamePhase.QUESTION || game.getPhase() == GamePhase.SURPRISE)) {
+                if (game.getPhase() == GamePhase.SURPRISE) {
+                    showSurprise(); // FR-27: גם הפתעה אחרי שאלה, או שאלה אחרי הפתעה, באותו תור
+                    continue;
+                }
+                Question q = game.getPendingQuestion();
+                Player answerer = game.getQuestionPawn().getOwner();
+                final Game current = game;
+                QuestionDialog.ask(frame, q, answerer, current::answer);
+            }
+        } finally {
+            asking = false;
+        }
+        if (gameOverAfterQuestion != null) {
+            Runnable show = gameOverAfterQuestion;
+            gameOverAfterQuestion = null;
+            SwingUtilities.invokeLater(show);
+        }
+    }
+
+    @Override
+    public void onAnswered(AnswerResult r) {
+        AnswerCheck check = r.getCheck();
+        Player p = r.getPawn().getOwner();
+        String level = check.getQuestion().getLevel().getHebrewName();
+        if (check.isCorrect()) {
+            view.appendLog(p.getName() + " ענה נכון על שאלה " + level + ".");
+        } else {
+            view.appendLog(p.getName() + " טעה בשאלה " + level + ". התשובה הנכונה: " + check.getCorrectAnswer() + ".");
+        }
+        view.appendLog(QuestionDialog.describeMove(r));
+        for (Pawn eaten : r.getCaptured()) {
+            view.appendLog(p.getName() + " אכל כלי של " + eaten.getOwner().getName() + ", והוא חזר לטירה.");
+        }
+        if (r.isReachedFinish()) {
+            view.appendLog("כלי של " + p.getName() + " הגיע לבית.");
+        }
+        if (r.isPlayerFinished()) {
+            view.appendLog(p.getName() + " סיים במקום " + p.getPlace() + "!");
+        }
+        if (r.getNextQuestion() != null) {
+            announceQuestion(p, r.getNextQuestion());
+        } else if (r.isExtraTurn()) {
+            view.appendLog("יצא 6: " + p.getName() + " מטיל שוב.");
+            view.setRollEnabled(true);
+            view.setHint("יצא 6: הטילו שוב");
+        }
         view.updatePlayers(game);
         view.getBoardPanel().repaint();
     }
@@ -194,22 +378,28 @@ public class GameController implements GameListener {
         updateClock();
         view.setRollEnabled(false);
         view.updatePlayers(game);
-        StringBuilder sb = new StringBuilder("המשחק נגמר!\n\n");
-        for (Player p : ranking) {
-            sb.append("מקום ").append(p.getPlace()).append(": ").append(p.getName()).append('\n');
-        }
-        sb.append("\nמשך המשחק: ").append(HistoryRepository.formatDuration(game.getElapsedMillis()));
+        view.appendLog("המשחק נגמר: " + ranking.get(ranking.size() - 1).getName() + " נשאר אחרון.");
+        final List<Player> places = ranking;
+        final String duration = HistoryRepository.formatDuration(game.getElapsedMillis());
+        final String difficulty = game.getBoard().getDifficulty().getHebrewName();
+        String note;
         try {
             GameRecord rec = history.save(game);
-            sb.append("\nנשמר בהיסטוריה כמשחק מס' ").append(rec.getGameId()).append('.');
+            note = "נשמר בהיסטוריה כמשחק מס' " + rec.getGameId() + ".";
         } catch (IOException e) {
-            sb.append("\nלא הצלחנו לשמור את המשחק בהיסטוריה: ").append(e.getMessage());
+            note = "לא הצלחנו לשמור את המשחק בהיסטוריה: " + e.getMessage();
         }
-        final String message = sb.toString();
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            Dialogs.info(frame, "סיום משחק", message);
+        final String saveNote = note;
+        // מסך הסיום (FR-54): המקומות, הזמן והרמה, עם "משחק חדש" ו"לתפריט"
+        Runnable show = () -> {
             stop();
-            main.showHistory();
-        });
+            main.showGameOver(places, duration, difficulty, saveNote);
+        };
+        if (asking) {
+            // המשחק נגמר מתשובה לשאלה: ההודעה מחכה עד שחלון השאלה נסגר, ולא נפתחת מעליו
+            gameOverAfterQuestion = show;
+        } else {
+            SwingUtilities.invokeLater(show);
+        }
     }
 }

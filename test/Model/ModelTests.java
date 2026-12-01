@@ -49,10 +49,12 @@ public final class ModelTests {
         run("setup validation", ModelTests::setupValidation);
         run("history csv format", ModelTests::historyCsv);
         SetupValidationTests.runAll();
+        QuestionTests.runAll();
         BoardSpecialSquaresTests.runAll();
         CastleExitTests.runAll();
         CaptureTests.runAll();
         DoubleBlockTests.runAll();
+        SurpriseTests.runAll();
 
         System.out.println();
         System.out.println(passed + " passed, " + failures.size() + " failed");
