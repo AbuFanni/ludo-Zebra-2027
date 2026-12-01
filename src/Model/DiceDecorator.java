@@ -41,6 +41,12 @@ public abstract class DiceDecorator implements DiceSet {
         return base.withMultiplierDie(n);
     }
 
+    /** The step die of the wrapped dice: a decorator only adds its own die. */
+    @Override
+    public final Die stepDie() {
+        return inner.stepDie();
+    }
+
     /** @return the dice this decorator wraps */
     public DiceSet getInner() {
         return inner;

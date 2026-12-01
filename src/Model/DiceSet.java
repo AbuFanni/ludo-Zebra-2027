@@ -26,6 +26,12 @@ public interface DiceSet {
     DiceRoll roll();
 
     /**
+     * The step die inside this set, without any multiplier die. A surprise event throws it alone
+     * ("move an opponent's piece", FR-46) or with its own UltraBoost die (FR-51).
+     */
+    Die stepDie();
+
+    /**
      * The dice of a level, as {@link Difficulty#getMultiplierFaces()} says: the plain dice on the
      * easy level, wrapped with a Boost die on the medium level, or with an UltraBoost die on the
      * hard level.

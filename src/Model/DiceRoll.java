@@ -18,11 +18,14 @@ public final class DiceRoll {
     /** Value of {@link #getMultiplierDie()} when the level has no multiplier die. */
     public static final int NO_MULTIPLIER_DIE = 0;
 
+    /** The result of the step die that the rules of 6 are about (FR-17, FR-18, FR-20). */
+    public static final int SIX = 6;
+
     private final int step;
     private final int multiplierDie;
 
     private DiceRoll(int step, int multiplierDie) {
-        if (step < 1 || step > 6) {
+        if (step < 1 || step > SIX) {
             throw new IllegalArgumentException("Step die must be 1 to 6: " + step);
         }
         if (multiplierDie < 0) {
@@ -97,7 +100,7 @@ public final class DiceRoll {
 
     /** @return true if the step die shows 6, whatever the multiplier die shows (FR-17, FR-18, FR-20) */
     public boolean isSix() {
-        return step == 6;
+        return step == SIX;
     }
 
     @Override

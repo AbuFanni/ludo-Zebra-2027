@@ -26,4 +26,9 @@ public final class PlainDice implements DiceSet {
     public DiceRoll roll() {
         return DiceRoll.stepOnly(stepDie.roll());
     }
+
+    @Override
+    public Die stepDie() {
+        return stepDie;
+    }
 }

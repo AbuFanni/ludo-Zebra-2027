@@ -88,6 +88,18 @@ public enum Difficulty {
         }
     }
 
+    /** @return the name of the multiplier die of this level for the screen, or "" if there is none */
+    public String getMultiplierName() {
+        switch (this) {
+            case MEDIUM:
+                return "Boost";
+            case HARD:
+                return "UltraBoost";
+            default:
+                return "";
+        }
+    }
+
     /**
      * @param csvName שם הרמה מהקובץ
      * @return הרמה המתאימה, או null אם השם לא מוכר
