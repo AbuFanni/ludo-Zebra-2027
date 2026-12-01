@@ -35,6 +35,7 @@ public final class ModelTests {
         DieAndTurnTests.runAll();
         BoostDiceTests.runAll();
         MultiplierRuleTests.runAll();
+        MultiplierGameTests.runAll();
         MovementTests.runAll();
         run("capture sends pawn to base", ModelTests::captureSendsToBase);
         run("no capture on safe square", ModelTests::noCaptureOnSafe);
