@@ -33,9 +33,12 @@ import java.util.function.LongSupplier;
  */
 public class Game {
 
+    /** The 6 in a row that is cancelled (FR-18). */
+    private static final int CANCELLED_SIX = 3;
+
     private final Board board;
     private final List<Player> players;
-    private final Die die;
+    private final DiceSet dice;
     private final LongSupplier clock;
     private final List<GameListener> listeners = new CopyOnWriteArrayList<GameListener>();
     private final List<Player> ranking = new ArrayList<Player>();
@@ -46,6 +49,7 @@ public class Game {
     private int current;
     private GamePhase phase = GamePhase.ROLL;
     private int lastRoll;
+    private DiceRoll lastDice;
     private int sixesInRow;
     private List<Move> legalMoves = Collections.emptyList();
     private final long startMillis;
@@ -79,12 +83,24 @@ public class Game {
      */
     public Game(Board board, List<Player> players, Die die, LongSupplier clock, QuestionDeck questions,
                 SurpriseDeck surprises) {
+        this(board, players, new PlainDice(die), clock, questions, surprises);
+    }
+
+    /**
+     * A game with the dice of a level (FR-15): {@link DiceSet#forLevel} gives the plain step die, or
+     * the step die with a Boost or UltraBoost die. The game only calls {@link DiceSet#roll()}, so it
+     * does not know which dice are inside.
+     *
+     * @param dice the dice that are thrown on every roll
+     */
+    public Game(Board board, List<Player> players, DiceSet dice, LongSupplier clock, QuestionDeck questions,
+                SurpriseDeck surprises) {
         if (players.size() < 2 || players.size() > 4) {
             throw new IllegalArgumentException("Game needs 2 to 4 players");
         }
         this.board = board;
         this.players = Collections.unmodifiableList(new ArrayList<Player>(players));
-        this.die = die;
+        this.dice = dice;
         this.clock = clock;
         this.questions = questions;
         this.surprises = new SurpriseHandler(this, surprises);
@@ -122,6 +138,11 @@ public class Game {
     /** @return התוצאה האחרונה של הקובייה, או 0 לפני ההטלה הראשונה */
     public int getLastRoll() {
         return lastRoll;
+    }
+
+    /** @return every die of the last roll and its steps (FR-15, FR-16), or null before the first roll */
+    public DiceRoll getLastDice() {
+        return lastDice;
     }
 
     /** @return המהלכים החוקיים של השחקן הנוכחי אחרי ההטלה (ריק אם צריך להטיל) */
@@ -214,9 +235,11 @@ public class Game {
     // ---------------------------------------------------------------- תור
 
     /**
-     * Rolls the step die for the current player (FR-15). If there is no legal move and no extra
-     * roll, the turn passes (FR-19); a 6 with no legal move rolls again (FR-17). A third 6 in a row
-     * is cancelled and the turn passes (FR-18).
+     * Rolls the dice for the current player: the step die, and on the medium and hard levels also
+     * the multiplier die (FR-15). The steps are step die x (N - 1) (FR-16). If there is no legal
+     * move and no extra roll, the turn passes (FR-19); a 6 with no legal move, also with multiplier
+     * 0, rolls again (FR-17). A third 6 in a row is cancelled and the turn passes, whatever the
+     * multiplier is (FR-18). Every 6 here is a 6 of the step die.
      *
      * @return what was rolled and what happens now
      * @throws IllegalStateException if it is not the roll phase
@@ -227,35 +250,38 @@ public class Game {
         }
         Player player = getCurrentPlayer();
         surprises.onRoll();
-        // FR-15: throw the step die once and keep the value for the screen
-        int value = die.roll();
-        lastRoll = value;
-        // FR-18: count the 6s this player rolled in a row
-        sixesInRow = (value == 6) ? sixesInRow + 1 : 0;
+        // FR-15: throw every die once and keep the results for the screen
+        DiceRoll roll = dice.roll();
+        lastDice = roll;
+        lastRoll = roll.getStep();
+        // FR-18: count the 6s of the step die this player rolled in a row
+        sixesInRow = roll.isSix() ? sixesInRow + 1 : 0;
 
         RollResult result;
         // FR-18: a third 6 in a row is cancelled and the turn passes
-        if (value == 6 && sixesInRow == 3) {
+        if (sixesInRow == CANCELLED_SIX) {
             legalMoves = Collections.emptyList();
-            result = new RollResult(player, value, true, false, false);
+            result = new RollResult(player, roll, true, false, false);
             fireRolled(result);
             advanceTurn();
             return result;
         }
 
-        legalMoves = computeLegalMoves(player, value);
+        // FR-16, FR-20: the pieces on the board move the multiplied steps; only a 6 of the step die
+        // opens the castle
+        legalMoves = computeLegalMoves(player, roll.getSteps(), roll.isSix());
         if (!legalMoves.isEmpty()) {
             // at least one legal move: wait for the player to pick a piece
             phase = GamePhase.MOVE;
-            result = new RollResult(player, value, false, true, false);
+            result = new RollResult(player, roll, false, true, false);
             fireRolled(result);
-        } else if (value == 6) {
+        } else if (roll.isSix()) {
             // FR-17: a 6 with no legal move, so the same player rolls again
-            result = new RollResult(player, value, false, false, true);
+            result = new RollResult(player, roll, false, false, true);
             fireRolled(result);
         } else {
             // FR-19: no legal move and no extra roll, so the turn passes
-            result = new RollResult(player, value, false, false, false);
+            result = new RollResult(player, roll, false, false, false);
             fireRolled(result);
             advanceTurn();
         }
@@ -414,6 +440,20 @@ public class Game {
      * the path, the same way on every level.
      */
     List<Move> computeLegalMoves(Player player, int value) {
+        return computeLegalMoves(player, value, value == DiceRoll.SIX);
+    }
+
+    /**
+     * The legal moves when the number of steps and the 6 of the step die are not the same thing, as
+     * with the multiplier dice: 3 x (3 - 1) is 6 steps but not a 6, and 6 x (3 - 1) is a 6 but 12
+     * steps (FR-16, FR-20).
+     *
+     * @param steps    how many steps a piece on the board moves; with 0 no piece on the board moves
+     *                 (FR-16)
+     * @param mayLeave true if the step die shows 6, so a piece may leave the castle. Leaving does
+     *                 not use the multiplier die (FR-20).
+     */
+    List<Move> computeLegalMoves(Player player, int steps, boolean mayLeave) {
         List<Square> path = board.getPath(player.getColor());
         int finish = board.getFinishIndex();
         List<Move> full = new ArrayList<Move>();
@@ -424,7 +464,7 @@ public class Game {
             // FR-20: a piece in the castle may leave only on a 6, to its start square (#); an
             // opponent's Double Block on that square keeps it in (FR-36). One exit move is enough.
             if (pawn.isInBase()) {
-                if (value == 6 && !baseMoveAdded && canLeaveBase(player)) {
+                if (mayLeave && !baseMoveAdded && canLeaveBase(player)) {
                     full.add(new Move(pawn, Pawn.IN_BASE, 0, false));
                     baseMoveAdded = true;
                 }
@@ -434,8 +474,11 @@ public class Game {
             if (from == finish) {
                 continue; // already home: it does not move any more
             }
+            if (steps == 0) {
+                continue; // FR-16: multiplier 0, a piece on the board does not move
+            }
             // FR-21, FR-22: the piece goes forward the whole roll on its own path
-            int to = from + value;
+            int to = from + steps;
             if (to > finish) {
                 continue; // FR-24: home only with the exact number
             }
@@ -673,7 +716,7 @@ public class Game {
     }
 
     Die getDie() {
-        return die;
+        return dice.stepDie();
     }
 
     List<GameListener> getListeners() {

@@ -33,6 +33,9 @@ public final class ModelTests {
         run("third six cancelled", ModelTests::thirdSixCancelled);
         run("six without move still rolls again", ModelTests::sixWithoutMoveRollsAgain);
         DieAndTurnTests.runAll();
+        BoostDiceTests.runAll();
+        MultiplierRuleTests.runAll();
+        MultiplierGameTests.runAll();
         MovementTests.runAll();
         run("capture sends pawn to base", ModelTests::captureSendsToBase);
         run("no capture on safe square", ModelTests::noCaptureOnSafe);

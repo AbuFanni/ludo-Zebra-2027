@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Image;
 import java.util.List;
@@ -20,6 +21,7 @@ import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 
+import Model.DiceRoll;
 import Model.Difficulty;
 import Model.Game;
 import Model.Pawn;
@@ -37,7 +39,9 @@ public class GameScreenPanel extends JPanel {
     private final JLabel levelLabel = UiTheme.label(" ", UiTheme.HEADING, UiTheme.PRIMARY);
     private final JLabel clockLabel = UiTheme.label("00:00:00", UiTheme.SUBTITLE, UiTheme.TEXT);
     private final JLabel turnLabel = new JLabel(" ", SwingConstants.CENTER);
-    private final JLabel diceLabel = new JLabel("", SwingConstants.CENTER);
+    private final JLabel diceLabel = dieLabel();
+    private final JLabel multiplierLabel = dieLabel();
+    private final JLabel stepsLabel = new JLabel(" ", SwingConstants.CENTER);
     private final JLabel hintLabel = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
     private final JButton rollButton = UiTheme.primaryButton("הטל קובייה");
     private final JButton exitButton = UiTheme.secondaryButton("יציאה לתפריט");
@@ -72,8 +76,15 @@ public class GameScreenPanel extends JPanel {
         addRow(side, turnLabel);
         side.add(Box.createVerticalStrut(10));
 
-        diceLabel.setPreferredSize(new Dimension(110, 110));
-        addRow(side, diceLabel);
+        // the step die, and next to it the multiplier die of the level (FR-15)
+        JPanel dice = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        dice.setOpaque(false);
+        dice.add(diceLabel);
+        dice.add(multiplierLabel);
+        addRow(side, dice);
+        stepsLabel.setFont(UiTheme.BODY);
+        stepsLabel.setForeground(UiTheme.TEXT);
+        addRow(side, stepsLabel);
         side.add(Box.createVerticalStrut(8));
         addRow(side, rollButton);
         side.add(Box.createVerticalStrut(4));
@@ -115,8 +126,9 @@ public class GameScreenPanel extends JPanel {
         Difficulty d = game.getBoard().getDifficulty();
         levelLabel.setText("רמה: " + d.getHebrewName());
         log.setText("");
-        diceLabel.setIcon(null);
-        diceLabel.setText("");
+        showDice(0);
+        multiplierLabel.setVisible(d.getMultiplierFaces() > 0);
+        stepsLabel.setVisible(d.getMultiplierFaces() > 0);
         hintLabel.setText(" ");
         updatePlayers(game);
         showTurn(game.getCurrentPlayer());
@@ -131,20 +143,41 @@ public class GameScreenPanel extends JPanel {
 
     /** מציג את תוצאת הקובייה, או מנקה אותה (0). */
     public void showDice(int value) {
-        if (value < 1) {
-            diceLabel.setIcon(null);
-            diceLabel.setText("");
-            return;
+        showDie(diceLabel, value, "");
+        showDie(multiplierLabel, 0, "");
+        stepsLabel.setText(" ");
+    }
+
+    /**
+     * Shows every die of a roll and how the steps were calculated (FR-15, FR-16).
+     *
+     * @param roll           the dice that were thrown
+     * @param multiplierName the name of the multiplier die (Boost or UltraBoost)
+     */
+    public void showRoll(DiceRoll roll, String multiplierName) {
+        showDice(roll.getStep());
+        if (roll.hasMultiplierDie()) {
+            showDie(diceLabel, roll.getStep(), "צעדים");
+            showDie(multiplierLabel, roll.getMultiplierDie(), multiplierName);
+            stepsLabel.setText(roll.getStep() + " × (" + roll.getMultiplierDie() + " − 1) = " + roll.getSteps());
         }
-        Image img = Images.dice(value);
-        if (img != null) {
-            diceLabel.setIcon(new ImageIcon(img.getScaledInstance(96, 96, Image.SCALE_SMOOTH)));
-            diceLabel.setText("");
-        } else {
-            diceLabel.setIcon(null);
-            diceLabel.setText(String.valueOf(value));
-            diceLabel.setFont(UiTheme.TITLE);
-        }
+    }
+
+    private static JLabel dieLabel() {
+        JLabel label = new JLabel("", SwingConstants.CENTER);
+        label.setPreferredSize(new Dimension(110, 122));
+        label.setHorizontalTextPosition(SwingConstants.CENTER);
+        label.setVerticalTextPosition(SwingConstants.BOTTOM);
+        label.setFont(UiTheme.SMALL);
+        label.setForeground(UiTheme.TEXT);
+        return label;
+    }
+
+    /** Shows one die with a caption under it, or clears it (value 0). */
+    private static void showDie(JLabel label, int value, String caption) {
+        Image img = value < 1 ? null : Images.dice(value);
+        label.setIcon(img == null ? null : new ImageIcon(img.getScaledInstance(96, 96, Image.SCALE_SMOOTH)));
+        label.setText(img != null || value < 1 ? caption : value + (caption.isEmpty() ? "" : " – " + caption));
     }
 
     /** מעדכן את רשימת השחקנים: כמה כלים בבית, ומקום למי שסיים. */

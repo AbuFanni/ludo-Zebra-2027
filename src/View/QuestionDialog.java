@@ -111,10 +111,7 @@ public final class QuestionDialog {
         answers.setOpaque(false);
         for (int i = 0; i < Question.ANSWERS; i++) {
             final int index = i;
-            // סימני RLM שומרים את המספר מימין גם כשהתשובה מתחילה במילה באנגלית
-            String answer = question.getAnswers().get(i);
-            buttons[i] = ltr ? new AnswerButton((i + 1) + ".  " + answer, true)
-                    : new AnswerButton("‏" + (i + 1) + ".‏  " + answer, false);
+            buttons[i] = new AnswerButton(i + 1, question.getAnswers().get(i), ltr);
             buttons[i].addActionListener(e -> choose(index));
             answers.add(buttons[i]);
         }
@@ -250,6 +247,22 @@ public final class QuestionDialog {
         return false;
     }
 
+    /**
+     * טקסט כפתור התשובה: המספר והתשובה בשני תאים נפרדים. בשאלה בעברית המספר מימין והתשובה מיושרת
+     * לימין, גם כשהתשובה באנגלית; בשאלה באנגלית ({@code ltr}) המספר משמאל והתשובה מיושרת לשמאל.
+     * בלי סימני RLM: ב-Windows, RLM בתוך HTML עם עברית גורם ל-IllegalArgumentException
+     * ("TextHitInfo is out of range") כבר ביצירת הכפתור, החלון לא נפתח והמשחק נתקע בשלב השאלה.
+     */
+    static String answerHtml(int number, String text, boolean ltr) {
+        String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        String answer = "<td width='" + (TEXT_WIDTH - 30) + "' align='" + (ltr ? "left" : "right") + "'>"
+                + safe + "</td>";
+        String num = "<td width='30' align='" + (ltr ? "left" : "right") + "' valign='top'>" + number + ".</td>";
+        return "<html><table cellpadding='0' cellspacing='0'><tr>"
+                + (ltr ? num + answer : answer + num)
+                + "</tr></table></html>";
+    }
+
     private static void add(JPanel parent, JComponent c) {
         c.setAlignmentX(Component.CENTER_ALIGNMENT);
         parent.add(c);
@@ -264,8 +277,8 @@ public final class QuestionDialog {
 
         private State state = State.OPEN;
 
-        AnswerButton(String text, boolean ltr) {
-            super(html(text, false, ltr));
+        AnswerButton(int number, String text, boolean ltr) {
+            super(answerHtml(number, text, ltr));
             setFont(UiTheme.BODY);
             setHorizontalAlignment(ltr ? LEFT : RIGHT);
             setFocusPainted(false);

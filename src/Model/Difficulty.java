@@ -71,6 +71,36 @@ public enum Difficulty {
     }
 
     /**
+     * The multiplier die that is thrown together with the step die on this level (FR-15).
+     * Kept here so the level settings stay in one place (NFR-15).
+     *
+     * @return 0 on the easy level (step die only), 3 for the Boost die (medium),
+     *         6 for the UltraBoost die (hard)
+     */
+    public int getMultiplierFaces() {
+        switch (this) {
+            case MEDIUM:
+                return BoostDie.FACES;
+            case HARD:
+                return UltraBoostDie.FACES;
+            default:
+                return 0;
+        }
+    }
+
+    /** @return the name of the multiplier die of this level for the screen, or "" if there is none */
+    public String getMultiplierName() {
+        switch (this) {
+            case MEDIUM:
+                return "Boost";
+            case HARD:
+                return "UltraBoost";
+            default:
+                return "";
+        }
+    }
+
+    /**
      * @param csvName שם הרמה מהקובץ
      * @return הרמה המתאימה, או null אם השם לא מוכר
      */
