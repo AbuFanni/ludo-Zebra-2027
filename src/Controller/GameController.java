@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
@@ -321,7 +322,13 @@ public class GameController implements GameListener {
                 Question q = game.getPendingQuestion();
                 Player answerer = game.getQuestionPawn().getOwner();
                 final Game current = game;
-                QuestionDialog.ask(frame, q, answerer, current::answer);
+                try {
+                    QuestionDialog.ask(frame, q, answerer, current::answer);
+                } catch (RuntimeException e) {
+                    // רשת ביטחון: אם חלון השאלה לא נבנה, המשחק לא נתקע בשלב השאלה
+                    System.err.println("Question window failed, using the plain one: " + e);
+                    askPlain(current, q, answerer);
+                }
             }
         } finally {
             asking = false;
@@ -331,6 +338,29 @@ public class GameController implements GameListener {
             gameOverAfterQuestion = null;
             SwingUtilities.invokeLater(show);
         }
+    }
+
+    /**
+     * חלון שאלה פשוט (טקסט רגיל, בלי HTML), למקרה שחלון השאלה הרגיל נכשל. אי אפשר לסגור אותו
+     * בלי לבחור תשובה (FR-39).
+     */
+    private void askPlain(Game current, Question q, Player answerer) {
+        if (current.getPhase() != GamePhase.QUESTION || current.getPendingQuestion() != q) {
+            return; // התשובה כבר נקלטה לפני התקלה
+        }
+        String[] options = new String[Question.ANSWERS];
+        for (int i = 0; i < options.length; i++) {
+            options[i] = (i + 1) + ". " + q.getAnswers().get(i);
+        }
+        int choice = -1;
+        while (choice < 0) {
+            choice = JOptionPane.showOptionDialog(frame, q.getText(),
+                    "שאלה " + q.getLevel().getHebrewName() + " – עונה: " + answerer.getName(),
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, null);
+        }
+        AnswerResult r = current.answer(choice);
+        JOptionPane.showMessageDialog(frame, r.getCheck().isCorrect() ? "תשובה נכונה!"
+                : "תשובה שגויה. התשובה הנכונה: " + r.getCheck().getCorrectAnswer());
     }
 
     @Override

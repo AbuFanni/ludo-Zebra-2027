@@ -233,8 +233,8 @@ public final class SurpriseDialog {
         JPanel row = new JPanel(new GridLayout(0, 2, 8, 8));
         row.setOpaque(false);
         for (Pawn p : pawns) {
-            // סימני RLM שומרים על סדר המספרים בטקסט העברי
-            JButton b = UiTheme.secondaryButton("\u200Fכלי " + (p.getNumber() + 1) + " \u200F– " + p.getPathIndex()
+            // בלי סימני RLM: ב-Windows הם עלולים להפיל את ציור הטקסט (ראו QuestionDialog.answerHtml)
+            JButton b = UiTheme.secondaryButton("כלי " + (p.getNumber() + 1) + " – " + p.getPathIndex()
                     + " צעדים מההתחלה");
             b.setIcon(new Dot(UiTheme.toAwt(p.getColor())));
             b.setPreferredSize(new java.awt.Dimension(210, 46));
