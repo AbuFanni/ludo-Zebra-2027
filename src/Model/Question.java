@@ -7,26 +7,26 @@ import java.util.List;
 /**
  * שאלה אמריקאית מהמאגר: רמה, טקסט, 4 תשובות ותשובה נכונה אחת (FR-38, FR-69).
  * <p>
- * אובייקט קבוע (immutable). נוצר רק דרך {@link QuestionFactory}, שבודק שהשאלה תקינה, כך שכל
- * {@code Question} במערכת היא שאלה שאפשר להציג.
+ * אובייקט קבוע (immutable). זהו ה-Product בתבנית Factory Method: לכל רמה יש תת-מחלקה משלה
+ * ({@link EasyQuestion}, {@link MediumQuestion}, {@link HardQuestion}), וכל אחת נוצרת רק על ידי היוצר
+ * של הרמה שלה ב-{@link QuestionFactory}, אחרי שהשאלה נבדקה. כך כל {@code Question} במערכת היא שאלה
+ * שאפשר להציג.
  *
  * @author Mohamed Shini (Zebra) – Iteration 2, US-7 (FR-38–FR-43)
  */
-public final class Question {
+public abstract class Question {
 
     /** מספר התשובות לכל שאלה. */
     public static final int ANSWERS = 4;
 
     private final int id;
-    private final QuestionLevel level;
     private final String text;
     private final List<String> answers;
     private final int correctIndex;
 
-    /** נקרא רק מ-{@link QuestionFactory}, אחרי הבדיקות. */
-    Question(int id, QuestionLevel level, String text, String[] answers, int correctIndex) {
+    /** נקרא רק מהתת-מחלקות, שנוצרות רק ב-{@link QuestionFactory} אחרי הבדיקות. */
+    Question(int id, String text, String[] answers, int correctIndex) {
         this.id = id;
-        this.level = level;
         this.text = text;
         this.answers = Collections.unmodifiableList(Arrays.asList(answers.clone()));
         this.correctIndex = correctIndex;
@@ -37,8 +37,12 @@ public final class Question {
         return id;
     }
 
-    public QuestionLevel getLevel() {
-        return level;
+    /** @return רמת השאלה; כל תת-מחלקה מחזירה את הרמה שלה */
+    public abstract QuestionLevel getLevel();
+
+    /** @return כמה צעדים הכלי זז בתשובה: 1 לקלה, 2 לבינונית, 3 לקשה (FR-40) */
+    public int getSteps() {
+        return getLevel().getSteps();
     }
 
     public String getText() {
@@ -76,6 +80,6 @@ public final class Question {
 
     @Override
     public String toString() {
-        return "Q" + id + "[" + level + "] " + text;
+        return "Q" + id + "[" + getLevel() + "] " + text;
     }
 }
