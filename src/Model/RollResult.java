@@ -6,14 +6,14 @@ package Model;
 public final class RollResult {
 
     private final Player player;
-    private final int value;
+    private final DiceRoll dice;
     private final boolean cancelledThirdSix;
     private final boolean hasMoves;
     private final boolean rollAgain;
 
-    RollResult(Player player, int value, boolean cancelledThirdSix, boolean hasMoves, boolean rollAgain) {
+    RollResult(Player player, DiceRoll dice, boolean cancelledThirdSix, boolean hasMoves, boolean rollAgain) {
         this.player = player;
-        this.value = value;
+        this.dice = dice;
         this.cancelledThirdSix = cancelledThirdSix;
         this.hasMoves = hasMoves;
         this.rollAgain = rollAgain;
@@ -24,8 +24,14 @@ public final class RollResult {
         return player;
     }
 
+    /** @return the result of the step die, 1 to 6 */
     public int getValue() {
-        return value;
+        return dice.getStep();
+    }
+
+    /** @return every die that was thrown, and the number of steps (FR-15, FR-16) */
+    public DiceRoll getDice() {
+        return dice;
     }
 
     /** @return true if this was a third 6 in a row: it is cancelled and the turn passes (FR-18) */

@@ -14,6 +14,8 @@ import Model.AnswerResult;
 
 import Model.Board;
 import Model.BoardBuilder;
+import Model.DiceRoll;
+import Model.DiceSet;
 import Model.Game;
 import Model.GameListener;
 import Model.GamePhase;
@@ -29,7 +31,6 @@ import Model.QuestionDeck;
 import Model.QuestionFileException;
 import Model.QuestionRepository;
 import Model.RollResult;
-import Model.StepDie;
 import Model.SurpriseDeck;
 import Model.SurpriseEvent;
 import Model.SurpriseHandler;
@@ -103,12 +104,16 @@ public class GameController implements GameListener {
         stop();
         Board board = BoardBuilder.build(settings.getDifficulty(), random);
         List<Player> players = settings.createPlayers();
-        game = new Game(board, players, new StepDie(random), System::currentTimeMillis, deck,
-                new SurpriseDeck(random));
+        // FR-15: the step die, and on the medium and hard levels also Boost or UltraBoost
+        game = new Game(board, players, DiceSet.forLevel(settings.getDifficulty(), random),
+                System::currentTimeMillis, deck, new SurpriseDeck(random));
         game.addListener(this);
         view.showGame(game);
         view.appendLog("המשחק התחיל ברמה " + settings.getDifficulty().getHebrewName()
                 + ". יוצאים מהטירה ב-6.");
+        if (settings.getDifficulty().getMultiplierFaces() > 0) {
+            view.appendLog("מספר הצעדים: קוביית הצעדים כפול המקדם (" + multiplierName() + " פחות 1).");
+        }
         view.setRollEnabled(true);
         view.setHint("לחצו על \"הטל קובייה\"");
         updateClock();
@@ -148,18 +153,32 @@ public class GameController implements GameListener {
     private String reasonCannotMove(Pawn pawn) {
         // אחרי הטלת UltraBoost של הפתעה זזים לפי הצעדים שלה (FR-51)
         int special = game.getSurprises().getSpecialSteps();
-        int roll = special >= 0 ? special : game.getLastRoll();
+        int roll = special >= 0 ? special : game.getLastDice().getSteps();
         if (pawn.isInBase()) {
-            return roll == 6 ? "משבצת ההתחלה חסומה ב-Double Block" : "יוצאים מהטירה רק ב-6";
+            // FR-20: leaving depends only on the step die, not on the number of steps
+            boolean six = special >= 0 ? special == DiceRoll.SIX : game.getLastDice().isSix();
+            return six ? "משבצת ההתחלה חסומה ב-Double Block" : "יוצאים מהטירה רק ב-6";
         }
         if (game.isFinished(pawn)) {
             return "הכלי הזה כבר בבית";
+        }
+        if (roll == 0) {
+            return "המקדם 0: כלי על הלוח לא זז"; // FR-16
         }
         int left = game.getBoard().getFinishIndex() - pawn.getPathIndex();
         if (roll > left) {
             return "כדי להיכנס לבית צריך בדיוק " + left;
         }
         return "Double Block חוסם את הדרך – הזיזו כלי אחר";
+    }
+
+    /** The name of the multiplier die of this level, or "" on the easy level (FR-15). */
+    private String multiplierName() {
+        return game.getBoard().getDifficulty().getMultiplierName();
+    }
+
+    private static String stepsText(int steps) {
+        return steps == 1 ? "צעד אחד" : steps + " צעדים";
     }
 
     private void updateClock() {
@@ -172,25 +191,36 @@ public class GameController implements GameListener {
 
     @Override
     public void onRolled(RollResult r) {
-        view.showDice(r.getValue());
+        DiceRoll dice = r.getDice();
+        view.showRoll(dice, multiplierName());
         String who = r.getPlayer().getName();
+        String rolled = who + " הטיל " + r.getValue();
+        String steps = "";
+        if (dice.hasMultiplierDie()) {
+            steps = " (" + stepsText(dice.getSteps()) + ")";
+            rolled += " וב-" + multiplierName() + " יצא " + dice.getMultiplierDie()
+                    + ", סך הכול " + stepsText(dice.getSteps());
+        }
         if (r.isCancelledThirdSix()) {
             view.appendLog(who + " הטיל 6 בפעם השלישית ברצף – ההטלה בוטלה והתור עובר.");
         } else if (r.hasMoves()) {
-            view.appendLog(who + " הטיל " + r.getValue() + ".");
+            view.appendLog(rolled + ".");
             view.setRollEnabled(false);
             if (game.hasExitAndBoardChoice()) {
                 // FR-20: ב-6 השחקן בוחר בין הוצאת כלי מהטירה לבין הזזת כלי שכבר על הלוח
-                view.setHint("יצא 6: הוציאו כלי מהטירה או הזיזו כלי על הלוח");
+                view.setHint(steps.isEmpty() ? "יצא 6: הוציאו כלי מהטירה או הזיזו כלי על הלוח"
+                        : "יצא 6: הוציאו כלי או הזיזו כלי" + steps);
+            } else if (dice.isZero()) {
+                view.setHint("המקדם 0: אפשר רק להוציא כלי מהטירה"); // FR-16, FR-20
             } else {
-                view.setHint("בחרו כלי מסומן בצהוב");
+                view.setHint("בחרו כלי מסומן בצהוב" + steps);
             }
         } else if (r.isRollAgain()) {
-            view.appendLog(who + " הטיל 6 ואין מהלך חוקי – מטילים שוב.");
+            view.appendLog(rolled + " ואין מהלך חוקי – מטילים שוב.");
             view.setRollEnabled(true);
             view.setHint("יצא 6: הטילו שוב");
         } else {
-            view.appendLog(who + " הטיל " + r.getValue() + " ואין מהלך חוקי – התור עובר.");
+            view.appendLog(rolled + " ואין מהלך חוקי – התור עובר.");
         }
         view.getBoardPanel().repaint();
     }
