@@ -36,12 +36,14 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` | `Difficulty`, `Position`, `Board`, `BoardBuilder`, `Square` והיורשים, `SquareKind`, `SquareFactory`, `QuestionLevel` | FR-09 | נימר |
 | `View` | `BoardPanel`, `GameScreenPanel`, `Images` | FR-12, FR-13, FR-23 (סימון) | מוחמד |
 | `Model` | `Game`, `GamePhase`, `Pawn`, `Move`, `MoveResult`, `RollResult`, `GameListener`, `Die`, `StepDie` | FR-15, FR-19 עד FR-23 | וסים |
+| `Model` | `DiceSet`, `PlainDice`, `DiceDecorator`, `BoostDecorator`, `UltraBoostDecorator`, `DiceRoll`, `BoostDie`, `UltraBoostDie` | FR-14 עד FR-18 (US-5) | וסים |
 | `Controller` | `GameController` | חיבור מסך המשחק למודל | מוחמד, וסים |
 | `Model` / `View` / `Controller` | `Question`, `AnswerCheck`, `AnswerResult`, `QuestionFactory`, `QuestionDeck`, `QuestionRepository`, `QuestionFileException`, `DefaultQuestions`, `QuestionDialog`, שלב השאלה ב-`Game` וב-`GameController` | FR-38 עד FR-43, FR-74 (US-7) | מוחמד |
 | `Model` / `View` / `Controller` | `SurpriseHandler` (כל לוגיקת ההפתעות), `SurpriseEvent`, `SurpriseDeck`, `SurpriseResult`, `SurpriseDialog`, `SurpriseArt`, `GameOverPanel`, נקודות חיבור קטנות ב-`Game` ושלב ההפתעה ב-`GameController`, מסך הסיום ב-`MainController` | FR-44 עד FR-54, NFR-11 חלק 2 (US-8, US-9) | נור |
 | `Model` / `View` / `Controller` | `HistoryRepository`, `GameRecord`, `HistoryPanel`, `HistoryController` | היסטוריה ב-CSV (מעבר לאיטרציה 1) | לפי חלוקת איטרציה 3 |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
+| `test` | `BoostDiceTests`, `MultiplierRuleTests`, `MultiplierGameTests` (35 בדיקות) | FR-14 עד FR-18, FR-20, NFR-11 (60,000 הטלות לכל קובייה) | וסים |
 | `test` | `QuestionTests` (T8.01 עד T8.26) | FR-38 עד FR-43, FR-74 | מוחמד |
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
 
@@ -58,6 +60,9 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
   לכל רמה; כל שאלה (מהקובץ, מהמאגר ההתחלתי ובהמשך מאשף המנהל) נוצרת ונבדקת רק דרכו.
 - **Builder:** `BoardBuilder` בונה את הלוח של כל רמה שלב אחר שלב.
 - **Strategy:** `Die` מאפשר להחליף קובייה (רגילה, Boost, UltraBoost, או קבועה בבדיקות).
+- **Decorator:** `DiceSet` הוא הקוביות של הטלה אחת. `PlainDice` היא קוביית הצעדים לבד, ו-`BoostDecorator`
+  ו-`UltraBoostDecorator` עוטפות אותה ומוסיפות את קוביית המקדם של הרמה (FR-15, FR-16). `Game` קורא רק ל-`roll()`
+  ולא יודע אילו קוביות יש בפנים.
 - **Repository:** `HistoryRepository` מסתיר את פורמט קובץ ה-CSV משאר המערכת, ו-`QuestionRepository` את פורמט
   קובץ השאלות.
 
@@ -74,13 +79,13 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 
 ## מה בהמשך
 
-- איטרציה 2: קוביות Boost ו-UltraBoost. (שאלות על משבצת `?`: נעשה, FR-38 עד FR-43. הפתעות על משבצת `!`
-  ומסך הסיום: נעשה, FR-44 עד FR-54.)
+- איטרציה 2: נעשה. קוביות Boost ו-UltraBoost וחוקי ה-6 (FR-14 עד FR-18), שאלות על משבצת `?` (FR-38 עד FR-43),
+  הפתעות על משבצת `!` ומסך הסיום (FR-44 עד FR-54).
 - איטרציה 3: אשף ניהול שאלות עם הרשאת מנהל.
 
 ## כלים
 
 - נור נעזר בכלי הבינה המלאכותית Claude של Anthropic בכתיבת החלקים שלו: מסכי הפתיחה וההגדרה, העיצוב של Zebra, הבדיקות והתיעוד. כל הקוד נבדק והורץ לפני המיזוג.
-- וסים נעזר ב-Claude במשימות שלו: הערות בקוד, בדיקות וקבצי ההגשה.
+- וסים נעזר ב-Claude במשימות שלו: קוביות המקדם (US-5), הערות בקוד, בדיקות וקבצי ההגשה. כל הקוד נבדק והורץ לפני המיזוג.
 - בסיס הקוד: Ludo-Griniaris-Game (רישיון MIT), ראו `NOTICE.md`.
 - כל חבר צוות מוסיף כאן את הכלים שבהם השתמש.

@@ -15,8 +15,8 @@ import java.util.Random;
  * are inside. A multiplier die can also be added while the game runs, for example the UltraBoost
  * surprise on a medium game (FR-51), by wrapping the plain dice once more.
  * <p>
- * Note (29.11.2026): this pattern needs the TA's approval (Exercise 5, section 2).
- * Remove this note when it is approved.
+ * The pattern is not one of the patterns from the practice; the TA approved it by email
+ * (Exercise 5, section 2).
  *
  * @author Waseem Abu Fanna (Zebra) – Iteration 2, US-5 (FR-15, FR-16)
  */
