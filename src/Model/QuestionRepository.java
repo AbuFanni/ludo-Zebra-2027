@@ -91,6 +91,10 @@ public class QuestionRepository {
      * @throws QuestionFileException אם הקובץ חסר או פגום, עם הסבר בעברית
      */
     public List<Question> loadAll() throws QuestionFileException {
+        String badPath = pathProblem();
+        if (badPath != null) {
+            throw new QuestionFileException(badPath);
+        }
         if (!file.isFile()) {
             throw new QuestionFileException("קובץ השאלות " + file.getName() + " לא נמצא.");
         }
@@ -109,6 +113,9 @@ public class QuestionRepository {
         } catch (QuestionFileException e) {
             throw e;
         } catch (SQLException e) {
+            if (isInUse(e)) {
+                throw new QuestionFileException(inUseMessage(), e);
+            }
             throw new QuestionFileException("קובץ השאלות " + file.getName()
                     + " פגום או לא נפתח במפתח שלנו (" + e.getErrorCode() + ").", e);
         }
@@ -128,6 +135,10 @@ public class QuestionRepository {
      * @throws IOException אם אי אפשר לכתוב, אם הקובץ פגום, או אם מזהה חוזר פעמיים
      */
     public void saveAll(List<Question> questions) throws IOException {
+        String badPath = pathProblem();
+        if (badPath != null) {
+            throw new IOException(badPath);
+        }
         File parent = file.getAbsoluteFile().getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             throw new IOException("Cannot create " + parent);
@@ -161,6 +172,9 @@ public class QuestionRepository {
                 throw e;
             }
         } catch (SQLException e) {
+            if (isInUse(e)) {
+                throw new IOException(inUseMessage(), e);
+            }
             throw new IOException("לא הצלחנו לשמור את השאלות: " + e.getMessage(), e);
         }
     }
@@ -194,6 +208,38 @@ public class QuestionRepository {
                 + (create ? "" : ";IFEXISTS=TRUE");
         // ב-H2, "סיסמה" של קובץ מוצפן היא מפתח הקובץ, רווח, והסיסמה של המשתמש
         return DriverManager.getConnection(url, DB_USER, FILE_KEY + " " + DB_PASSWORD);
+    }
+
+    /** קוד השגיאה של H2 כשבסיס הנתונים כבר פתוח בתהליך אחר (DATABASE_ALREADY_OPEN). */
+    static final int DATABASE_IN_USE = 90020;
+
+    /** @return true אם בסיס הנתונים פתוח כבר בעותק אחר של המשחק */
+    static boolean isInUse(SQLException e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SQLException && ((SQLException) t).getErrorCode() == DATABASE_IN_USE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String inUseMessage() {
+        return "קובץ השאלות " + file.getName()
+                + " פתוח בעותק אחר של המשחק. סגרו את העותק השני ונסו שוב.";
+    }
+
+    /**
+     * H2 קורא ';' בכתובת בסיס הנתונים כתחילת הגדרה, ולכן נתיב עם ';' לא עובד. במקום שגיאה
+     * טכנית ("URL format error") מחזירים הסבר ברור.
+     *
+     * @return הסבר בעברית אם הנתיב לא מתאים, או null אם הוא בסדר
+     */
+    String pathProblem() {
+        if (file.getAbsolutePath().indexOf(';') >= 0) {
+            return "אי אפשר לשמור את קובץ השאלות בתיקייה שיש בנתיב שלה התו ';' ("
+                    + file.getAbsoluteFile().getParent() + "). העבירו את המשחק לתיקייה בלי ';'.";
+        }
+        return null;
     }
 
     private static boolean hasTable(Connection c) throws SQLException {

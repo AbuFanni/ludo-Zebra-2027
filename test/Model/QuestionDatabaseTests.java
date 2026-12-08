@@ -14,7 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * בדיקות של בסיס הנתונים המוצפן של השאלות (US-11, NFR-14): T11.16–T11.20.
+ * בדיקות של בסיס הנתונים המוצפן של השאלות (US-11, NFR-14): T11.16–T11.22.
  * הבדיקות של ה-API עצמו (קריאה, כתיבה, רשומה פגומה) נמצאות ב-{@link QuestionTests}.
  *
  * @author Nor Eldin Khatib (Zebra) – Iteration 3, US-11 (NFR-14)
@@ -30,6 +30,8 @@ final class QuestionDatabaseTests {
         ModelTests.run("T11.18 NFR-14 an unencrypted database is rejected as damaged", QuestionDatabaseTests::plainRejected);
         ModelTests.run("T11.19 FR-73 saving again replaces all questions and keeps their order", QuestionDatabaseTests::replaceKeepsOrder);
         ModelTests.run("T11.20 no lock or log files are left next to the database", QuestionDatabaseTests::noLeftovers);
+        ModelTests.run("T11.21 database open in a second copy of the game gives a clear message", QuestionDatabaseTests::inUse);
+        ModelTests.run("T11.22 a folder path with ';' gives a clear message, not a URL error", QuestionDatabaseTests::semicolonPath);
     }
 
     private static File newFile() throws Exception {
@@ -137,5 +139,60 @@ final class QuestionDatabaseTests {
         String[] names = f.getParentFile().list();
         checkEq(1, names.length, "only the database file: " + Arrays.toString(names));
         checkEq(QuestionRepository.DEFAULT_FILE, names[0], "file name");
+    }
+
+    /** עותק שני של המשחק (תהליך Java נפרד) מחזיק את בסיס הנתונים פתוח. */
+    private static void inUse() throws Exception {
+        File f = newFile();
+        QuestionRepository repo = new QuestionRepository(f);
+        repo.saveAll(sample());
+        String javaExe = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
+        Process other = new ProcessBuilder(javaExe, "-cp", System.getProperty("java.class.path"),
+                "Model.QuestionDbHolder", f.getAbsolutePath()).redirectErrorStream(true).start();
+        try {
+            java.io.BufferedReader out = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(other.getInputStream(), StandardCharsets.UTF_8));
+            String line;
+            long until = System.currentTimeMillis() + 30_000L;
+            while (!"ready".equals(line = out.readLine())) {
+                check(line != null && System.currentTimeMillis() < until, "second copy opened the database: " + line);
+            }
+            try {
+                repo.loadAll();
+                throw new AssertionError("read a database that is open in another process");
+            } catch (QuestionFileException expected) {
+                check(expected.getMessage().contains("פתוח בעותק אחר"), "message: " + expected.getMessage());
+            }
+            try {
+                repo.saveAll(sample());
+                throw new AssertionError("saved to a database that is open in another process");
+            } catch (java.io.IOException expected) {
+                check(expected.getMessage().contains("פתוח בעותק אחר"), "message: " + expected.getMessage());
+            }
+        } finally {
+            other.getOutputStream().close();
+            check(other.waitFor(30, java.util.concurrent.TimeUnit.SECONDS), "second copy closed");
+        }
+        checkEq(3, repo.loadAll().size(), "readable again once the other copy closes");
+    }
+
+    private static void semicolonPath() throws Exception {
+        File dir = new File(Files.createTempDirectory("zebra-db").toFile(), "a;b");
+        File f = new File(dir, QuestionRepository.DEFAULT_FILE);
+        QuestionRepository repo = new QuestionRepository(f);
+        try {
+            repo.createIfMissing(sample());
+            throw new AssertionError("saved under a path with ';'");
+        } catch (java.io.IOException expected) {
+            check(expected.getMessage().contains("';'"), "save message: " + expected.getMessage());
+            check(!expected.getMessage().contains("URL"), "no URL error: " + expected.getMessage());
+        }
+        try {
+            repo.loadAll();
+            throw new AssertionError("read under a path with ';'");
+        } catch (QuestionFileException expected) {
+            check(expected.getMessage().contains("';'"), "load message: " + expected.getMessage());
+        }
+        check(!f.exists(), "nothing created");
     }
 }
