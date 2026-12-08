@@ -1,49 +1,80 @@
 package Model;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
- * קריאה וכתיבה של מאגר השאלות בקובץ {@value #DEFAULT_FILE} (SRS טבלה 3).
+ * מאגר השאלות בבסיס נתונים מוצפן (SRS טבלה 3, NFR-14).
  * <p>
- * Repository: שאר המערכת לא יודעת איך השאלות נשמרות. כל שורה היא שאלה אחת, והשדות מופרדים בטאב:
- * <pre>מזהה  רמה(EASY/MEDIUM/HARD)  טקסט  תשובה1  תשובה2  תשובה3  תשובה4  נכונה(1-4)</pre>
- * שורה ריקה או שורה שמתחילה ב-# מדולגת. כל שאלה נוצרת דרך {@link QuestionFactory}, ולכן שאלה
- * פגומה בקובץ מתגלה בקריאה.
+ * Repository: שאר המערכת לא יודעת איך השאלות נשמרות, ומשתמשת רק ב-{@link #loadAll},
+ * {@link #saveAll} ו-{@link #createIfMissing}.
  * <p>
- * הצפנת הקובץ (NFR-14) מתווספת באיטרציה 3 (US-11) בתוך {@link #encode} ו-{@link #decode} בלבד.
+ * השאלות נשמרות בבסיס נתונים H2 מוטמע (embedded), בקובץ אחד {@value #DEFAULT_FILE} ליד קובץ
+ * ההרצה. H2 כתוב כולו ב-Java ונכנס לתוך ה-JAR, ולכן אין צורך להתקין שום דבר (NFR-08).
+ * <p>
+ * <b>הצפנה (NFR-14):</b> H2 מצפין את כל הקובץ ב-AES ({@code CIPHER=AES}), ולכן פתיחתו בעורך טקסט
+ * לא מראה שאלות או תשובות. בלי מפתח ההצפנה אי אפשר לפתוח את בסיס הנתונים. המפתח נמצא בקוד,
+ * כי אין משתמש שמקליד אותו; זה מספיק לדרישה (עורך טקסט), אבל לא מגן מפני מי שמפרק את ה-JAR.
+ * <p>
+ * טבלה אחת, {@code QUESTIONS}: מזהה (מפתח ראשי), רמה, טקסט, ארבע תשובות, מספר התשובה הנכונה
+ * (1-4), ומיקום (כדי לשמור על הסדר). כל שאלה נקראת דרך {@link QuestionFactory}, ולכן רשומה פגומה
+ * מתגלה בקריאה.
  *
- * @author Mohamed Shini (Zebra) – Iteration 2, US-7 (FR-43)
+ * @author Mohamed Shini (Zebra) – Iteration 2, US-7 (FR-43): ה-API והבדיקות של השאלות
+ * @author Nor Eldin Khatib (Zebra) – Iteration 3, US-11 (NFR-14): בסיס הנתונים וההצפנה
  */
 public class QuestionRepository {
 
+    /** הסיומת ש-H2 נותן לקובץ בסיס הנתונים. */
+    static final String DB_SUFFIX = ".mv.db";
+
     /** שם הקובץ שנשמר ליד קובץ ההרצה. */
-    public static final String DEFAULT_FILE = "questions.dat";
+    public static final String DEFAULT_FILE = "questions" + DB_SUFFIX;
 
-    /** השורה הראשונה בקובץ. */
-    static final String HEADER = "# Ludo Zebra questions: id, level, text, 4 answers, correct (1-4), tab separated";
+    static final String TABLE = "QUESTIONS";
 
-    private static final int FIELDS = 8;
-    private static final String NEWLINE = "\r\n";
+    private static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS " + TABLE + " ("
+            + "ID INT PRIMARY KEY, "
+            + "LEVEL VARCHAR(10) NOT NULL, "
+            + "TEXT VARCHAR(2000) NOT NULL, "
+            + "ANSWER1 VARCHAR(1000) NOT NULL, "
+            + "ANSWER2 VARCHAR(1000) NOT NULL, "
+            + "ANSWER3 VARCHAR(1000) NOT NULL, "
+            + "ANSWER4 VARCHAR(1000) NOT NULL, "
+            + "CORRECT INT NOT NULL, "
+            + "POS INT NOT NULL)";
+
+    private static final String INSERT = "INSERT INTO " + TABLE
+            + " (ID, LEVEL, TEXT, ANSWER1, ANSWER2, ANSWER3, ANSWER4, CORRECT, POS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+    private static final String SELECT = "SELECT ID, LEVEL, TEXT, ANSWER1, ANSWER2, ANSWER3, ANSWER4, CORRECT FROM "
+            + TABLE + " ORDER BY POS";
+
+    /** מפתח ההצפנה של הקובץ (NFR-14). שינוי שלו יהפוך קבצים קיימים ללא קריאים. */
+    private static final String FILE_KEY = "Zebra-Ludo-2027-questions-AES";
+    private static final String DB_USER = "zebra";
+    private static final String DB_PASSWORD = "zebra-questions";
 
     private final File file;
 
+    /**
+     * @param file קובץ בסיס הנתונים. אם השם לא מסתיים ב-{@value #DB_SUFFIX}, הסיומת נוספת,
+     *             כי כך H2 קורא לקובץ.
+     */
     public QuestionRepository(File file) {
-        this.file = file;
+        this.file = file.getName().endsWith(DB_SUFFIX) ? file : new File(file.getPath() + DB_SUFFIX);
     }
 
+    /** @return קובץ בסיס הנתונים עצמו */
     public File getFile() {
         return file;
     }
@@ -53,10 +84,10 @@ public class QuestionRepository {
     }
 
     /**
-     * קורא את כל השאלות. הקובץ תקין רק אם כל שורה בו תקינה, המזהים לא חוזרים, ויש לפחות שאלה
-     * אחת בכל רמה (FR-43).
+     * קורא את כל השאלות. בסיס הנתונים תקין רק אם אפשר לפתוח אותו במפתח שלנו, כל רשומה בו
+     * תקינה, ויש לפחות שאלה אחת בכל רמה (FR-43).
      *
-     * @return השאלות לפי הסדר בקובץ
+     * @return השאלות לפי הסדר שבו נשמרו
      * @throws QuestionFileException אם הקובץ חסר או פגום, עם הסבר בעברית
      */
     public List<Question> loadAll() throws QuestionFileException {
@@ -64,30 +95,22 @@ public class QuestionRepository {
             throw new QuestionFileException("קובץ השאלות " + file.getName() + " לא נמצא.");
         }
         List<Question> questions = new ArrayList<Question>();
-        Set<Integer> ids = new HashSet<Integer>();
-        try (BufferedReader in = new BufferedReader(
-                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
-            String line;
-            int lineNo = 0;
-            while ((line = in.readLine()) != null) {
-                lineNo++;
-                line = decode(line);
-                if (lineNo == 1 && line.startsWith("﻿")) {
-                    line = line.substring(1);
+        try (Connection c = connect(false)) {
+            if (!hasTable(c)) {
+                throw new QuestionFileException("קובץ השאלות פגום: אין בו טבלת שאלות.");
+            }
+            try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(SELECT)) {
+                int row = 0;
+                while (rs.next()) {
+                    row++;
+                    questions.add(read(rs, row));
                 }
-                if (line.trim().isEmpty() || line.startsWith("#")) {
-                    continue;
-                }
-                Question q = parse(line, lineNo);
-                if (!ids.add(q.getId())) {
-                    throw damaged(lineNo, "המזהה " + q.getId() + " כבר קיים");
-                }
-                questions.add(q);
             }
         } catch (QuestionFileException e) {
             throw e;
-        } catch (IOException e) {
-            throw new QuestionFileException("לא הצלחנו לקרוא את קובץ השאלות: " + e.getMessage(), e);
+        } catch (SQLException e) {
+            throw new QuestionFileException("קובץ השאלות " + file.getName()
+                    + " פגום או לא נפתח במפתח שלנו (" + e.getErrorCode() + ").", e);
         }
         for (QuestionLevel level : QuestionLevel.values()) {
             if (count(questions, level) == 0) {
@@ -98,26 +121,54 @@ public class QuestionRepository {
         return questions;
     }
 
-    /** כותב את כל השאלות לקובץ, במקום התוכן הקודם. */
+    /**
+     * שומר את כל השאלות במקום התוכן הקודם, בטרנזקציה אחת: או שהכול נשמר, או שהתוכן הקודם
+     * נשאר (FR-73). יוצר את בסיס הנתונים אם הוא עוד לא קיים.
+     *
+     * @throws IOException אם אי אפשר לכתוב, אם הקובץ פגום, או אם מזהה חוזר פעמיים
+     */
     public void saveAll(List<Question> questions) throws IOException {
         File parent = file.getAbsoluteFile().getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             throw new IOException("Cannot create " + parent);
         }
-        try (Writer out = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
-            out.write(encode(HEADER));
-            out.write(NEWLINE);
-            for (Question q : questions) {
-                out.write(encode(format(q)));
-                out.write(NEWLINE);
+        try (Connection c = connect(true)) {
+            c.setAutoCommit(false);
+            try {
+                try (Statement s = c.createStatement()) {
+                    s.execute(CREATE_TABLE);
+                    s.execute("DELETE FROM " + TABLE);
+                }
+                try (PreparedStatement ps = c.prepareStatement(INSERT)) {
+                    int pos = 0;
+                    for (Question q : questions) {
+                        List<String> a = q.getAnswers();
+                        ps.setInt(1, q.getId());
+                        ps.setString(2, q.getLevel().name());
+                        ps.setString(3, q.getText());
+                        for (int i = 0; i < 4; i++) {
+                            ps.setString(4 + i, a.get(i));
+                        }
+                        ps.setInt(8, q.getCorrectIndex() + 1);
+                        ps.setInt(9, pos++);
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
             }
+        } catch (SQLException e) {
+            throw new IOException("לא הצלחנו לשמור את השאלות: " + e.getMessage(), e);
         }
     }
 
     /**
-     * יוצר את הקובץ עם המאגר ההתחלתי אם הוא עוד לא קיים (בהפעלה הראשונה, FR-74).
+     * יוצר את בסיס הנתונים עם המאגר ההתחלתי אם הוא עוד לא קיים (בהפעלה הראשונה, FR-74).
      *
-     * @return true אם הקובץ נוצר עכשיו
+     * @return true אם בסיס הנתונים נוצר עכשיו
      */
     public boolean createIfMissing(List<Question> initial) throws IOException {
         if (file.exists()) {
@@ -127,46 +178,50 @@ public class QuestionRepository {
         return true;
     }
 
-    // ---------------------------------------------------------------- פורמט
+    // ---------------------------------------------------------------- בסיס הנתונים
 
-    static String format(Question q) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(q.getId()).append('\t').append(q.getLevel().name()).append('\t').append(q.getText());
-        for (String a : q.getAnswers()) {
-            sb.append('\t').append(a);
-        }
-        sb.append('\t').append(q.getCorrectIndex() + 1);
-        return sb.toString();
+    /**
+     * פותח חיבור לבסיס הנתונים המוצפן. ארוז (package) כדי שהבדיקות יוכלו לכתוב רשומה פגומה.
+     *
+     * @param create האם ליצור את בסיס הנתונים אם הוא חסר
+     */
+    Connection connect(boolean create) throws SQLException {
+        String base = file.getAbsolutePath();
+        base = base.substring(0, base.length() - DB_SUFFIX.length()).replace('\\', '/');
+        String url = "jdbc:h2:file:" + base
+                + ";CIPHER=AES"
+                + ";TRACE_LEVEL_FILE=0"
+                + (create ? "" : ";IFEXISTS=TRUE");
+        // ב-H2, "סיסמה" של קובץ מוצפן היא מפתח הקובץ, רווח, והסיסמה של המשתמש
+        return DriverManager.getConnection(url, DB_USER, FILE_KEY + " " + DB_PASSWORD);
     }
 
-    static Question parse(String line, int lineNo) throws QuestionFileException {
-        String[] f = line.split("\t", -1);
-        if (f.length != FIELDS) {
-            throw damaged(lineNo, "צריכים להיות " + FIELDS + " שדות ויש " + f.length);
+    private static boolean hasTable(Connection c) throws SQLException {
+        try (ResultSet rs = c.getMetaData().getTables(null, null, TABLE, null)) {
+            return rs.next();
         }
-        int id;
-        int correct;
-        try {
-            id = Integer.parseInt(f[0].trim());
-            correct = Integer.parseInt(f[7].trim());
-        } catch (NumberFormatException e) {
-            throw damaged(lineNo, "המזהה והתשובה הנכונה חייבים להיות מספרים");
-        }
+    }
+
+    private static Question read(ResultSet rs, int row) throws SQLException, QuestionFileException {
+        int id = rs.getInt(1);
+        String levelName = rs.getString(2);
         QuestionLevel level;
         try {
-            level = QuestionLevel.valueOf(f[1].trim());
+            level = QuestionLevel.valueOf(levelName.trim());
         } catch (IllegalArgumentException e) {
-            throw damaged(lineNo, "רמה לא מוכרת: " + f[1]);
+            throw damaged(row, "רמה לא מוכרת: " + levelName);
         }
+        List<String> answers = Arrays.asList(rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7));
+        int correct = rs.getInt(8);
         try {
-            return QuestionFactory.forLevel(level).create(id, f[2], Arrays.asList(f[3], f[4], f[5], f[6]), correct - 1);
+            return QuestionFactory.forLevel(level).create(id, rs.getString(3), answers, correct - 1);
         } catch (IllegalArgumentException e) {
-            throw damaged(lineNo, e.getMessage());
+            throw damaged(row, e.getMessage());
         }
     }
 
-    private static QuestionFileException damaged(int lineNo, String why) {
-        return new QuestionFileException("קובץ השאלות פגום (שורה " + lineNo + "): " + why + ".");
+    private static QuestionFileException damaged(int row, String why) {
+        return new QuestionFileException("קובץ השאלות פגום (רשומה " + row + "): " + why + ".");
     }
 
     static int count(List<Question> questions, QuestionLevel level) {
@@ -177,15 +232,5 @@ public class QuestionRepository {
             }
         }
         return n;
-    }
-
-    /** המקום היחיד שבו תתווסף הצפנה לשורה לפני כתיבה (NFR-14, איטרציה 3). */
-    private static String encode(String line) {
-        return line;
-    }
-
-    /** הפעולה ההפוכה ל-{@link #encode}. */
-    private static String decode(String line) {
-        return line;
     }
 }

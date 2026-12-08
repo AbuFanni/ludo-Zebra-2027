@@ -13,13 +13,15 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - צריך Java 17 ומעלה (NFR-05), להורדה: https://adoptium.net. עם Java ישנה יותר מופיעה השגיאה `UnsupportedClassVersionError`.
 - ה-JAR משתמש רק בנתיבים יחסיים לתיקייה שלו (NFR-16), ולכן אפשר להעתיק את התיקייה לכל מחשב.
 - קובץ ההיסטוריה `History-DataBase.csv` נוצר ליד ה-JAR בסוף המשחק הראשון.
-- קובץ השאלות `questions.dat` נוצר ליד ה-JAR בהפעלה הראשונה, עם המאגר ההתחלתי של 30 שאלות (FR-74). אם הוא חסר
-  או פגום, אי אפשר להתחיל משחק בינוני או קשה, ומשחק קל עדיין עובד (FR-43).
+- השאלות נשמרות בבסיס נתונים מוצפן, `questions.mv.db` (H2, מוטמע ב-JAR), שנוצר ליד ה-JAR בהפעלה הראשונה עם
+  המאגר ההתחלתי (FR-74). הקובץ מוצפן ב-AES, ולכן בעורך טקסט לא רואים בו שאלות או תשובות (NFR-14). אם הוא חסר
+  או פגום, אי אפשר להתחיל משחק בינוני או קשה, ומשחק קל עדיין עובד (FR-43). אין צורך להתקין בסיס נתונים.
 
 ## בנייה
 
 - **Eclipse:** File → Import → Existing Projects into Workspace, ובוחרים את התיקייה. מקורות ב-`src`, בדיקות ב-`test`.
-  הרצה: `Controller.Main`. ייצוא JAR: File → Export → Runnable JAR file.
+  הרצה: `Controller.Main`. ייצוא JAR: File → Export → Runnable JAR file, עם "Extract required libraries into
+  generated JAR" (כדי ש-H2 ייכנס לתוך ה-JAR). `.classpath` כבר כולל את `lib/h2-2.3.232.jar`.
 - **שורת פקודה:** צריך JDK 17 ומעלה. `./build.sh` (macOS, Linux, Git Bash) או `build.bat` (Windows)
   מקמפל ל-Java 17, מריץ את בדיקות המודל ובונה את `Ludo-Zebra.jar`.
   אם `javac` לא ב-PATH, מגדירים קודם `JAVA_HOME` לתיקיית ה-JDK.
@@ -46,6 +48,8 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `BoostDiceTests`, `MultiplierRuleTests`, `MultiplierGameTests` (35 בדיקות) | FR-14 עד FR-18, FR-20, NFR-11 (60,000 הטלות לכל קובייה) | וסים |
 | `test` | `QuestionTests` (T8.01 עד T8.26) | FR-38 עד FR-43, FR-74 | מוחמד |
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
+| `Model` | בסיס הנתונים המוצפן ב-`QuestionRepository`, `lib/h2-2.3.232.jar` | NFR-14, FR-73 (US-11) | נור |
+| `test` | `QuestionDatabaseTests` (T11.16 עד T11.20), עדכון T8.10–T8.15 לבסיס הנתונים | NFR-14, FR-43, FR-73 | נור |
 
 ## תבניות עיצוב
 
@@ -63,8 +67,9 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - **Decorator:** `DiceSet` הוא הקוביות של הטלה אחת. `PlainDice` היא קוביית הצעדים לבד, ו-`BoostDecorator`
   ו-`UltraBoostDecorator` עוטפות אותה ומוסיפות את קוביית המקדם של הרמה (FR-15, FR-16). `Game` קורא רק ל-`roll()`
   ולא יודע אילו קוביות יש בפנים.
-- **Repository:** `HistoryRepository` מסתיר את פורמט קובץ ה-CSV משאר המערכת, ו-`QuestionRepository` את פורמט
-  קובץ השאלות.
+- **Repository:** `HistoryRepository` מסתיר את פורמט קובץ ה-CSV משאר המערכת, ו-`QuestionRepository` את בסיס
+  הנתונים של השאלות. כשעברנו מקובץ טקסט לבסיס נתונים מוצפן (איטרציה 3), שום קוד מחוץ ל-`QuestionRepository` לא
+  השתנה.
 
 ## מה כבר עובד (איטרציה 1)
 
