@@ -16,6 +16,8 @@ esac
 
 # בסיס הנתונים של השאלות (H2, NFR-14). הספרייה נכנסת לתוך ה-JAR, כך שנשאר קובץ הרצה אחד (NFR-08).
 H2="lib/h2-2.3.232.jar"
+# בדיקות JUnit 5 (מטלה 6, סעיף 2c). רק לבנייה ולבדיקות, לא נכנס ל-JAR.
+JUNIT="lib/junit-platform-console-standalone-1.11.4.jar"
 
 rm -rf build
 mkdir -p build/classes build/test build/lib
@@ -23,8 +25,12 @@ mkdir -p build/classes build/test build/lib
 "${BIN}javac" --release 17 -encoding UTF-8 -cp "$H2" -d build/classes $(find src -name '*.java')
 cp -r src/View/images build/classes/View/
 
-"${BIN}javac" --release 17 -encoding UTF-8 -cp "build/classes${SEP}$H2" -d build/test $(find test -name '*.java')
+"${BIN}javac" --release 17 -encoding UTF-8 -cp "build/classes${SEP}$H2${SEP}$JUNIT" -d build/test $(find test -name '*.java')
 "${BIN}java" -cp "build/classes${SEP}build/test${SEP}$H2" Model.ModelTests
+
+# כל מחלקות ה-JUnit בתיקייה test (מחלקה עם @Test). בדיקה שנכשלת עוצרת את הבנייה.
+"${BIN}java" -jar "$JUNIT" execute --class-path "build/classes${SEP}build/test${SEP}$H2" \
+  --scan-class-path build/test --disable-banner --disable-ansi-colors --details=tree --details-theme=ascii
 
 # פורסים את H2 לתוך ה-JAR, בלי ה-MANIFEST שלה
 (cd build/lib && "${BIN}jar" xf "../../$H2" && rm -f META-INF/MANIFEST.MF)
