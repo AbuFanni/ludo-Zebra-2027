@@ -16,6 +16,11 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - השאלות נשמרות בבסיס נתונים מוצפן, `questions.mv.db` (H2, מוטמע ב-JAR), שנוצר ליד ה-JAR בהפעלה הראשונה עם
   המאגר ההתחלתי (FR-74). הקובץ מוצפן ב-AES, ולכן בעורך טקסט לא רואים בו שאלות או תשובות (NFR-14). אם הוא חסר
   או פגום, אי אפשר להתחיל משחק בינוני או קשה, ומשחק קל עדיין עובד (FR-43). אין צורך להתקין בסיס נתונים.
+- קובץ המנהל `admin.dat` מגיע עם הפרויקט וצריך להישאר ליד ה-JAR. **כניסה ראשונה לניהול השאלות:** משתמש `admin`,
+  סיסמה `Zebra2027`. בכניסה הראשונה חובה להחליף את הסיסמה (FR-63). בקובץ נשמרים רק salt וגיבוב, בלי הסיסמה
+  (NFR-13). אם הקובץ חסר או פגום, אי אפשר להיכנס לניהול, ולא נוצר מנהל חדש במקומו (FR-67).
+- **למפתחים:** החלפת סיסמה כשמריצים את המשחק מתיקיית הפרויקט משנה את `admin.dat` שבפרויקט, ואז T11.15 (שבודקת
+  שהקובץ שמגיע עם הפרויקט דורש החלפת סיסמה) נכשלת. מחזירים אותו עם `git checkout admin.dat`, ולא עושים לו commit.
 
 ## בנייה
 
@@ -42,13 +47,15 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Controller` | `GameController` | חיבור מסך המשחק למודל | מוחמד, וסים |
 | `Model` / `View` / `Controller` | `Question`, `AnswerCheck`, `AnswerResult`, `QuestionFactory`, `QuestionDeck`, `QuestionRepository`, `QuestionFileException`, `DefaultQuestions`, `QuestionDialog`, שלב השאלה ב-`Game` וב-`GameController` | FR-38 עד FR-43, FR-74 (US-7) | מוחמד |
 | `Model` / `View` / `Controller` | `SurpriseHandler` (כל לוגיקת ההפתעות), `SurpriseEvent`, `SurpriseDeck`, `SurpriseResult`, `SurpriseDialog`, `SurpriseArt`, `GameOverPanel`, נקודות חיבור קטנות ב-`Game` ושלב ההפתעה ב-`GameController`, מסך הסיום ב-`MainController` | FR-44 עד FR-54, NFR-11 חלק 2 (US-8, US-9) | נור |
+| `Model` | `AdminAccount`, `AdminFileException`, הקובץ `admin.dat` | FR-61 עד FR-65, FR-67, NFR-13 (US-11, הלוגיקה) | נור |
+| `Model` | בסיס הנתונים המוצפן ב-`QuestionRepository`, `lib/h2-2.3.232.jar` | NFR-14, FR-73 (US-11) | נור |
 | `Model` / `View` / `Controller` | `HistoryRepository`, `GameRecord`, `HistoryPanel`, `HistoryController` | היסטוריה ב-CSV (מעבר לאיטרציה 1) | לפי חלוקת איטרציה 3 |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
 | `test` | `BoostDiceTests`, `MultiplierRuleTests`, `MultiplierGameTests` (35 בדיקות) | FR-14 עד FR-18, FR-20, NFR-11 (60,000 הטלות לכל קובייה) | וסים |
 | `test` | `QuestionTests` (T8.01 עד T8.26) | FR-38 עד FR-43, FR-74 | מוחמד |
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
-| `Model` | בסיס הנתונים המוצפן ב-`QuestionRepository`, `lib/h2-2.3.232.jar` | NFR-14, FR-73 (US-11) | נור |
+| `test` | `AdminAccountTests` (T11.01 עד T11.15) | FR-61 עד FR-65, FR-67, NFR-13 | נור |
 | `test` | `QuestionDatabaseTests` (T11.16 עד T11.20), עדכון T8.10–T8.15 לבסיס הנתונים | NFR-14, FR-43, FR-73 | נור |
 
 ## תבניות עיצוב
@@ -90,7 +97,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 
 ## כלים
 
-- נור נעזר בכלי הבינה המלאכותית Claude של Anthropic בכתיבת החלקים שלו: מסכי הפתיחה וההגדרה, העיצוב של Zebra, הבדיקות והתיעוד. כל הקוד נבדק והורץ לפני המיזוג.
+- נור נעזר בכלי הבינה המלאכותית Claude של Anthropic בכתיבת החלקים שלו: מסכי הפתיחה וההגדרה, העיצוב של Zebra, ההפתעות ומסך הסיום, חשבון המנהל ובסיס הנתונים המוצפן של השאלות (US-11), הבדיקות והתיעוד. כל הקוד נבדק והורץ לפני המיזוג.
 - וסים נעזר ב-Claude במשימות שלו: קוביות המקדם (US-5), הערות בקוד, בדיקות וקבצי ההגשה. כל הקוד נבדק והורץ לפני המיזוג.
 - בסיס הקוד: Ludo-Griniaris-Game (רישיון MIT), ראו `NOTICE.md`.
 - כל חבר צוות מוסיף כאן את הכלים שבהם השתמש.

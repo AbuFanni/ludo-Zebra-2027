@@ -56,6 +56,7 @@ public final class ModelTests {
         CaptureTests.runAll();
         DoubleBlockTests.runAll();
         SurpriseTests.runAll();
+        AdminAccountTests.runAll();
         QuestionDatabaseTests.runAll();
 
         System.out.println();
