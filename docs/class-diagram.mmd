@@ -765,6 +765,42 @@ namespace Model {
     +isExtraTurn() boolean
     +isContinues() boolean
   }
+  class AdminAccount {
+    +String DEFAULT_FILE$
+    +int MAX_FAILED$
+    +long BLOCK_MILLIS$
+    +int MIN_LENGTH$
+    -File file
+    -LongSupplier clock
+    -int failedInRow
+    -long blockedUntil
+    -boolean loggedIn
+    +checkFile()
+    +isAvailable() boolean
+    +login(String user, String password) LoginResult
+    +isBlocked() boolean
+    +blockedSecondsLeft() int
+    +isLoggedIn() boolean
+    +mustChangePassword() boolean
+    +changePassword(String current, String newPassword) ChangeResult
+    +logout()
+    +isStrongEnough(String password) boolean$
+  }
+  class LoginResult {
+    <<enumeration>>
+    OK
+    WRONG
+    BLOCKED
+  }
+  class ChangeResult {
+    <<enumeration>>
+    OK
+    NOT_LOGGED_IN
+    WRONG_CURRENT
+    TOO_WEAK
+    SAME_AS_CURRENT
+  }
+  class AdminFileException
 }
 
 namespace Planned_Iteration2_3 {
@@ -791,17 +827,6 @@ namespace Planned_Iteration2_3 {
     <<planned>>
     -Random random
     +roll() int
-  }
-  class AdminAccount {
-    <<planned>>
-    -String username
-    -String salt
-    -String passwordHash
-    -int failedAttempts
-    -long lockedUntil
-    +checkPassword(String password) boolean
-    +changePassword(String oldPassword, String newPassword)
-    +isLocked() boolean
   }
   class QuestionController {
     <<planned>>
@@ -978,3 +1003,6 @@ AdminController --> AdminAccount
 AdminController --> AdminLoginPanel
 AdminController --> QuestionWizardPanel
 AdminController --> QuestionBank
+AdminAccount ..> LoginResult : returns
+AdminAccount ..> ChangeResult : returns
+AdminAccount ..> AdminFileException : throws

@@ -1,0 +1,7 @@
+# Ludo Zebra admin account (NFR-13): user name, salt and password hash only. Do not edit.
+zebra-admin-v1
+user=admin
+salt=nlwgNnQkR8EKKtbtQU6hqg==
+hash=XocTwDbQ87b24mA617/mXl5QglwJ3ZusULQGFmLRKns=
+iterations=65536
+mustChange=true
