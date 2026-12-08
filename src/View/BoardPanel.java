@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 
 import Model.Board;
 import Model.Game;
@@ -42,6 +43,9 @@ import Model.SquareKind;
  * "המדריך" של העכבר לקוח מ-{@code Gameplay.MouseOverAndClickListener} בפרויקט Ludo-Griniaris-Game
  * (MIT): כשהעכבר עומד על כלי שיכול לזוז, משבצת היעד מקבלת מסגרת שחורה עבה. במקור כל תא היה
  * JButton שהחזיק את הכלים; כאן הלוח מצויר בפאנל אחד מתוך המודל, והלחיצה רק מדווחת ל-Controller.
+ * <p>
+ * FR-28 (US-12): {@link #animateMove} מראה את הכלי זז משבצת אחרי משבצת לפני שהמהלך מבוצע במודל.
+ * זה ציור בלבד: חוקי התנועה נשארים ב-{@link Game}, והלוח לא משנה את המשחק.
  */
 public class BoardPanel extends JPanel {
 
@@ -57,6 +61,24 @@ public class BoardPanel extends JPanel {
     private int cell;
     private int originX;
     private int originY;
+
+    /** FR-28: הכי הרבה זמן לצעד אחד. */
+    static final int MAX_STEP_MILLIS = 300;
+    /** זמן הצעד הרגיל, מתחת ל-0.3 שניות. */
+    static final int STEP_MILLIS = 180;
+    /** מהלך ארוך (למשל UltraBoost) מתקצר כדי שלא יימשך יותר מזה. */
+    static final int MAX_TOTAL_MILLIS = 2400;
+    /** הצעד הכי קצר, כדי שעדיין רואים כל משבצת. */
+    static final int MIN_STEP_MILLIS = 60;
+    private static final int FRAME_MILLIS = 15;
+
+    // ---- האנימציה הנוכחית (FR-28); animPawn == null כשאין אנימציה
+    private final Timer animTimer = new Timer(FRAME_MILLIS, e -> animationTick());
+    private Pawn animPawn;
+    private int[] animPath;
+    private int animStepMillis;
+    private long animStartNanos;
+    private Runnable animDone;
 
     public BoardPanel() {
         setBackground(UiTheme.BACKGROUND);
@@ -94,6 +116,7 @@ public class BoardPanel extends JPanel {
 
     /** מחבר את הלוח למשחק שמוצג. */
     public void setGame(Game game) {
+        cancelAnimation();
         this.game = game;
         this.hovered = null;
         repaint();
@@ -103,9 +126,110 @@ public class BoardPanel extends JPanel {
         this.listener = listener;
     }
 
+    // ------------------------------------------------------------ אנימציה (FR-28)
+
+    /**
+     * מראה את הכלי של המהלך זז משבצת אחרי משבצת במסלול שלו, מ-{@code move.getFrom()} עד
+     * {@code move.getTo()}, ואז מריץ את {@code done}. כלי שיוצא מהטירה עושה צעד אחד, מהטירה
+     * למשבצת ההתחלה. בזמן האנימציה הלוח לא מקבל לחיצות.
+     *
+     * @param move המהלך החוקי שיבוצע (המודל עוד לא ביצע אותו)
+     * @param done מה לעשות כשהכלי הגיע, בדרך כלל {@code game.move(move)}
+     */
+    public void animateMove(Move move, Runnable done) {
+        cancelAnimation();
+        int from = move.getFrom();
+        int to = move.getTo();
+        if (game == null || to <= from) {
+            done.run();
+            return;
+        }
+        int[] path = new int[to - from + 1];
+        for (int i = 0; i < path.length; i++) {
+            path[i] = from + i;
+        }
+        animPawn = move.getPawn();
+        animPath = path;
+        animStepMillis = stepMillis(path.length - 1);
+        animDone = done;
+        hovered = null;
+        setCursor(Cursor.getDefaultCursor());
+        animStartNanos = System.nanoTime();
+        animTimer.start();
+        repaint();
+    }
+
+    /** @return true בזמן שכלי זז על הלוח */
+    public boolean isAnimating() {
+        return animPawn != null;
+    }
+
+    /**
+     * זמן צעד אחד: {@link #STEP_MILLIS}, ובמהלך ארוך פחות, כך שכל המהלך לא עובר את
+     * {@link #MAX_TOTAL_MILLIS}. אף פעם לא יותר מ-{@link #MAX_STEP_MILLIS} (FR-28).
+     */
+    static int stepMillis(int steps) {
+        if (steps <= 0) {
+            return 0;
+        }
+        int ms = Math.min(STEP_MILLIS, MAX_TOTAL_MILLIS / steps);
+        return Math.min(MAX_STEP_MILLIS, Math.max(MIN_STEP_MILLIS, ms));
+    }
+
+    private void animationTick() {
+        if (animPawn == null) {
+            animTimer.stop();
+            return;
+        }
+        long total = (long) animStepMillis * (animPath.length - 1);
+        if (elapsedMillis() >= total) {
+            Runnable done = animDone;
+            cancelAnimation(); // המצב מתנקה לפני המהלך, כך שהציור הבא מראה את הכלי במקום החדש
+            done.run();
+        }
+        repaint();
+    }
+
+    /** עוצר את האנימציה בלי להריץ את המשך המהלך (משחק חדש או יציאה לתפריט). */
+    private void cancelAnimation() {
+        animTimer.stop();
+        animPawn = null;
+        animPath = null;
+        animDone = null;
+    }
+
+    private long elapsedMillis() {
+        return (System.nanoTime() - animStartNanos) / 1_000_000L;
+    }
+
+    /** מרכז המשבצת במקום {@code index} במסלול של הכלי, או מקום הכלי בטירה. */
+    private Point pathCenter(Board board, Pawn pawn, int index) {
+        if (index == Pawn.IN_BASE) {
+            return baseSlotCenter(board, pawn.getColor(), pawn.getNumber());
+        }
+        Rectangle r = cellRect(board.getPath(pawn.getColor()).get(index).getPosition());
+        return new Point((int) r.getCenterX(), (int) r.getCenterY());
+    }
+
+    /** מצייר את הכלי שזז: בין שתי משבצות, עם קפיצה קטנה בכל צעד. */
+    private void paintAnimatedPawn(Graphics2D g, Board board) {
+        int steps = animPath.length - 1;
+        long elapsed = Math.min(elapsedMillis(), (long) animStepMillis * steps);
+        int k = (int) Math.min(steps - 1, elapsed / animStepMillis);
+        double f = Math.min(1.0, (elapsed - (long) k * animStepMillis) / (double) animStepMillis);
+        double eased = f * f * (3 - 2 * f);
+        Point a = pathCenter(board, animPawn, animPath[k]);
+        Point b = pathCenter(board, animPawn, animPath[k + 1]);
+        double x = a.x + (b.x - a.x) * eased;
+        double y = a.y + (b.y - a.y) * eased - Math.sin(Math.PI * f) * cell * 0.3;
+        int size = (int) (cell * 0.92);
+        paintPawnShape(g, UiTheme.toAwt(animPawn.getColor()),
+                new Rectangle((int) x - size / 2, (int) y - size / 2, size, size));
+    }
+
     /** @return הכלי של השחקן הנוכחי בנקודה, או null */
     private Pawn pawnAt(Point point, boolean movableOnly) {
-        if (game == null || game.getPhase() != GamePhase.MOVE) {
+        if (game == null || game.getPhase() != GamePhase.MOVE || isAnimating()) {
             return null;
         }
         Player current = game.getCurrentPlayer();
@@ -158,6 +282,9 @@ public class BoardPanel extends JPanel {
 
         paintHoverTarget(g, board);
         paintPawns(g, board);
+        if (isAnimating()) {
+            paintAnimatedPawn(g, board);
+        }
         g.dispose();
     }
 
@@ -316,7 +443,7 @@ public class BoardPanel extends JPanel {
 
     /** מסגרת שחורה עבה על משבצת היעד של הכלי שהעכבר עליו. */
     private void paintHoverTarget(Graphics2D g, Board board) {
-        if (hovered == null || game.getPhase() != GamePhase.MOVE) {
+        if (hovered == null || game.getPhase() != GamePhase.MOVE || isAnimating()) {
             return;
         }
         Move m = game.legalMoveFor(hovered);
@@ -337,7 +464,7 @@ public class BoardPanel extends JPanel {
     private void paintPawns(Graphics2D g, Board board) {
         pawnBounds.clear();
         Set<Pawn> movable = new HashSet<Pawn>();
-        if (game.getPhase() == GamePhase.MOVE) {
+        if (game.getPhase() == GamePhase.MOVE && !isAnimating()) {
             for (Pawn p : game.getCurrentPlayer().getPawns()) {
                 if (game.legalMoveFor(p) != null) {
                     movable.add(p);
@@ -348,6 +475,9 @@ public class BoardPanel extends JPanel {
         Map<Square, List<Pawn>> bySquare = new LinkedHashMap<Square, List<Pawn>>();
         for (Player player : game.getPlayers()) {
             for (Pawn pawn : player.getPawns()) {
+                if (pawn == animPawn) {
+                    continue; // מצויר בנפרד, מעל כולם
+                }
                 if (pawn.isInBase()) {
                     Point c = baseSlotCenter(board, pawn.getColor(), pawn.getNumber());
                     int size = (int) (cell * 1.05);

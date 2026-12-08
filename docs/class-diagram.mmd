@@ -73,8 +73,14 @@ namespace View {
     -int cell
     -int originX
     -int originY
+    -Timer animTimer
+    -Pawn animPawn
+    -int[] animPath
     +setGame(Game game)
     +setPawnClickListener(PawnClickListener listener)
+    +animateMove(Move move, Runnable done)
+    +isAnimating() boolean
+    ~stepMillis(int steps)$ int
     -pawnAt(Point point, boolean movableOnly) Pawn
     #paintComponent(Graphics g0)
     -cellRect(Position p) Rectangle
