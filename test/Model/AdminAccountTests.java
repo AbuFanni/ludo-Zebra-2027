@@ -212,9 +212,12 @@ final class AdminAccountTests {
         List<String> lines = Files.readAllLines(f.toPath(), StandardCharsets.UTF_8);
         for (int i = 0; i < lines.size(); i++) {
             if (lines.get(i).startsWith("hash=")) {
+                // התו הראשון אחרי "hash=": כל 6 הביטים שלו נקראים. בתו האחרון לפני "=" שני ביטים
+                // לא נקראים, ולכן שינוי שלו (A ל-B) לפעמים לא משנה את הגיבוב בכלל
                 String h = lines.get(i);
-                char last = h.charAt(h.length() - 2);
-                lines.set(i, h.substring(0, h.length() - 2) + (last == 'A' ? 'B' : 'A') + h.charAt(h.length() - 1));
+                int at = "hash=".length();
+                char first = h.charAt(at);
+                lines.set(i, h.substring(0, at) + (first == 'A' ? 'B' : 'A') + h.substring(at + 1));
             }
         }
         Files.write(f.toPath(), lines, StandardCharsets.UTF_8);
