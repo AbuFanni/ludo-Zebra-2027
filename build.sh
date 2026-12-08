@@ -14,15 +14,20 @@ case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) SEP=";" ;;
 esac
 
-rm -rf build
-mkdir -p build/classes build/test
+# בסיס הנתונים של השאלות (H2, NFR-14). הספרייה נכנסת לתוך ה-JAR, כך שנשאר קובץ הרצה אחד (NFR-08).
+H2="lib/h2-2.3.232.jar"
 
-"${BIN}javac" --release 17 -encoding UTF-8 -d build/classes $(find src -name '*.java')
+rm -rf build
+mkdir -p build/classes build/test build/lib
+
+"${BIN}javac" --release 17 -encoding UTF-8 -cp "$H2" -d build/classes $(find src -name '*.java')
 cp -r src/View/images build/classes/View/
 
-"${BIN}javac" --release 17 -encoding UTF-8 -cp build/classes -d build/test $(find test -name '*.java')
-"${BIN}java" -cp "build/classes${SEP}build/test" Model.ModelTests
+"${BIN}javac" --release 17 -encoding UTF-8 -cp "build/classes${SEP}$H2" -d build/test $(find test -name '*.java')
+"${BIN}java" -cp "build/classes${SEP}build/test${SEP}$H2" Model.ModelTests
 
-printf 'Main-Class: Controller.Main\n' > build/manifest.txt
-"${BIN}jar" cfm Ludo-Zebra.jar build/manifest.txt -C build/classes .
+# פורסים את H2 לתוך ה-JAR, בלי ה-MANIFEST שלה
+(cd build/lib && "${BIN}jar" xf "../../$H2" && rm -f META-INF/MANIFEST.MF)
+printf 'Main-Class: Controller.Main\nMulti-Release: true\n' > build/manifest.txt
+"${BIN}jar" cfm Ludo-Zebra.jar build/manifest.txt -C build/classes . -C build/lib .
 echo "Built Ludo-Zebra.jar"

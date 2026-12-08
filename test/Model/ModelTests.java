@@ -57,6 +57,7 @@ public final class ModelTests {
         DoubleBlockTests.runAll();
         SurpriseTests.runAll();
         AdminAccountTests.runAll();
+        QuestionDatabaseTests.runAll();
 
         System.out.println();
         System.out.println(passed + " passed, " + failures.size() + " failed");

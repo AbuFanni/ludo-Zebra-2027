@@ -9,3 +9,6 @@ History-DataBase.csv
 .settings/
 Ludo-Zebra.jar
 questions.dat
+questions.mv.db
+questions.trace.db
+questions.lock.db

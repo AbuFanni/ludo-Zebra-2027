@@ -13,8 +13,10 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - צריך Java 17 ומעלה (NFR-05), להורדה: https://adoptium.net. עם Java ישנה יותר מופיעה השגיאה `UnsupportedClassVersionError`.
 - ה-JAR משתמש רק בנתיבים יחסיים לתיקייה שלו (NFR-16), ולכן אפשר להעתיק את התיקייה לכל מחשב.
 - קובץ ההיסטוריה `History-DataBase.csv` נוצר ליד ה-JAR בסוף המשחק הראשון.
-- קובץ השאלות `questions.dat` נוצר ליד ה-JAR בהפעלה הראשונה, עם המאגר ההתחלתי של 30 שאלות (FR-74). אם הוא חסר
-  או פגום, אי אפשר להתחיל משחק בינוני או קשה, ומשחק קל עדיין עובד (FR-43).
+- השאלות נשמרות בבסיס נתונים מוצפן, `questions.mv.db` (H2, מוטמע ב-JAR), שנוצר ליד ה-JAR בהפעלה הראשונה עם
+  המאגר ההתחלתי (FR-74). הקובץ מוצפן ב-AES, ולכן בעורך טקסט לא רואים בו שאלות או תשובות (NFR-14). אם הוא חסר
+  או פגום, אי אפשר להתחיל משחק בינוני או קשה, ומשחק קל עדיין עובד (FR-43). אין צורך להתקין בסיס נתונים.
+  אם המשחק פתוח פעמיים, העותק השני מקבל הודעה שהקובץ תפוס. תיקייה שיש בנתיב שלה `;` לא נתמכת, ומקבלים על זה הודעה.
 - קובץ המנהל `admin.dat` מגיע עם הפרויקט וצריך להישאר ליד ה-JAR. **כניסה ראשונה לניהול השאלות:** משתמש `admin`,
   סיסמה `Zebra2027`. בכניסה הראשונה חובה להחליף את הסיסמה (FR-63). בקובץ נשמרים רק salt וגיבוב, בלי הסיסמה
   (NFR-13). אם הקובץ חסר או פגום, אי אפשר להיכנס לניהול, ולא נוצר מנהל חדש במקומו (FR-67).
@@ -24,7 +26,8 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 ## בנייה
 
 - **Eclipse:** File → Import → Existing Projects into Workspace, ובוחרים את התיקייה. מקורות ב-`src`, בדיקות ב-`test`.
-  הרצה: `Controller.Main`. ייצוא JAR: File → Export → Runnable JAR file.
+  הרצה: `Controller.Main`. ייצוא JAR: File → Export → Runnable JAR file, עם "Extract required libraries into
+  generated JAR" (כדי ש-H2 ייכנס לתוך ה-JAR). `.classpath` כבר כולל את `lib/h2-2.3.232.jar`.
 - **שורת פקודה:** צריך JDK 17 ומעלה. `./build.sh` (macOS, Linux, Git Bash) או `build.bat` (Windows)
   מקמפל ל-Java 17, מריץ את בדיקות המודל ובונה את `Ludo-Zebra.jar`.
   אם `javac` לא ב-PATH, מגדירים קודם `JAVA_HOME` לתיקיית ה-JDK.
@@ -46,6 +49,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` / `View` / `Controller` | `Question`, `AnswerCheck`, `AnswerResult`, `QuestionFactory`, `QuestionDeck`, `QuestionRepository`, `QuestionFileException`, `DefaultQuestions`, `QuestionDialog`, שלב השאלה ב-`Game` וב-`GameController` | FR-38 עד FR-43, FR-74 (US-7) | מוחמד |
 | `Model` / `View` / `Controller` | `SurpriseHandler` (כל לוגיקת ההפתעות), `SurpriseEvent`, `SurpriseDeck`, `SurpriseResult`, `SurpriseDialog`, `SurpriseArt`, `GameOverPanel`, נקודות חיבור קטנות ב-`Game` ושלב ההפתעה ב-`GameController`, מסך הסיום ב-`MainController` | FR-44 עד FR-54, NFR-11 חלק 2 (US-8, US-9) | נור |
 | `Model` | `AdminAccount`, `AdminFileException`, הקובץ `admin.dat` | FR-61 עד FR-65, FR-67, NFR-13 (US-11, הלוגיקה) | נור |
+| `Model` | בסיס הנתונים המוצפן ב-`QuestionRepository`, `lib/h2-2.3.232.jar` | NFR-14, FR-73 (US-11) | נור |
 | `Model` / `View` / `Controller` | `HistoryRepository`, `GameRecord`, `HistoryPanel`, `HistoryController` | היסטוריה ב-CSV (מעבר לאיטרציה 1) | לפי חלוקת איטרציה 3 |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
@@ -53,6 +57,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `QuestionTests` (T8.01 עד T8.26) | FR-38 עד FR-43, FR-74 | מוחמד |
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
 | `test` | `AdminAccountTests` (T11.01 עד T11.15) | FR-61 עד FR-65, FR-67, NFR-13 | נור |
+| `test` | `QuestionDatabaseTests` (T11.16 עד T11.20), עדכון T8.10–T8.15 לבסיס הנתונים | NFR-14, FR-43, FR-73 | נור |
 
 ## תבניות עיצוב
 
@@ -70,8 +75,9 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - **Decorator:** `DiceSet` הוא הקוביות של הטלה אחת. `PlainDice` היא קוביית הצעדים לבד, ו-`BoostDecorator`
   ו-`UltraBoostDecorator` עוטפות אותה ומוסיפות את קוביית המקדם של הרמה (FR-15, FR-16). `Game` קורא רק ל-`roll()`
   ולא יודע אילו קוביות יש בפנים.
-- **Repository:** `HistoryRepository` מסתיר את פורמט קובץ ה-CSV משאר המערכת, ו-`QuestionRepository` את פורמט
-  קובץ השאלות.
+- **Repository:** `HistoryRepository` מסתיר את פורמט קובץ ה-CSV משאר המערכת, ו-`QuestionRepository` את בסיס
+  הנתונים של השאלות. כשעברנו מקובץ טקסט לבסיס נתונים מוצפן (איטרציה 3), שום קוד מחוץ ל-`QuestionRepository` לא
+  השתנה.
 
 ## מה כבר עובד (איטרציה 1)
 
@@ -92,7 +98,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 
 ## כלים
 
-- נור נעזר בכלי הבינה המלאכותית Claude של Anthropic בכתיבת החלקים שלו: מסכי הפתיחה וההגדרה, העיצוב של Zebra, ההפתעות ומסך הסיום, חשבון המנהל (US-11), הבדיקות והתיעוד. כל הקוד נבדק והורץ לפני המיזוג.
+- נור נעזר בכלי הבינה המלאכותית Claude של Anthropic בכתיבת החלקים שלו: מסכי הפתיחה וההגדרה, העיצוב של Zebra, ההפתעות ומסך הסיום, חשבון המנהל ובסיס הנתונים המוצפן של השאלות (US-11), הבדיקות והתיעוד. כל הקוד נבדק והורץ לפני המיזוג.
 - וסים נעזר ב-Claude במשימות שלו: קוביות המקדם (US-5), הערות בקוד, בדיקות וקבצי ההגשה. כל הקוד נבדק והורץ לפני המיזוג.
 - בסיס הקוד: Ludo-Griniaris-Game (רישיון MIT), ראו `NOTICE.md`.
 - כל חבר צוות מוסיף כאן את הכלים שבהם השתמש.

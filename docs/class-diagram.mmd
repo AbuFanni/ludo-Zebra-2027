@@ -717,10 +717,13 @@ namespace Model {
     +next(QuestionLevel l) Question
   }
   class QuestionRepository {
+    +String DEFAULT_FILE$
     -File file
+    +exists() boolean
     +loadAll() List~Question~
     +saveAll(List~Question~ q)
     +createIfMissing(List~Question~ q) boolean
+    ~connect(boolean create) Connection
   }
   class QuestionFileException
   class DefaultQuestions {

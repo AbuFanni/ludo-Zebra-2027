@@ -42,12 +42,12 @@ final class QuestionTests {
         ModelTests.run("T8.08 FR-42 last question of a round is not the first of the next", QuestionTests::noRepeatAcrossRounds);
         ModelTests.run("T8.09 FR-42 each level has its own deck", QuestionTests::separateLevels);
         // קובץ השאלות (FR-43, FR-74)
-        ModelTests.run("T8.10 FR-43 questions file round trip keeps every field (UTF-8)", QuestionTests::fileRoundTrip);
+        ModelTests.run("T8.10 FR-43 questions database round trip keeps every field (Hebrew, commas, quotes)", QuestionTests::fileRoundTrip);
         ModelTests.run("T8.11 FR-43 missing questions file is an error", QuestionTests::missingFile);
-        ModelTests.run("T8.12 FR-43 damaged line is an error with its line number", QuestionTests::damagedLines);
-        ModelTests.run("T8.13 FR-43 file with no questions at a level is an error", QuestionTests::missingLevel);
-        ModelTests.run("T8.14 FR-43 comments, blank lines and BOM are skipped", QuestionTests::commentsSkipped);
-        ModelTests.run("T8.15 FR-74 initial bank: 30 questions, 10 per level, valid in a file", QuestionTests::defaultBank);
+        ModelTests.run("T8.12 FR-43 damaged record is an error with its record number", QuestionTests::damagedLines);
+        ModelTests.run("T8.13 FR-43 no questions at a level, empty or non-database file is an error", QuestionTests::missingLevel);
+        ModelTests.run("T8.14 FR-73 a failed save keeps the saved questions", QuestionTests::failedSaveKeepsOld);
+        ModelTests.run("T8.15 FR-74 initial bank: 30 questions, 10 per level, valid in the database", QuestionTests::defaultBank);
         // במשחק (FR-38 עד FR-41, FR-26, FR-27, FR-29, FR-33)
         ModelTests.run("T8.16 FR-38 landing on ? waits for the pawn owner's answer", QuestionTests::landingAsks);
         ModelTests.run("T8.17 FR-40 correct answer moves forward, then the turn passes", QuestionTests::gameCorrect);
@@ -343,16 +343,40 @@ final class QuestionTests {
         }
     }
 
-    // ------------------------------------------------------------- קובץ
+    // ------------------------------------------------------------- בסיס הנתונים
 
+    /** קובץ בסיס נתונים זמני שעוד לא קיים. */
     private static File tempFile() throws Exception {
-        File f = Files.createTempFile("zebra-questions", ".dat").toFile();
+        File f = Files.createTempFile("zebra-questions", QuestionRepository.DB_SUFFIX).toFile();
+        check(f.delete(), "temp file deleted");
         f.deleteOnExit();
         return f;
     }
 
-    private static void write(File f, String... lines) throws Exception {
-        Files.write(f.toPath(), Arrays.asList(lines), StandardCharsets.UTF_8);
+    /** כותב לבסיס הנתונים רשומות כמו שהן, בלי בדיקה, כדי לבדוק קריאה של רשומה פגומה. */
+    private static void writeRows(File f, Object[]... rows) throws Exception {
+        QuestionRepository repo = new QuestionRepository(f);
+        try (java.sql.Connection c = repo.connect(true); java.sql.Statement s = c.createStatement()) {
+            s.execute("DROP TABLE IF EXISTS " + QuestionRepository.TABLE);
+        }
+        repo.saveAll(new ArrayList<Question>());
+        try (java.sql.Connection c = repo.connect(false);
+             java.sql.PreparedStatement ps = c.prepareStatement("INSERT INTO " + QuestionRepository.TABLE
+                     + " (ID, LEVEL, TEXT, ANSWER1, ANSWER2, ANSWER3, ANSWER4, CORRECT, POS)"
+                     + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            int pos = 0;
+            for (Object[] r : rows) {
+                for (int i = 0; i < r.length; i++) {
+                    ps.setObject(i + 1, r[i]);
+                }
+                ps.setInt(9, pos++);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    private static Object[] row(int id, String level, String a2, int correct) {
+        return new Object[] {id, level, "q", "a", a2, "c", "d", correct};
     }
 
     private static void expectDamaged(File f, String what, String mustContain) {
@@ -371,7 +395,7 @@ final class QuestionTests {
         File f = tempFile();
         List<Question> original = Arrays.asList(
                 QuestionFactory.forLevel(QuestionLevel.EASY).create(1, "מה זה MVC?",
-                        Arrays.asList("Model-View-Controller", "ב", "ג, עם פסיק", "ד"), 0),
+                        Arrays.asList("Model-View-Controller", "ב", "ג, עם פסיק; ונקודה-פסיק", "ד \"במירכאות\""), 0),
                 q(2, QuestionLevel.MEDIUM, 2), q(3, QuestionLevel.HARD, 3));
         QuestionRepository repo = new QuestionRepository(f);
         repo.saveAll(original);
@@ -390,46 +414,56 @@ final class QuestionTests {
 
     private static void missingFile() throws Exception {
         File f = tempFile();
-        check(f.delete(), "temp file deleted");
         QuestionRepository repo = new QuestionRepository(f);
         check(!repo.exists(), "file does not exist");
         expectDamaged(f, "missing file", f.getName());
+        check(!f.exists(), "reading does not create the file");
     }
 
     private static void damagedLines() throws Exception {
-        String e = "1\tEASY\tq\ta\tb\tc\td\t1";
-        String m = "2\tMEDIUM\tq\ta\tb\tc\td\t2";
-        String h = "3\tHARD\tq\ta\tb\tc\td\t3";
-        String[][] cases = {
-                {"too few fields", "4\tEASY\tq\ta\tb\tc\t1"},
-                {"too many fields", "4\tEASY\tq\ta\tb\tc\td\t1\tx"},
-                {"unknown level", "4\tEXPERT\tq\ta\tb\tc\td\t1"},
-                {"id not a number", "x\tEASY\tq\ta\tb\tc\td\t1"},
-                {"correct not a number", "4\tEASY\tq\ta\tb\tc\td\tA"},
-                {"correct out of range", "4\tEASY\tq\ta\tb\tc\td\t5"},
-                {"empty answer", "4\tEASY\tq\ta\t\tc\td\t1"},
-                {"duplicate id", "1\tEASY\tq2\ta\tb\tc\td\t1"},
+        Object[] e = row(1, "EASY", "b", 1);
+        Object[] m = row(2, "MEDIUM", "b", 2);
+        Object[] h = row(3, "HARD", "b", 3);
+        Object[][] cases = {
+                {"unknown level", row(4, "EXPERT", "b", 1)},
+                {"correct out of range", row(4, "EASY", "b", 5)},
+                {"correct zero", row(4, "EASY", "b", 0)},
+                {"empty answer", row(4, "EASY", "", 1)},
+                {"same answer twice", row(4, "EASY", "a", 1)},
         };
         File f = tempFile();
-        for (String[] c : cases) {
-            write(f, QuestionRepository.HEADER, e, m, h, c[1]);
-            expectDamaged(f, c[0], "שורה 5");
+        for (Object[] c : cases) {
+            writeRows(f, e, m, h, (Object[]) c[1]);
+            expectDamaged(f, (String) c[0], "רשומה 4");
         }
     }
 
     private static void missingLevel() throws Exception {
         File f = tempFile();
-        write(f, "1\tEASY\tq\ta\tb\tc\td\t1", "2\tHARD\tq\ta\tb\tc\td\t1");
+        writeRows(f, row(1, "EASY", "b", 1), row(2, "HARD", "b", 1));
         expectDamaged(f, "no medium questions", QuestionLevel.MEDIUM.getHebrewName());
-        write(f, "");
-        expectDamaged(f, "empty file", null);
+        writeRows(f);
+        expectDamaged(f, "empty database", null);
+        Files.write(f.toPath(), "not a database".getBytes(StandardCharsets.UTF_8));
+        expectDamaged(f, "file that is not a database", "פגום");
     }
 
-    private static void commentsSkipped() throws Exception {
+    /** FR-73: שמירה שנכשלה (מזהה כפול) לא מוחקת את השאלות שכבר שמורות. */
+    private static void failedSaveKeepsOld() throws Exception {
         File f = tempFile();
-        write(f, "﻿# header", "", "1\tEASY\tq\ta\tb\tc\td\t1", "   ", "# note",
-                "2\tMEDIUM\tq\ta\tb\tc\td\t2", "3\tHARD\tq\ta\tb\tc\td\t3");
-        checkEq(3, new QuestionRepository(f).loadAll().size(), "questions read");
+        QuestionRepository repo = new QuestionRepository(f);
+        List<Question> good = Arrays.asList(q(1, QuestionLevel.EASY, 1), q(2, QuestionLevel.MEDIUM, 2),
+                q(3, QuestionLevel.HARD, 3));
+        repo.saveAll(good);
+        try {
+            repo.saveAll(Arrays.asList(q(7, QuestionLevel.EASY, 1), q(7, QuestionLevel.HARD, 2)));
+            throw new AssertionError("duplicate id saved");
+        } catch (java.io.IOException expected) {
+            // ok
+        }
+        List<Question> loaded = repo.loadAll();
+        checkEq(3, loaded.size(), "old questions still there");
+        checkEq(1, loaded.get(0).getId(), "first id");
     }
 
     private static void defaultBank() throws Exception {
@@ -448,7 +482,6 @@ final class QuestionTests {
         checkEq(4, correctPositions.size(), "the correct answer is not always in the same place");
 
         File f = tempFile();
-        check(f.delete(), "temp file deleted");
         QuestionRepository repo = new QuestionRepository(f);
         check(repo.createIfMissing(bank), "file created on first run");
         check(!repo.createIfMissing(bank), "existing file is not overwritten");

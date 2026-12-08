@@ -27,3 +27,9 @@ https://github.com/AlexandrosPlessias/Ludo-Griniaris-Game
 - בדיקת מסך ההגדרה עם הודעה ליד כל שדה (`GameSetupValidator`).
 - שמירת ההיסטוריה בקובץ ה-CSV של הקורס ומסך ההיסטוריה.
 - בדיקות היחידה (`test/Model/ModelTests.java`).
+
+## ספריות חיצוניות
+
+| ספרייה | גרסה | למה | רישיון |
+| --- | --- | --- | --- |
+| H2 Database Engine (`lib/h2-2.3.232.jar`) | 2.3.232, מ-Maven Central | בסיס הנתונים המוצפן של השאלות (NFR-14). נכנסת לתוך `Ludo-Zebra.jar` בבנייה. | MPL 2.0 או EPL 1.0, לבחירה: https://h2database.com/html/license.html |
