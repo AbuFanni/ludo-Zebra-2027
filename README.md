@@ -50,6 +50,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` / `View` / `Controller` | `SurpriseHandler` (כל לוגיקת ההפתעות), `SurpriseEvent`, `SurpriseDeck`, `SurpriseResult`, `SurpriseDialog`, `SurpriseArt`, `GameOverPanel`, נקודות חיבור קטנות ב-`Game` ושלב ההפתעה ב-`GameController`, מסך הסיום ב-`MainController` | FR-44 עד FR-54, NFR-11 חלק 2 (US-8, US-9) | נור |
 | `Model` | `AdminAccount`, `AdminFileException`, הקובץ `admin.dat` | FR-61 עד FR-65, FR-67, NFR-13 (US-11, הלוגיקה) | נור |
 | `Model` | בסיס הנתונים המוצפן ב-`QuestionRepository`, `lib/h2-2.3.232.jar` | NFR-14, FR-73 (US-11) | נור |
+| `Model` / `View` / `Controller` | `QuestionBank` (כללי המאגר), `AdminController`, `AdminLoginPanel`, `ChangePasswordPanel`, `QuestionWizardPanel`, `QuestionFormPanel`, `AdminFormPanel`, `TextDirection` | FR-61 עד FR-73 (US-11, המסכים: כניסה, החלפת סיסמה, טבלת השאלות, הוספה, עריכה ומחיקה) | וסים |
 | `Model` / `View` / `Controller` | `HistoryRepository`, `GameRecord`, `HistoryPanel`, `HistoryController` | היסטוריה ב-CSV (מעבר לאיטרציה 1) | לפי חלוקת איטרציה 3 |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
@@ -58,6 +59,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
 | `test` | `AdminAccountTests` (T11.01 עד T11.15) | FR-61 עד FR-65, FR-67, NFR-13 | נור |
 | `test` | `QuestionDatabaseTests` (T11.16 עד T11.20), עדכון T8.10–T8.15 לבסיס הנתונים | NFR-14, FR-43, FR-73 | נור |
+| `test` | `QuestionBankTests` (T12.01 עד T12.14) | FR-69 עד FR-73 | וסים |
 
 ## תבניות עיצוב
 
@@ -99,6 +101,6 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 ## כלים
 
 - נור נעזר בכלי הבינה המלאכותית Claude של Anthropic בכתיבת החלקים שלו: מסכי הפתיחה וההגדרה, העיצוב של Zebra, ההפתעות ומסך הסיום, חשבון המנהל ובסיס הנתונים המוצפן של השאלות (US-11), הבדיקות והתיעוד. כל הקוד נבדק והורץ לפני המיזוג.
-- וסים נעזר ב-Claude במשימות שלו: קוביות המקדם (US-5), הערות בקוד, בדיקות וקבצי ההגשה. כל הקוד נבדק והורץ לפני המיזוג.
+- וסים נעזר ב-Claude במשימות שלו: קוביות המקדם (US-5), מסכי המנהל ואשף השאלות (US-11), הערות בקוד, בדיקות וקבצי ההגשה. כל הקוד נבדק והורץ לפני המיזוג.
 - בסיס הקוד: Ludo-Griniaris-Game (רישיון MIT), ראו `NOTICE.md`.
 - כל חבר צוות מוסיף כאן את הכלים שבהם השתמש.

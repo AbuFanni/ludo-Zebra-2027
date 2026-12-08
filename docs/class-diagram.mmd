@@ -61,6 +61,25 @@ namespace Controller {
     -onInputChanged()
     -onStart()
   }
+  class AdminController {
+    -AdminLoginPanel loginView
+    -ChangePasswordPanel passwordView
+    -QuestionWizardPanel wizardView
+    -QuestionFormPanel formView
+    -AdminAccount auth
+    -QuestionBank bank
+    -boolean forcedChange
+    +bind()
+    +open()
+    +leave()
+    ~login()
+    ~savePassword()
+    ~showWizard()
+    ~openNewQuestion()
+    ~openEditQuestion()
+    ~saveQuestion()
+    ~deleteQuestion()
+  }
 }
 
 namespace View {
@@ -200,13 +219,19 @@ namespace View {
     +String GAME$
     +String HISTORY$
     +String QUESTIONS$
+    +String ADMIN_LOGIN$
+    +String ADMIN_PASSWORD$
+    +String ADMIN_QUESTION$
     -CardLayout cards
     -JPanel root
     -MainMenuPanel menuPanel
     -GameSetupPanel setupPanel
     -GameScreenPanel gamePanel
     -HistoryPanel historyPanel
-    -PlaceholderPanel questionsPanel
+    -AdminLoginPanel adminLoginPanel
+    -ChangePasswordPanel adminPasswordPanel
+    -QuestionWizardPanel questionsPanel
+    -QuestionFormPanel questionFormPanel
     -String currentCard
     +showCard(String name)
     +getCurrentCard() String
@@ -214,7 +239,10 @@ namespace View {
     +getSetupPanel() GameSetupPanel
     +getGamePanel() GameScreenPanel
     +getHistoryPanel() HistoryPanel
-    +getQuestionsPanel() PlaceholderPanel
+    +getQuestionsPanel() QuestionWizardPanel
+    +getQuestionFormPanel() QuestionFormPanel
+    +getAdminLoginPanel() AdminLoginPanel
+    +getAdminPasswordPanel() ChangePasswordPanel
   }
   class MainMenuPanel {
     <<JPanel>>
@@ -329,6 +357,70 @@ namespace View {
     +showResults(List~Player~ ranking, String duration, String difficulty, String note)
     +getNewGameButton() JButton
     +getMenuButton() JButton
+  }
+  class AdminFormPanel {
+    <<abstract>>
+    #setHeading(String text)
+    #setSubtitle(String text)
+    #addField(String label, T field) T
+    #addButtons(JButton[] all)
+    +showError(String message)
+    +clearError()
+    +getErrorText() String
+  }
+  class AdminLoginPanel {
+    <<JPanel>>
+    +reset()
+    +clearPassword()
+    +getUser() String
+    +getPassword() char[]
+    +getLoginButton() JButton
+    +getBackButton() JButton
+  }
+  class ChangePasswordPanel {
+    <<JPanel>>
+    +reset(boolean forced)
+    +getCurrent() char[]
+    +getNew() char[]
+    +getRepeat() char[]
+    +getSaveButton() JButton
+    +getCancelButton() JButton
+  }
+  class QuestionFormPanel {
+    <<JPanel>>
+    -int editedId
+    +showNew()
+    +showEdit(Question question)
+    +getEditedId() int
+    +getLevel() QuestionLevel
+    +getQuestionText() String
+    +getAnswers() List~String~
+    +getCorrectIndex() int
+    +getSaveButton() JButton
+    +getCancelButton() JButton
+  }
+  class TextDirection {
+    ~startsLeftToRight(String text, boolean noLetters) boolean$
+  }
+  class QuestionWizardPanel {
+    <<JPanel>>
+    -List~Question~ all
+    -List~Question~ shown
+    +showQuestions(List~Question~ questions)
+    +refresh(List~Question~ questions)
+    +showError(String text)
+    +showMessage(String text)
+    +showRefusal(String text)
+    +getSelectedQuestion() Question
+    +select(int id)
+    +confirmDelete(Question question) boolean
+    +count(QuestionLevel level) int
+    +getSelectedLevel() QuestionLevel
+    +getAddButton() JButton
+    +getEditButton() JButton
+    +getDeleteButton() JButton
+    +getPasswordButton() JButton
+    +getExitButton() JButton
   }
 }
 
@@ -804,23 +896,23 @@ namespace Model {
     SAME_AS_CURRENT
   }
   class AdminFileException
+  class QuestionBank {
+    +int MIN_PER_LEVEL$
+    +int MAX_TEXT$
+    +int MAX_ANSWER$
+    -QuestionRepository repository
+    -List~Question~ questions
+    +load() List~Question~
+    +getAll() List~Question~
+    +count(QuestionLevel level) int
+    +find(int id) Question
+    +add(QuestionLevel level, String text, List~String~ answers, int correctIndex) Question
+    +update(int id, QuestionLevel level, String text, List~String~ answers, int correctIndex) Question
+    +delete(int id)
+  }
 }
 
 namespace Planned_Iteration2_3 {
-  class QuestionBank {
-    <<planned>>
-    -QuestionBank instance$
-    -Map~QuestionLevel,List~Question~~ questions
-    -Set~Question~ askedThisGame
-    +getInstance() QuestionBank$
-    +load(File encryptedFile)
-    +nextQuestion(QuestionLevel level) Question
-    +hasEnoughFor(Difficulty d) boolean
-    +add(Question q)
-    +update(Question q)
-    +remove(Question q)
-    +save()
-  }
   class BoostDie {
     <<planned>>
     -Random random
@@ -837,26 +929,6 @@ namespace Planned_Iteration2_3 {
     -QuestionBank bank
     +askQuestion(Pawn pawn, QuestionSquare square)
     -onAnswer(int answer)
-  }
-  class AdminController {
-    <<planned>>
-    -AdminAccount account
-    -AdminLoginPanel loginView
-    -QuestionWizardPanel wizardView
-    +login(String user, String password) boolean
-    +logout()
-    +openWizard()
-  }
-  class AdminLoginPanel {
-    <<planned>>
-    +getUser() String
-    +getPassword() char[]
-    +showError(String message)
-  }
-  class QuestionWizardPanel {
-    <<planned>>
-    +showQuestions(List~Question~ questions, QuestionLevel filter)
-    +getEditedQuestion() Question
   }
 }
 
@@ -888,7 +960,18 @@ MainFrame *-- MainMenuPanel
 MainFrame *-- GameSetupPanel
 MainFrame *-- GameScreenPanel
 MainFrame *-- HistoryPanel
-MainFrame *-- PlaceholderPanel
+MainFrame *-- AdminLoginPanel
+MainFrame *-- ChangePasswordPanel
+MainFrame *-- QuestionWizardPanel
+MainFrame *-- QuestionFormPanel
+AdminFormPanel <|-- AdminLoginPanel
+AdminFormPanel <|-- ChangePasswordPanel
+AdminFormPanel <|-- QuestionFormPanel
+AdminFormPanel *-- StripeBand
+AdminFormPanel ..> ZebraArt : draws
+QuestionWizardPanel ..> TextDirection
+QuestionFormPanel ..> TextDirection
+QuestionWizardPanel ..> Dialogs : confirm
 MainFrame ..> ZebraArt : icon
 MainMenuPanel ..> ZebraArt : draws
 MainMenuPanel *-- StripeHero : inner class
@@ -996,16 +1079,20 @@ MainController ..> GameOverPanel : fills
 %% ---- Planned (Iterations 2-3)
 Die <|.. BoostDie
 Die <|.. UltraBoostDie
-QuestionBank "1" o-- "many" Question
 Question --> QuestionLevel
 GameController --> QuestionController
-QuestionController --> QuestionBank
 QuestionController --> QuestionDialog
-MainController *-- AdminController
-AdminController --> AdminAccount
-AdminController --> AdminLoginPanel
-AdminController --> QuestionWizardPanel
-AdminController --> QuestionBank
 AdminAccount ..> LoginResult : returns
 AdminAccount ..> ChangeResult : returns
 AdminAccount ..> AdminFileException : throws
+%% ---- Admin screens and the question bank of the wizard (Iteration 3, US-11)
+MainController *-- AdminController
+AdminController --> AdminAccount
+AdminController --> AdminLoginPanel
+AdminController --> ChangePasswordPanel
+AdminController --> QuestionWizardPanel
+AdminController --> QuestionFormPanel
+AdminController *-- QuestionBank
+QuestionBank --> QuestionRepository : saves
+QuestionBank "1" o-- "many" Question
+QuestionBank ..> QuestionFactory : builds with
