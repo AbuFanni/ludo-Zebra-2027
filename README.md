@@ -29,8 +29,12 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
   הרצה: `Controller.Main`. ייצוא JAR: File → Export → Runnable JAR file, עם "Extract required libraries into
   generated JAR" (כדי ש-H2 ייכנס לתוך ה-JAR). `.classpath` כבר כולל את `lib/h2-2.3.232.jar`.
 - **שורת פקודה:** צריך JDK 17 ומעלה. `./build.sh` (macOS, Linux, Git Bash) או `build.bat` (Windows)
-  מקמפל ל-Java 17, מריץ את בדיקות המודל ובונה את `Ludo-Zebra.jar`.
+  מקמפל ל-Java 17, מריץ את בדיקות המודל ואת בדיקות ה-JUnit, ובונה את `Ludo-Zebra.jar`.
   אם `javac` לא ב-PATH, מגדירים קודם `JAVA_HOME` לתיקיית ה-JDK.
+- **בדיקות JUnit 5 (מטלה 6, סעיף 2c):** מחלקות ה-JUnit יושבות ב-`test/Model`, ליד שאר הבדיקות, ושמן נגמר ב-`Test`
+  (למשל `AdminAccountTest`). `build.sh` ו-`build.bat` מריצים אוטומטית כל מחלקה עם `@Test`, ובדיקה שנכשלת עוצרת את
+  הבנייה. כדי להוסיף מחלקה פשוט יוצרים אותה שם. ב-Eclipse: קליק ימני על המחלקה → Run As → JUnit Test.
+  הספרייה `lib/junit-platform-console-standalone-1.11.4.jar` משמשת רק לבדיקות ולא נכנסת ל-`Ludo-Zebra.jar`.
 
 ## מבנה הקוד וחלוקה לפי ה-SDP
 
@@ -53,6 +57,8 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` / `View` / `Controller` | `HistoryRepository`, `GameRecord`, `HistoryPanel`, `HistoryController` | היסטוריה ב-CSV (מעבר לאיטרציה 1) | לפי חלוקת איטרציה 3 |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
+| `test` | `AdminAccountTest` (JUnit 5, JU-N01 עד JU-N12) | FR-61 עד FR-65, FR-67, NFR-13; מטלה 6 סעיף 2c | נור |
+| — | הרצת JUnit ב-`build.sh` וב-`build.bat`, `lib/junit-platform-console-standalone-1.11.4.jar` | מטלה 6 סעיף 2c | נור |
 | `test` | `BoostDiceTests`, `MultiplierRuleTests`, `MultiplierGameTests` (35 בדיקות) | FR-14 עד FR-18, FR-20, NFR-11 (60,000 הטלות לכל קובייה) | וסים |
 | `test` | `QuestionTests` (T8.01 עד T8.26) | FR-38 עד FR-43, FR-74 | מוחמד |
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |

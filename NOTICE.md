@@ -33,3 +33,4 @@ https://github.com/AlexandrosPlessias/Ludo-Griniaris-Game
 | ספרייה | גרסה | למה | רישיון |
 | --- | --- | --- | --- |
 | H2 Database Engine (`lib/h2-2.3.232.jar`) | 2.3.232, מ-Maven Central | בסיס הנתונים המוצפן של השאלות (NFR-14). נכנסת לתוך `Ludo-Zebra.jar` בבנייה. | MPL 2.0 או EPL 1.0, לבחירה: https://h2database.com/html/license.html |
+| JUnit 5 – Platform Console Standalone (`lib/junit-platform-console-standalone-1.11.4.jar`) | 1.11.4 (Jupiter 5.11.4), מ-Maven Central | הרצת בדיקות ה-JUnit בבנייה (מטלה 6, סעיף 2c). לא נכנסת ל-`Ludo-Zebra.jar`. | EPL 2.0: https://www.eclipse.org/legal/epl-2.0/ |

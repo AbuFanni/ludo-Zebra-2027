@@ -15,6 +15,8 @@ if errorlevel 1 (
 
 rem The questions database (H2, NFR-14). It goes inside the JAR, so there is still one file to run (NFR-08).
 set "H2=lib\h2-2.3.232.jar"
+rem JUnit 5 tests (Exercise 6, item 2c). Only for building and testing, not put in the JAR.
+set "JUNIT=lib\junit-platform-console-standalone-1.11.4.jar"
 
 if exist build rmdir /s /q build
 mkdir build\classes build\test build\lib
@@ -24,8 +26,11 @@ rem If you add a package, add it to these lists.
 "%BIN%javac" --release 17 -encoding UTF-8 -cp "%H2%" -d build\classes src\Model\*.java src\View\*.java src\Controller\*.java || exit /b 1
 xcopy /e /i /q src\View\images build\classes\View\images >nul
 
-"%BIN%javac" --release 17 -encoding UTF-8 -cp "build\classes;%H2%" -d build\test test\Model\*.java || exit /b 1
+"%BIN%javac" --release 17 -encoding UTF-8 -cp "build\classes;%H2%;%JUNIT%" -d build\test test\Model\*.java || exit /b 1
 "%BIN%java" -cp "build\classes;build\test;%H2%" Model.ModelTests || exit /b 1
+
+rem Every JUnit class in test (a class with @Test). A failing test stops the build.
+"%BIN%java" -jar "%JUNIT%" execute --class-path "build\classes;build\test;%H2%" --scan-class-path build\test --disable-banner --disable-ansi-colors --details=tree --details-theme=ascii || exit /b 1
 
 rem Unpack H2 into the JAR, without its MANIFEST
 pushd build\lib
