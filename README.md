@@ -59,7 +59,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
 | `test` | `AdminAccountTests` (T11.01 עד T11.15) | FR-61 עד FR-65, FR-67, NFR-13 | נור |
 | `test` | `QuestionDatabaseTests` (T11.16 עד T11.20), עדכון T8.10–T8.15 לבסיס הנתונים | NFR-14, FR-43, FR-73 | נור |
-| `test` | `QuestionBankTests` (T12.01 עד T12.14) | FR-69 עד FR-73 | וסים |
+| `test` | `QuestionBankTests` (T12.01 עד T12.15) | FR-69 עד FR-73 | וסים |
 
 ## תבניות עיצוב
 

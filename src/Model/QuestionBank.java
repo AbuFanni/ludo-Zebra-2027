@@ -131,15 +131,25 @@ public final class QuestionBank {
      * @throws IOException              when the bank cannot be saved; nothing is deleted
      */
     public void delete(int id) throws IOException {
-        int at = indexOf(id);
-        QuestionLevel level = questions.get(at).getLevel();
+        checkDelete(id);
+        List<Question> changed = new ArrayList<Question>(questions);
+        changed.remove(indexOf(id));
+        save(changed);
+    }
+
+    /**
+     * Checks that a question may be deleted, without deleting it (FR-72). The wizard asks this
+     * before it asks the admin to confirm, so a delete that cannot happen is not confirmed first.
+     *
+     * @throws IllegalArgumentException when the level would be left with too few questions, or
+     *                                  when the bank has no question with this id
+     */
+    public void checkDelete(int id) {
+        QuestionLevel level = questions.get(indexOf(id)).getLevel();
         if (count(level) - 1 < MIN_PER_LEVEL) {
             throw new IllegalArgumentException("אי אפשר למחוק: ברמה " + level.getHebrewName()
                     + " חייבות להישאר לפחות " + MIN_PER_LEVEL + " שאלות.");
         }
-        List<Question> changed = new ArrayList<Question>(questions);
-        changed.remove(at);
-        save(changed);
     }
 
     /** Checks what the admin typed, in the order of the form, and builds the question. */

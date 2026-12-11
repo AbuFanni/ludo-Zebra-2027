@@ -10,7 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests of the question bank of the wizard (US-11, FR-69–FR-73): T12.01–T12.14.
+ * Tests of the question bank of the wizard (US-11, FR-69–FR-73): T12.01–T12.15.
  * Every test works on its own temporary database that starts with the 30 questions of the
  * initial bank, 10 in each level.
  *
@@ -38,6 +38,7 @@ final class QuestionBankTests {
         ModelTests.run("T12.12 FR-72 delete: refused at 10 in the level, allowed at 11", QuestionBankTests::deleteLimit);
         ModelTests.run("T12.13 FR-73 a save that fails leaves the bank as it was", QuestionBankTests::failedSave);
         ModelTests.run("T12.14 FR-70 edit or delete of a question that is not in the bank is refused", QuestionBankTests::unknownId);
+        ModelTests.run("T12.15 FR-72 the delete check alone: refused at 10, allowed at 11, deletes nothing", QuestionBankTests::checkDeleteOnly);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -265,6 +266,19 @@ final class QuestionBankTests {
             checkEq("Extra easy question?", bank.find(extra.getId()).getText(), "text after failed change " + i);
         }
         checkEq(31, loaded(real).getAll().size(), "questions in the database");
+    }
+
+    private static void checkDeleteOnly() throws Exception {
+        QuestionRepository repository = newRepository();
+        QuestionBank bank = loaded(repository);
+        Question medium = firstOf(bank, QuestionLevel.MEDIUM);
+        String message = refused("check at 10", () -> bank.checkDelete(medium.getId()));
+        check(message.contains("10"), "message gives the limit: " + message);
+        bank.add(QuestionLevel.MEDIUM, "Eleventh medium question?", ANSWERS, 0);
+        bank.checkDelete(medium.getId());
+        checkEq(11, bank.count(QuestionLevel.MEDIUM), "the check alone deletes nothing");
+        checkEq(31, loaded(repository).getAll().size(), "questions in the database");
+        refused("check of id 999", () -> bank.checkDelete(999));
     }
 
     private static void unknownId() throws Exception {

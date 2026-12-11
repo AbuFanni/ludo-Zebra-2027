@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.function.Consumer;
 
+import javax.swing.Timer;
+
 import Model.AdminAccount;
 import Model.AdminFileException;
 import Model.Question;
@@ -56,6 +58,9 @@ public class AdminController {
     private final Consumer<String> showCard;
     private final Runnable backToMenu;
 
+    /** Updates the seconds left once a second while the login is blocked (FR-62). */
+    private final Timer blockTimer = new Timer(1000, e -> tickBlock());
+
     /** True while the password screen was opened because the first password must be replaced. */
     private boolean forcedChange;
 
@@ -100,9 +105,14 @@ public class AdminController {
      */
     public void open() {
         auth.logout();
+        blockTimer.stop();
         loginView.reset();
         try {
             auth.checkFile();
+            if (auth.isBlocked()) {
+                // a block from a few seconds ago still holds when the admin comes back (FR-62)
+                showBlock();
+            }
         } catch (AdminFileException e) {
             blockLogin(e);
         }
@@ -122,8 +132,11 @@ public class AdminController {
             if (result != AdminAccount.LoginResult.OK) {
                 loginView.clearPassword();
                 // the third wrong login in a row already starts the block
-                loginView.showError(auth.isBlocked()
-                        ? MSG_BLOCKED + auth.blockedSecondsLeft() + MSG_SECONDS : MSG_WRONG);
+                if (auth.isBlocked()) {
+                    showBlock();
+                } else {
+                    loginView.showError(MSG_WRONG);
+                }
             } else if (auth.mustChangePassword()) {
                 loginView.reset();
                 openPasswordScreen(true);
@@ -136,6 +149,41 @@ public class AdminController {
         } finally {
             Arrays.fill(password, '\0');
         }
+    }
+
+    /**
+     * While the login is blocked the login button is closed, and the message counts the seconds
+     * down (FR-62).
+     */
+    private void showBlock() {
+        loginView.getLoginButton().setEnabled(false);
+        tickBlock();
+        blockTimer.restart();
+    }
+
+    /**
+     * Called once a second during a block: shows the seconds left, and when the block is over
+     * opens the login again.
+     */
+    void tickBlock() {
+        int left = auth.blockedSecondsLeft();
+        if (left > 0) {
+            loginView.showError(MSG_BLOCKED + left + MSG_SECONDS);
+            return;
+        }
+        blockTimer.stop();
+        loginView.clearError();
+        try {
+            auth.checkFile();
+            loginView.getLoginButton().setEnabled(true);
+        } catch (AdminFileException e) {
+            blockLogin(e);
+        }
+    }
+
+    /** @return true while the seconds of a block are counted down on the login screen */
+    boolean isCountingDown() {
+        return blockTimer.isRunning();
     }
 
     /** The admin file is missing or damaged: its message is shown and nobody can log in (FR-67). */
@@ -293,6 +341,13 @@ public class AdminController {
             wizardView.showRefusal(MSG_CHOOSE_ROW);
             return;
         }
+        try {
+            // FR-72 is checked first, so the admin is not asked to confirm a delete that cannot happen
+            bank.checkDelete(chosen.getId());
+        } catch (IllegalArgumentException e) {
+            wizardView.showRefusal(e.getMessage());
+            return;
+        }
         if (!wizardView.confirmDelete(chosen)) {
             return;
         }
@@ -319,6 +374,7 @@ public class AdminController {
     /** Logs the admin out and returns to the main menu (FR-65). */
     public void leave() {
         auth.logout();
+        blockTimer.stop();
         loginView.reset();
         passwordView.reset(false);
         backToMenu.run();
