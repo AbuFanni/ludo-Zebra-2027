@@ -4,6 +4,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
 
+import Model.AdminAccount;
 import Model.GameSettings;
 import Model.HistoryRepository;
 import Model.Player;
@@ -25,27 +26,32 @@ public class MainController {
     private final SetupController setupController;
     private final GameController gameController;
     private final HistoryController historyController;
+    private final AdminController adminController;
 
-    public MainController(MainFrame frame, HistoryRepository history, QuestionRepository questions) {
+    public MainController(MainFrame frame, HistoryRepository history, QuestionRepository questions,
+            AdminAccount admin) {
         this.frame = frame;
         this.setupController = new SetupController(frame.getSetupPanel(), this);
         this.gameController = new GameController(frame, frame.getGamePanel(), history, questions, this);
         this.historyController = new HistoryController(frame.getHistoryPanel(), history);
+        this.adminController = new AdminController(frame.getAdminLoginPanel(), frame.getAdminPasswordPanel(),
+                frame.getQuestionsPanel(), frame.getQuestionFormPanel(), admin, questions, frame::showCard,
+                this::showMenu);
     }
 
     /** מחבר את הכפתורים ומציג את מסך הפתיחה. */
     public void start() {
         frame.getMenuPanel().getNewGameButton().addActionListener(e -> showSetup());
         frame.getMenuPanel().getHistoryButton().addActionListener(e -> showHistory());
-        frame.getMenuPanel().getQuestionsButton().addActionListener(e -> frame.showCard(MainFrame.QUESTIONS));
+        frame.getMenuPanel().getQuestionsButton().addActionListener(e -> adminController.open());
         frame.getMenuPanel().getExitButton().addActionListener(e -> requestQuit());
         frame.getHistoryPanel().getBackButton().addActionListener(e -> showMenu());
-        frame.getQuestionsPanel().getBackButton().addActionListener(e -> showMenu());
         frame.getGamePanel().getExitButton().addActionListener(e -> requestLeaveGame());
         frame.getGameOverPanel().getNewGameButton().addActionListener(e -> showSetup());
         frame.getGameOverPanel().getMenuButton().addActionListener(e -> showMenu());
         setupController.bind();
         gameController.bind();
+        adminController.bind();
         frame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {

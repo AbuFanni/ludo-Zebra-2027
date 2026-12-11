@@ -58,6 +58,7 @@ public final class ModelTests {
         SurpriseTests.runAll();
         AdminAccountTests.runAll();
         QuestionDatabaseTests.runAll();
+        QuestionBankTests.runAll();
 
         System.out.println();
         System.out.println(passed + " passed, " + failures.size() + " failed");

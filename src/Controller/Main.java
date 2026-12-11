@@ -8,6 +8,7 @@ import javax.swing.UIManager;
 
 import Model.DefaultQuestions;
 import Model.HistoryRepository;
+import Model.AdminAccount;
 import Model.QuestionRepository;
 import View.Dialogs;
 import View.MainFrame;
@@ -38,7 +39,8 @@ public final class Main {
             HistoryRepository history = new HistoryRepository(new File(appDirectory(), HistoryRepository.DEFAULT_FILE));
             QuestionRepository questions = new QuestionRepository(new File(appDirectory(), QuestionRepository.DEFAULT_FILE));
             createQuestionsFile(questions);
-            new MainController(frame, history, questions).start();
+            AdminAccount admin = new AdminAccount(new File(appDirectory(), AdminAccount.DEFAULT_FILE));
+            new MainController(frame, history, questions, admin).start();
         });
     }
 
