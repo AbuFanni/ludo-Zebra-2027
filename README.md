@@ -48,6 +48,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` | `Difficulty`, `Position`, `Board`, `BoardBuilder`, `Square` והיורשים, `SquareKind`, `SquareFactory`, `QuestionLevel` | FR-09 | נימר |
 | `View` | `BoardPanel`, `GameScreenPanel`, `Images` | FR-12, FR-13, FR-23 (סימון) | מוחמד |
 | `Model` | `Game`, `GamePhase`, `Pawn`, `Move`, `MoveResult`, `RollResult`, `GameListener`, `Die`, `StepDie` | FR-15, FR-19 עד FR-23 | וסים |
+| `Model` | `LandingSequence` (Template Method) והיורשים שלה ב-`Game` וב-`SurpriseHandler` | FR-17, FR-19, FR-24, FR-27, FR-29 (US-6) | נימר |
 | `Model` | `DiceSet`, `PlainDice`, `DiceDecorator`, `BoostDecorator`, `UltraBoostDecorator`, `DiceRoll`, `BoostDie`, `UltraBoostDie` | FR-14 עד FR-18 (US-5) | וסים |
 | `Controller` | `GameController` | חיבור מסך המשחק למודל | מוחמד, וסים |
 | `Model` / `View` / `Controller` | `Question`, `AnswerCheck`, `AnswerResult`, `QuestionFactory`, `QuestionDeck`, `QuestionRepository`, `QuestionFileException`, `DefaultQuestions`, `QuestionDialog`, שלב השאלה ב-`Game` וב-`GameController` | FR-38 עד FR-43, FR-74 (US-7) | מוחמד |
@@ -63,6 +64,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `QuestionTests` (T8.01 עד T8.26) | FR-38 עד FR-43, FR-74 | מוחמד |
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
 | `test` | `AdminAccountTests` (T11.01 עד T11.15) | FR-61 עד FR-65, FR-67, NFR-13 | נור |
+| `test` | `LandingSequenceTests` (T13.01 עד T13.06) | FR-17, FR-24, FR-27, FR-29 | נימר |
 | `test` | `QuestionDatabaseTests` (T11.16 עד T11.20), עדכון T8.10–T8.15 לבסיס הנתונים | NFR-14, FR-43, FR-73 | נור |
 
 ## תבניות עיצוב
@@ -81,6 +83,9 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - **Decorator:** `DiceSet` הוא הקוביות של הטלה אחת. `PlainDice` היא קוביית הצעדים לבד, ו-`BoostDecorator`
   ו-`UltraBoostDecorator` עוטפות אותה ומוסיפות את קוביית המקדם של הרמה (FR-15, FR-16). `Game` קורא רק ל-`roll()`
   ולא יודע אילו קוביות יש בפנים.
+- **Template Method:** `LandingSequence.run()` הוא `final` וקובע סדר אחד לכל תזוזה של כלי: הזזה, אכילה (FR-29), משבצת
+  שאלה או הפתעה (FR-27), הגעה לבית, סיום משחק ומעבר תור. כל סוג תזוזה ממלא רק את מה ששונה בו: `MoveLanding` (מהלך
+  אחרי הטלה) ו-`AnswerLanding` (אחרי תשובה) ב-`Game`, ו-`BackLanding` (אחורה אחרי הפתעה) ב-`SurpriseHandler`.
 - **Repository:** `HistoryRepository` מסתיר את פורמט קובץ ה-CSV משאר המערכת, ו-`QuestionRepository` את בסיס
   הנתונים של השאלות. כשעברנו מקובץ טקסט לבסיס נתונים מוצפן (איטרציה 3), שום קוד מחוץ ל-`QuestionRepository` לא
   השתנה.
