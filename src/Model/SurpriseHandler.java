@@ -292,27 +292,69 @@ public final class SurpriseHandler {
     /** מזיז כלי אחורה (FR-26, FR-29, FR-33), ומפעיל את המשבצת שהגיע אליה (FR-27). */
     private SurpriseResult moveBack(SurpriseEvent event, Pawn p, Pawn moved, int steps, int roll) {
         clear();
-        int from = moved.getPathIndex();
-        int[] target = new int[1];
-        AnswerResult.Limit limit = game.questionTarget(moved, -steps, target);
-        int to = target[0];
-        moved.setPathIndex(to);
-        List<Pawn> captured = Collections.emptyList();
-        if (to != from) {
-            captured = game.captureAt(moved);
-            Question next = game.drawQuestion(moved);
-            boolean surprise = next == null && draw(moved);
-            if (next != null || surprise) {
-                SurpriseResult result = new SurpriseResult(event, p, moved, from, to, roll, 0, false, limit,
-                        captured, false, false, false, false, false, true);
-                fire(result);
-                if (surprise) {
-                    fireDrawn();
-                }
-                return result;
-            }
+        return new BackLanding(event, p, moved, steps, roll).run();
+    }
+
+    /**
+     * A move back after a surprise (Template Method step 1: back along the path, FR-26, FR-33).
+     * The piece can be the opponent's (FR-46); the landing rules after it are the same as for any
+     * move ({@link LandingSequence}).
+     */
+    private final class BackLanding extends LandingSequence<SurpriseResult> {
+        private final SurpriseEvent event;
+        private final Pawn landed;
+        private final int steps;
+        private final int roll;
+        private int from;
+        private int to;
+        private AnswerResult.Limit limit;
+
+        BackLanding(SurpriseEvent event, Pawn landed, Pawn moved, int steps, int roll) {
+            super(SurpriseHandler.this.game, moved);
+            this.event = event;
+            this.landed = landed;
+            this.steps = steps;
+            this.roll = roll;
         }
-        return end(event, p, moved, from, to, roll, 0, false, limit, captured, false, false);
+
+        @Override
+        protected int place() {
+            from = pawn.getPathIndex();
+            int[] target = new int[1];
+            limit = game.questionTarget(pawn, -steps, target);
+            to = target[0];
+            pawn.setPathIndex(to);
+            return to;
+        }
+
+        @Override
+        protected SurpriseResult reportWaiting(List<Pawn> captured, Question question) {
+            SurpriseResult result = new SurpriseResult(event, landed, pawn, from, to, roll, 0, false, limit,
+                    captured, false, false, false, false, false, true);
+            fire(result);
+            return result;
+        }
+
+        @Override
+        protected SurpriseResult reportDone(List<Pawn> captured, boolean reachedFinish, boolean playerFinished,
+                                            boolean extraTurn, boolean gameOver) {
+            SurpriseResult result = new SurpriseResult(event, landed, pawn, from, to, roll, 0, false, limit,
+                    captured, false, false, false, extraTurn, gameOver, false);
+            fire(result);
+            return result;
+        }
+
+        /** Going back never ends on the home square. */
+        @Override
+        protected boolean canReachFinish() {
+            return false;
+        }
+
+        /** The piece may be an opponent's; the extra roll belongs to the player whose turn it is. */
+        @Override
+        protected Player turnHolder() {
+            return game.getCurrentPlayer();
+        }
     }
 
     /** סוף אירוע: סיום משחק, הטלה נוספת או מעבר תור. */

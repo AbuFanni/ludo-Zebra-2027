@@ -333,39 +333,46 @@ public class Game {
         if (!legalMoves.contains(move)) {
             throw new IllegalArgumentException("Illegal move: " + move);
         }
-        Pawn pawn = move.getPawn();
-        // בדרך כלל השחקן שתורו; אחרי UltraBoost של הפתעה על כלי של יריב – בעל הכלי (FR-27)
-        Player player = pawn.getOwner();
-        // FR-21: only this piece moves, and the target was already worked out in computeLegalMoves
-        pawn.setPathIndex(move.getTo());
-        legalMoves = Collections.emptyList();
+        // FR-21: only this piece moves, and the target was already worked out in computeLegalMoves.
+        // What happens after it lands is the same for every kind of move (LandingSequence, US-6).
+        return new MoveLanding(this, move).run();
+    }
 
-        List<Pawn> captured = captureAt(pawn);
-        Question question = drawQuestion(pawn);
-        boolean surprise = question == null && surprises.draw(pawn);
-        if (question != null || surprise) {
-            MoveResult result = new MoveResult(move, captured, false, false, false, false, question);
-            for (GameListener l : listeners) {
+    /** A normal move after a roll (Template Method step 1: go to the target of the legal move). */
+    private static final class MoveLanding extends LandingSequence<MoveResult> {
+        private final Move move;
+
+        MoveLanding(Game game, Move move) {
+            // the piece's owner keeps the turn on a 6; after a surprise UltraBoost on an opponent's
+            // piece that is the opponent (FR-27), so turnHolder() keeps its default
+            super(game, move.getPawn());
+            this.move = move;
+        }
+
+        @Override
+        protected int place() {
+            pawn.setPathIndex(move.getTo());
+            game.legalMoves = Collections.emptyList();
+            return move.getTo();
+        }
+
+        @Override
+        protected MoveResult reportWaiting(List<Pawn> captured, Question question) {
+            return fire(new MoveResult(move, captured, false, false, false, false, question));
+        }
+
+        @Override
+        protected MoveResult reportDone(List<Pawn> captured, boolean reachedFinish, boolean playerFinished,
+                                        boolean extraTurn, boolean gameOver) {
+            return fire(new MoveResult(move, captured, reachedFinish, playerFinished, extraTurn, gameOver));
+        }
+
+        private MoveResult fire(MoveResult result) {
+            for (GameListener l : game.listeners) {
                 l.onMoved(result);
-            }
-            if (surprise) {
-                surprises.fireDrawn();
             }
             return result;
         }
-
-        boolean reachedFinish = isFinished(pawn);
-        boolean playerFinished = reachedFinish && recordFinish(player);
-        boolean gameOver = checkGameOver();
-        // FR-17: a 6 gives another roll, unless the game ended or this player has just finished.
-        // Otherwise the turn passes (FR-19).
-        boolean extraTurn = !gameOver && surprises.extraRollDue(lastRoll) && !player.isDone();
-        MoveResult result = new MoveResult(move, captured, reachedFinish, playerFinished, extraTurn, gameOver);
-        for (GameListener l : listeners) {
-            l.onMoved(result);
-        }
-        endMove(gameOver, extraTurn);
-        return result;
     }
 
     /**
@@ -390,42 +397,53 @@ public class Game {
         }
         AnswerCheck check = pendingQuestion.check(choice);
         Pawn pawn = questionPawn;
-        Player player = pawn.getOwner();
         pendingQuestion = null;
         questionPawn = null;
+        return new AnswerLanding(this, pawn, check).run();
+    }
 
-        int from = pawn.getPathIndex();
-        int[] target = new int[1];
-        AnswerResult.Limit limit = questionTarget(pawn, check.getSignedSteps(), target);
-        int to = target[0];
-        pawn.setPathIndex(to);
+    /**
+     * A move after an answer (Template Method step 1: forward or back by the answer, FR-24, FR-26,
+     * FR-33, FR-40).
+     */
+    private static final class AnswerLanding extends LandingSequence<AnswerResult> {
+        private final AnswerCheck check;
+        private int from;
+        private int to;
+        private AnswerResult.Limit limit;
 
-        List<Pawn> captured = Collections.emptyList();
-        Question next = null;
-        if (to != from) {
-            captured = captureAt(pawn);
-            next = drawQuestion(pawn);
+        AnswerLanding(Game game, Pawn pawn, AnswerCheck check) {
+            super(game, pawn);
+            this.check = check;
         }
-        boolean surprise = to != from && next == null && surprises.draw(pawn);
-        if (next != null || surprise) {
-            AnswerResult result = new AnswerResult(check, pawn, from, to, limit, captured,
-                    false, false, false, false, next);
-            fireAnswered(result);
-            if (surprise) {
-                surprises.fireDrawn();
-            }
+
+        @Override
+        protected int place() {
+            from = pawn.getPathIndex();
+            int[] target = new int[1];
+            limit = game.questionTarget(pawn, check.getSignedSteps(), target);
+            to = target[0];
+            pawn.setPathIndex(to);
+            return to;
+        }
+
+        @Override
+        protected AnswerResult reportWaiting(List<Pawn> captured, Question question) {
+            return fire(new AnswerResult(check, pawn, from, to, limit, captured,
+                    false, false, false, false, question));
+        }
+
+        @Override
+        protected AnswerResult reportDone(List<Pawn> captured, boolean reachedFinish, boolean playerFinished,
+                                          boolean extraTurn, boolean gameOver) {
+            return fire(new AnswerResult(check, pawn, from, to, limit, captured,
+                    reachedFinish, playerFinished, extraTurn, gameOver, null));
+        }
+
+        private AnswerResult fire(AnswerResult result) {
+            game.fireAnswered(result);
             return result;
         }
-
-        boolean reachedFinish = to != from && isFinished(pawn);
-        boolean playerFinished = reachedFinish && recordFinish(player);
-        boolean gameOver = checkGameOver();
-        boolean extraTurn = !gameOver && surprises.extraRollDue(lastRoll) && !player.isDone();
-        AnswerResult result = new AnswerResult(check, pawn, from, to, limit, captured,
-                reachedFinish, playerFinished, extraTurn, gameOver, null);
-        fireAnswered(result);
-        endMove(gameOver, extraTurn);
-        return result;
     }
 
     // ---------------------------------------------------------------- עזר
