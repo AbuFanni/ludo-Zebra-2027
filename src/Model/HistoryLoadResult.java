@@ -1,0 +1,60 @@
+package Model;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * מה שנקרא מקובץ ההיסטוריה: המשחקים התקינים, ומספרי השורות הפגומות שדולגו (FR-60).
+ * <p>
+ * מספר שורה נספר כמו בעורך טקסט: שורת הכותרת היא שורה 1, המשחק הראשון שורה 2.
+ *
+ * @author Nimer Ziad (Zebra) – Iteration 3, US-10
+ */
+public final class HistoryLoadResult {
+
+    /** מה שמוצג כשאין אף משחק בקובץ (FR-60). */
+    public static final String NO_GAMES = "אין משחקים שמורים";
+
+    private final List<GameRecord> records;
+    private final List<Integer> skippedLines;
+
+    public HistoryLoadResult(List<GameRecord> records, List<Integer> skippedLines) {
+        this.records = Collections.unmodifiableList(new ArrayList<GameRecord>(records));
+        this.skippedLines = Collections.unmodifiableList(new ArrayList<Integer>(skippedLines));
+    }
+
+    /** @return המשחקים התקינים, לפי הסדר בקובץ */
+    public List<GameRecord> getRecords() {
+        return records;
+    }
+
+    /** @return מספרי השורות שדולגו כי הן פגומות; ריק אם הכול תקין */
+    public List<Integer> getSkippedLines() {
+        return skippedLines;
+    }
+
+    public boolean hasSkippedLines() {
+        return !skippedLines.isEmpty();
+    }
+
+    /**
+     * @return ההודעה על שורות שדולגו (FR-60), למשל "שורה 5 בקובץ פגומה ולא מוצגת", או ריק אם הכול תקין
+     */
+    public String getSkippedMessage() {
+        if (skippedLines.isEmpty()) {
+            return "";
+        }
+        if (skippedLines.size() == 1) {
+            return "שורה " + skippedLines.get(0) + " בקובץ פגומה ולא מוצגת";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < skippedLines.size(); i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(skippedLines.get(i));
+        }
+        return "שורות " + sb + " בקובץ פגומות ולא מוצגות";
+    }
+}
