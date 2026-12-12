@@ -44,17 +44,26 @@ public class HistoryRepository {
 
     /** @return כל המשחקים שנשמרו, לפי הסדר בקובץ. קובץ חסר או שורה פגומה מדולגים. */
     public List<GameRecord> loadAll() throws IOException {
+        return load().getRecords();
+    }
+
+    /**
+     * קורא את הקובץ ומדלג על שורות פגומות, עם מספרי השורות שדולגו כדי שהמסך יוכל להודיע עליהן (FR-60).
+     * קובץ שלא קיים הוא היסטוריה ריקה, לא שגיאה.
+     */
+    public HistoryLoadResult load() throws IOException {
         List<GameRecord> records = new ArrayList<GameRecord>();
+        List<Integer> skipped = new ArrayList<Integer>();
         if (!file.exists()) {
-            return records;
+            return new HistoryLoadResult(records, skipped);
         }
         BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8));
         try {
             String line;
-            boolean first = true;
+            int lineNumber = 0;
             while ((line = in.readLine()) != null) {
-                if (first) {
-                    first = false;
+                lineNumber++;
+                if (lineNumber == 1) {
                     if (line.startsWith("﻿")) {
                         line = line.substring(1);
                     }
@@ -65,23 +74,63 @@ public class HistoryRepository {
                 if (line.trim().isEmpty()) {
                     continue;
                 }
-                String[] f = line.split(",", -1);
-                if (f.length < 8) {
-                    continue;
+                GameRecord r = parseLine(line);
+                if (r == null) {
+                    skipped.add(lineNumber);
+                } else {
+                    records.add(r);
                 }
-                int id;
-                try {
-                    id = Integer.parseInt(f[0].trim());
-                } catch (NumberFormatException e) {
-                    continue;
-                }
-                List<String> places = Arrays.asList(f[3].trim(), f[4].trim(), f[5].trim(), f[6].trim());
-                records.add(new GameRecord(id, f[1].trim(), f[2].trim(), places, f[7].trim()));
             }
         } finally {
             in.close();
         }
-        return records;
+        return new HistoryLoadResult(records, skipped);
+    }
+
+    /**
+     * בודק שורה אחת לפי התבנית: 8 שדות, מספר משחק חיובי, רמה מוכרת, תאריך ושעה אמיתיים,
+     * משך HH:MM:SS, ולפחות שני שחקנים במקומות 1 ו-2 (משחק הוא 2 עד 4 שחקנים, FR-03).
+     *
+     * @return השורה, או null אם היא פגומה
+     */
+    static GameRecord parseLine(String line) {
+        String[] f = line.split(",", -1);
+        if (f.length != 8) {
+            return null;
+        }
+        int id;
+        try {
+            id = Integer.parseInt(f[0].trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        String difficulty = f[1].trim();
+        String timestamp = f[2].trim();
+        String duration = f[7].trim();
+        if (id <= 0 || Difficulty.fromCsvName(difficulty) == null || !isTimestamp(timestamp)
+                || !duration.matches("\\d{2,}:[0-5]\\d:[0-5]\\d")) {
+            return null;
+        }
+        List<String> places = Arrays.asList(f[3].trim(), f[4].trim(), f[5].trim(), f[6].trim());
+        if (places.get(0).isEmpty() || places.get(1).isEmpty()) {
+            return null;
+        }
+        return new GameRecord(id, difficulty, timestamp, places, duration);
+    }
+
+    /** @return true אם זה תאריך ושעה קיימים בפורמט DD/MM/YYYY;HH:MM:SS (למשל לא 31/02) */
+    private static boolean isTimestamp(String s) {
+        if (!s.matches("\\d{2}/\\d{2}/\\d{4};\\d{2}:\\d{2}:\\d{2}")) {
+            return false;
+        }
+        SimpleDateFormat f = new SimpleDateFormat("dd/MM/yyyy;HH:mm:ss");
+        f.setLenient(false);
+        try {
+            f.parse(s);
+            return true;
+        } catch (java.text.ParseException e) {
+            return false;
+        }
     }
 
     /** @return מספר המשחק הבא: הגדול ביותר בקובץ ועוד 1 */
