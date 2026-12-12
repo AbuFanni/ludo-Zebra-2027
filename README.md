@@ -35,6 +35,10 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
   (למשל `AdminAccountTest`). `build.sh` ו-`build.bat` מריצים אוטומטית כל מחלקה עם `@Test`, ובדיקה שנכשלת עוצרת את
   הבנייה. כדי להוסיף מחלקה פשוט יוצרים אותה שם. ב-Eclipse: קליק ימני על המחלקה → Run As → JUnit Test.
   הספרייה `lib/junit-platform-console-standalone-1.11.4.jar` משמשת רק לבדיקות ולא נכנסת ל-`Ludo-Zebra.jar`.
+- **בדיקות מערכת (NFR-02 עד NFR-04):** אחרי הבנייה, `./system-checks.sh` (או `system-checks.bat`) מריץ את
+  `Ludo-Zebra.jar` בתיקייה נקייה עם 512MB זיכרון, משחק לבד כדקה (לא ללחוץ בינתיים), ומודד: הפעלה עד מסך הפתיחה,
+  לוח חדש, תוצאת הטלה, פתיחת חלון שאלה או הפתעה, מסך היסטוריה עם 5,000 משחקים, זיכרון ודיסק. התוצאה נשמרת
+  ב-`build/syscheck/app/system-checks-result.txt`. בדיקות הזמן של הלוגיקה (`SystemChecksTest`) רצות בכל build.
 
 ## מבנה הקוד וחלוקה לפי ה-SDP
 
@@ -58,6 +62,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
 | `test` | `AdminAccountTest` (JUnit 5, JU-N01 עד JU-N12) | FR-61 עד FR-65, FR-67, NFR-13; מטלה 6 סעיף 2c | נור |
+| `test` | `SystemChecksTest` (JUnit 5, JU-P01 עד JU-P05), `Perf.SystemChecks`, `system-checks.sh`, `system-checks.bat` | NFR-02, NFR-03, NFR-04 | נימר (Scrum master) |
 | — | הרצת JUnit ב-`build.sh` וב-`build.bat`, `lib/junit-platform-console-standalone-1.11.4.jar` | מטלה 6 סעיף 2c | נור |
 | `test` | `BoostDiceTests`, `MultiplierRuleTests`, `MultiplierGameTests` (35 בדיקות) | FR-14 עד FR-18, FR-20, NFR-11 (60,000 הטלות לכל קובייה) | וסים |
 | `test` | `QuestionTests` (T8.01 עד T8.26) | FR-38 עד FR-43, FR-74 | מוחמד |
