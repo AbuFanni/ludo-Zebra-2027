@@ -42,8 +42,17 @@ public class MainController {
         frame.getHistoryPanel().getBackButton().addActionListener(e -> showMenu());
         frame.getQuestionsPanel().getBackButton().addActionListener(e -> showMenu());
         frame.getGamePanel().getExitButton().addActionListener(e -> requestLeaveGame());
-        frame.getGameOverPanel().getNewGameButton().addActionListener(e -> showSetup());
-        frame.getGameOverPanel().getMenuButton().addActionListener(e -> showMenu());
+        frame.getGameOverPanel().getNewGameButton().addActionListener(e -> {
+            if (confirmLeaveUnsaved()) {
+                showSetup();
+            }
+        });
+        frame.getGameOverPanel().getMenuButton().addActionListener(e -> {
+            if (confirmLeaveUnsaved()) {
+                showMenu();
+            }
+        });
+        frame.getGameOverPanel().getRetryButton().addActionListener(e -> gameController.retrySave());
         setupController.bind();
         gameController.bind();
         frame.addWindowListener(new WindowAdapter() {
@@ -81,9 +90,33 @@ public class MainController {
     /**
      * מסך הסיום (FR-54): המקומות, זמן המשחק ורמת הקושי, עם "משחק חדש" ו"לתפריט".
      */
-    public void showGameOver(List<Player> ranking, String duration, String difficulty, String saveNote) {
+    public void showGameOver(List<Player> ranking, String duration, String difficulty, String saveNote,
+                             boolean saveFailed) {
         frame.getGameOverPanel().showResults(ranking, duration, difficulty, saveNote);
+        frame.getGameOverPanel().showSaveStatus(saveNote, saveFailed);
         frame.showCard(MainFrame.GAME_OVER);
+    }
+
+    /** מעדכן את הודעת השמירה במסך התוצאות, בלי לסגור אותו (FR-57). */
+    public void showSaveStatus(String saveNote, boolean saveFailed) {
+        frame.getGameOverPanel().showSaveStatus(saveNote, saveFailed);
+    }
+
+    /**
+     * יציאה ממסך התוצאות כשהמשחק לא נשמר: שואלים קודם, כדי שהתוצאה לא תאבד בטעות.
+     *
+     * @return true אם אפשר לצאת
+     */
+    private boolean confirmLeaveUnsaved() {
+        if (!gameController.hasUnsavedResult()) {
+            return true;
+        }
+        if (Dialogs.confirm(frame, "המשחק לא נשמר",
+                "המשחק לא נשמר בהיסטוריה. לצאת בלי לשמור?", "צא בלי לשמור", "חזרה")) {
+            gameController.discardUnsavedResult();
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -116,6 +149,12 @@ public class MainController {
 
     /** סגירת התוכנה, רק אחרי אישור (FR-02). */
     public void requestQuit() {
+        if (gameController.hasUnsavedResult()) {
+            if (confirmLeaveUnsaved()) {
+                quit();
+            }
+            return;
+        }
         if (Dialogs.confirm(frame, "יציאה", "לסגור את Ludo Zebra?", "סגור", "ביטול")) {
             quit();
         }
