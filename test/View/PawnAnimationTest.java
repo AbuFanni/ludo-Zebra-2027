@@ -1,7 +1,8 @@
 package View;
 
-import static Model.ModelTests.check;
-import static Model.ModelTests.checkEq;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -23,50 +24,37 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestReporter;
+import org.junit.jupiter.api.Timeout;
+
 import Model.BoardBuilder;
 import Model.DiceRoll;
 import Model.Die;
 import Model.Difficulty;
 import Model.Game;
 import Model.GamePhase;
-import Model.ModelTests;
 import Model.Move;
 import Model.Pawn;
 import Model.Player;
 import Model.PlayerColor;
 
 /**
- * בדיקות לתנועת הכלי משבצת אחרי משבצת (US-12, FR-28) ב-{@link BoardPanel}, ולתיקון מסך המשחק
- * שבו שורות המצב קפצו בחלון נמוך ({@link GameScreenPanel}).
+ * בדיקות יחידה ב-JUnit 5 לתנועת הכלי משבצת אחרי משבצת (US-12, FR-28) ב-{@link BoardPanel}, ולתיקון
+ * מסך המשחק שבו שורות המצב קפצו בחלון נמוך ({@link GameScreenPanel}) – מטלה 6, סעיף 2c: JU-M01 עד JU-M14.
  * <p>
- * כל בדיקה מסומנת T12.xx כמו ברשומת הבדיקות. האנימציה רצה ב-Swing Timer, ולכן כל פעולה על הלוח
- * נעשית בתהליכון של Swing (EDT), והבדיקה מחכה לסוף המהלך עם CountDownLatch.
+ * המחלקה יושבת ב-{@code test/View} ולא ב-{@code test/Model}, כי היא בודקת מחלקות של המסך ומשתמשת בזמני
+ * הצעד של {@link BoardPanel}, שהם package-private.
  * <p>
- * כשיהיה JUnit בפרויקט: כל {@code check} הופך ל-{@code assertTrue} וכל {@code checkEq} ל-{@code assertEquals}.
+ * האנימציה רצה ב-Swing Timer, ולכן כל פעולה על הלוח נעשית בתהליכון של Swing (EDT), והבדיקה מחכה לסוף
+ * המהלך עם CountDownLatch. כל בדיקה כותבת לדוח של JUnit את הערך שמדדה ({@code actual}), לטבלת התוצאות
+ * של המטלה. בדיקה שנתקעת נכשלת אחרי 10 שניות במקום לעצור את הבנייה.
  *
  * @author Mohamed Shini (Zebra) – Iteration 3, US-12
  */
-public final class PawnAnimationTests {
-
-    private PawnAnimationTests() {
-    }
-
-    public static void runAll() {
-        ModelTests.run("T12.01 FR-28 no step is longer than 0.3 seconds, for 1 to 100 steps", PawnAnimationTests::neverOverMax);
-        ModelTests.run("T12.02 FR-28 a short move uses the normal step of 180 ms", PawnAnimationTests::shortMoveNormalStep);
-        ModelTests.run("T12.03 FR-28 a long move (UltraBoost, 30 steps) takes at most 2.4 seconds", PawnAnimationTests::longMoveCapped);
-        ModelTests.run("T12.04 FR-28 a very long move keeps each step at least 60 ms", PawnAnimationTests::stepHasFloor);
-        ModelTests.run("T12.05 FR-28 zero steps take no time", PawnAnimationTests::zeroSteps);
-        ModelTests.run("T12.06 FR-28 the move starts an animation and does not finish at once", PawnAnimationTests::startsAnimation);
-        ModelTests.run("T12.07 NFR-06 the model does not change while the pawn moves (view only)", PawnAnimationTests::modelUntouched);
-        ModelTests.run("T12.08 FR-28 the move ends after all its steps, square by square", PawnAnimationTests::endsAfterAllSteps);
-        ModelTests.run("T12.09 FR-28 clicks on pawns are ignored while a pawn moves", PawnAnimationTests::clicksIgnored);
-        ModelTests.run("T12.10 a new game during the animation cancels it, and the move is not made", PawnAnimationTests::newGameCancels);
-        ModelTests.run("T12.11 every frame paints, and the moving pawn cannot be clicked", PawnAnimationTests::framesPaint);
-        ModelTests.run("T12.12 a move with no squares to pass runs at once, with no animation", PawnAnimationTests::noStepsRunsAtOnce);
-        ModelTests.run("T12.13 in a low window the status rows stay in place when dice appear", PawnAnimationTests::rowsStayWhenDiceAppear);
-        ModelTests.run("T12.14 in a lower window only the action log gets shorter", PawnAnimationTests::onlyLogShrinks);
-    }
+@Timeout(value = 10, unit = TimeUnit.SECONDS)
+class PawnAnimationTest {
 
     // ------------------------------------------------------------------ עזר
 
@@ -120,12 +108,9 @@ public final class PawnAnimationTests {
         });
     }
 
-    private static void paint(BoardPanel b) throws Exception {
-        onEdt(() -> {
-            BufferedImage img = new BufferedImage(640, 640, BufferedImage.TYPE_INT_ARGB);
-            b.paint(img.createGraphics());
-            return null;
-        });
+    private static void paint(BoardPanel b) {
+        BufferedImage img = new BufferedImage(640, 640, BufferedImage.TYPE_INT_ARGB);
+        b.paint(img.createGraphics());
     }
 
     @SuppressWarnings("unchecked")
@@ -139,10 +124,8 @@ public final class PawnAnimationTests {
     private static void click(BoardPanel b, Pawn p) throws Exception {
         onEdt(() -> {
             Rectangle r = pawnBounds(b).get(p);
-            int x = (int) r.getCenterX();
-            int y = (int) r.getCenterY();
-            b.dispatchEvent(new MouseEvent(b, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, x, y, 1, false,
-                    MouseEvent.BUTTON1));
+            b.dispatchEvent(new MouseEvent(b, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0,
+                    (int) r.getCenterX(), (int) r.getCenterY(), 1, false, MouseEvent.BUTTON1));
             return null;
         });
     }
@@ -178,38 +161,62 @@ public final class PawnAnimationTests {
         return (Container) screen.getComponent(1);
     }
 
-    // ---------------------------------------------------------------- בדיקות
+    // ---------------------------------------------------------------- זמן הצעד
 
-    private static void neverOverMax() {
+    @Test
+    @DisplayName("JU-M01 FR-28: no step is longer than 0.3 seconds, for 1 to 100 steps")
+    void neverOverMax(TestReporter report) {
+        int min = Integer.MAX_VALUE;
+        int max = 0;
         for (int steps = 1; steps <= 100; steps++) {
             int ms = BoardPanel.stepMillis(steps);
-            check(ms > 0 && ms <= 300, steps + " steps: " + ms + " ms a step");
+            assertTrue(ms > 0 && ms <= 300, steps + " steps: " + ms + " ms a step");
+            min = Math.min(min, ms);
+            max = Math.max(max, ms);
         }
+        report.publishEntry("actual", "min " + min + " ms, max " + max + " ms");
     }
 
-    private static void shortMoveNormalStep() {
-        checkEq(180, BoardPanel.stepMillis(1), "1 step");
-        checkEq(180, BoardPanel.stepMillis(6), "6 steps");
-        checkEq(180, BoardPanel.stepMillis(13), "13 steps");
+    @Test
+    @DisplayName("JU-M02 FR-28: a short move uses the normal step of 180 ms")
+    void shortMoveNormalStep(TestReporter report) {
+        assertEquals(180, BoardPanel.stepMillis(1), "1 step");
+        assertEquals(180, BoardPanel.stepMillis(6), "6 steps");
+        assertEquals(180, BoardPanel.stepMillis(13), "13 steps");
+        report.publishEntry("actual", BoardPanel.stepMillis(1) + " / " + BoardPanel.stepMillis(6) + " / "
+                + BoardPanel.stepMillis(13) + " ms");
     }
 
-    private static void longMoveCapped() {
+    @Test
+    @DisplayName("JU-M03 FR-28: a long move (UltraBoost, 30 steps) takes at most 2.4 seconds")
+    void longMoveCapped(TestReporter report) {
         int steps = 6 * (6 - 1); // UltraBoost: 6 × (6 − 1)
         int total = BoardPanel.stepMillis(steps) * steps;
-        check(total <= BoardPanel.MAX_TOTAL_MILLIS, "30 steps take " + total + " ms");
-        checkEq(80, BoardPanel.stepMillis(steps), "30 steps");
+        assertTrue(total <= BoardPanel.MAX_TOTAL_MILLIS, "30 steps take " + total + " ms");
+        assertEquals(80, BoardPanel.stepMillis(steps), "30 steps");
+        report.publishEntry("actual", BoardPanel.stepMillis(steps) + " ms a step, " + total + " ms in all");
     }
 
-    private static void stepHasFloor() {
-        checkEq(BoardPanel.MIN_STEP_MILLIS, BoardPanel.stepMillis(1000), "1000 steps");
+    @Test
+    @DisplayName("JU-M04 FR-28: a very long move keeps each step at least 60 ms")
+    void stepHasFloor(TestReporter report) {
+        assertEquals(BoardPanel.MIN_STEP_MILLIS, BoardPanel.stepMillis(1000), "1000 steps");
+        report.publishEntry("actual", BoardPanel.stepMillis(1000) + " ms");
     }
 
-    private static void zeroSteps() {
-        checkEq(0, BoardPanel.stepMillis(0), "0 steps");
-        checkEq(0, BoardPanel.stepMillis(-3), "negative steps");
+    @Test
+    @DisplayName("JU-M05 FR-28: zero steps take no time")
+    void zeroSteps(TestReporter report) {
+        assertEquals(0, BoardPanel.stepMillis(0), "0 steps");
+        assertEquals(0, BoardPanel.stepMillis(-3), "negative steps");
+        report.publishEntry("actual", BoardPanel.stepMillis(0) + " / " + BoardPanel.stepMillis(-3) + " ms");
     }
 
-    private static void startsAnimation() throws Exception {
+    // ---------------------------------------------------------------- האנימציה
+
+    @Test
+    @DisplayName("JU-M06 FR-28: the move starts an animation and does not finish at once")
+    void startsAnimation(TestReporter report) throws Exception {
         Game g = game(Difficulty.EASY, 2, 6);
         g.roll();
         BoardPanel b = board(g);
@@ -219,11 +226,14 @@ public final class PawnAnimationTests {
             b.animateMove(m, () -> done.set(true));
             return null;
         });
-        check(b.isAnimating(), "animating right after the click");
-        check(!done.get(), "the move did not finish at once");
+        assertTrue(b.isAnimating(), "animating right after the click");
+        assertFalse(done.get(), "the move did not finish at once");
+        report.publishEntry("actual", "animating=" + b.isAnimating() + ", done=" + done.get());
     }
 
-    private static void modelUntouched() throws Exception {
+    @Test
+    @DisplayName("JU-M07 NFR-06: the model does not change while the pawn moves (view only)")
+    void modelUntouched(TestReporter report) throws Exception {
         Game g = game(Difficulty.EASY, 2, 6);
         g.roll();
         BoardPanel b = board(g);
@@ -234,19 +244,22 @@ public final class PawnAnimationTests {
             return null;
         });
         Thread.sleep(BoardPanel.STEP_MILLIS / 2);
-        check(m.getPawn().isInBase(), "the pawn is still in the base in the model, half way");
-        checkEq(GamePhase.MOVE, g.getPhase(), "phase while moving");
-        check(end.await(2, TimeUnit.SECONDS), "the move ended");
-        check(m.getPawn().isInBase(), "the board does not make the move itself; the controller does");
+        assertTrue(m.getPawn().isInBase(), "the pawn is still in the base in the model, half way");
+        assertEquals(GamePhase.MOVE, g.getPhase(), "phase while moving");
+        report.publishEntry("actual", "inBase=" + m.getPawn().isInBase() + ", phase=" + g.getPhase());
+        assertTrue(end.await(2, TimeUnit.SECONDS), "the move ended");
+        assertTrue(m.getPawn().isInBase(), "the board does not make the move itself; the controller does");
     }
 
-    private static void endsAfterAllSteps() throws Exception {
+    @Test
+    @DisplayName("JU-M08 FR-28: the move ends after all its steps, square by square")
+    void endsAfterAllSteps(TestReporter report) throws Exception {
         Game g = game(Difficulty.EASY, 2, 6, 4);
         g.roll();
         g.move(g.getLegalMoves().get(0)); // out of the base; 6 gives another roll
         g.roll();                          // 4
         Move m = g.getLegalMoves().get(0);
-        checkEq(4, m.getTo() - m.getFrom(), "steps of the move");
+        assertEquals(4, m.getTo() - m.getFrom(), "steps of the move");
         BoardPanel b = board(g);
         CountDownLatch end = new CountDownLatch(1);
         long start = System.nanoTime();
@@ -257,26 +270,29 @@ public final class PawnAnimationTests {
             });
             return null;
         });
-        check(end.await(3, TimeUnit.SECONDS), "the move ended");
+        assertTrue(end.await(3, TimeUnit.SECONDS), "the move ended");
         long took = (System.nanoTime() - start) / 1_000_000L;
-        check(took >= 4L * BoardPanel.STEP_MILLIS, "4 steps took " + took + " ms, less than 4 × 180");
-        check(!b.isAnimating(), "no animation after the end");
-        checkEq(4, m.getPawn().getPathIndex(), "the pawn is on its target square");
+        assertTrue(took >= 4L * BoardPanel.STEP_MILLIS, "4 steps took " + took + " ms, less than 4 × 180");
+        assertFalse(b.isAnimating(), "no animation after the end");
+        assertEquals(4, m.getPawn().getPathIndex(), "the pawn is on its target square");
+        report.publishEntry("actual", took + " ms, square " + m.getPawn().getPathIndex());
     }
 
-    private static void clicksIgnored() throws Exception {
+    @Test
+    @DisplayName("JU-M09 FR-28: clicks on pawns are ignored while a pawn moves")
+    void clicksIgnored(TestReporter report) throws Exception {
         Game g = game(Difficulty.EASY, 2, 6);
         g.roll();
         BoardPanel b = board(g);
         AtomicInteger clicks = new AtomicInteger();
         onEdt(() -> {
             b.setPawnClickListener(p -> clicks.incrementAndGet());
+            paint(b);
             return null;
         });
-        paint(b);
         Pawn other = g.getCurrentPlayer().getPawns().get(1);
         click(b, other);
-        checkEq(1, clicks.get(), "a click reaches the controller when nothing moves");
+        assertEquals(1, clicks.get(), "a click reaches the controller when nothing moves");
 
         Move m = g.legalMoveFor(g.getCurrentPlayer().getPawns().get(0));
         onEdt(() -> {
@@ -284,10 +300,13 @@ public final class PawnAnimationTests {
             return null;
         });
         click(b, other);
-        checkEq(1, clicks.get(), "the click while moving was ignored");
+        assertEquals(1, clicks.get(), "the click while moving was ignored");
+        report.publishEntry("actual", "clicks=" + clicks.get());
     }
 
-    private static void newGameCancels() throws Exception {
+    @Test
+    @DisplayName("JU-M10 a new game during the animation cancels it, and the move is not made")
+    void newGameCancels(TestReporter report) throws Exception {
         Game g = game(Difficulty.EASY, 2, 6);
         g.roll();
         BoardPanel b = board(g);
@@ -298,12 +317,15 @@ public final class PawnAnimationTests {
             b.setGame(game(Difficulty.EASY, 2, 6));
             return null;
         });
-        check(!b.isAnimating(), "no animation after a new game");
+        assertFalse(b.isAnimating(), "no animation after a new game");
         Thread.sleep(BoardPanel.STEP_MILLIS * 2L);
-        check(!done.get(), "the old move was not made");
+        assertFalse(done.get(), "the old move was not made");
+        report.publishEntry("actual", "animating=" + b.isAnimating() + ", done=" + done.get());
     }
 
-    private static void framesPaint() throws Exception {
+    @Test
+    @DisplayName("JU-M11 every frame paints, and the moving pawn cannot be clicked")
+    void framesPaint(TestReporter report) throws Exception {
         Game g = game(Difficulty.EASY, 2, 6, 5);
         g.roll();
         g.move(g.getLegalMoves().get(0));
@@ -317,17 +339,21 @@ public final class PawnAnimationTests {
         });
         int frames = 0;
         while (end.getCount() > 0) {
-            paint(b);
-            if (b.isAnimating()) {
-                check(!pawnBounds(b).containsKey(m.getPawn()), "the moving pawn is not in the clickable list");
-            }
+            boolean clickable = onEdt(() -> {
+                paint(b);
+                return b.isAnimating() && pawnBounds(b).containsKey(m.getPawn());
+            });
+            assertFalse(clickable, "the moving pawn is not in the clickable list");
             frames++;
             Thread.sleep(20);
         }
-        check(frames >= 5, "painted " + frames + " frames");
+        assertTrue(frames >= 5, "painted " + frames + " frames");
+        report.publishEntry("actual", frames + " frames, the moving pawn was never clickable");
     }
 
-    private static void noStepsRunsAtOnce() throws Exception {
+    @Test
+    @DisplayName("JU-M12 a move with no squares to pass runs at once, with no animation")
+    void noStepsRunsAtOnce(TestReporter report) throws Exception {
         Game g = game(Difficulty.EASY, 2, 6);
         BoardPanel b = board(g);
         Pawn p = g.getCurrentPlayer().getPawns().get(0);
@@ -336,12 +362,17 @@ public final class PawnAnimationTests {
             b.animateMove(new Move(p, 3, 3, false), () -> done.set(true));
             return null;
         });
-        check(done.get(), "done ran at once");
-        check(!b.isAnimating(), "no animation");
+        assertTrue(done.get(), "done ran at once");
+        assertFalse(b.isAnimating(), "no animation");
+        report.publishEntry("actual", "done=" + done.get() + ", animating=" + b.isAnimating());
     }
 
+    // ---------------------------------------------------------------- מסך המשחק
+
     /** הבאג שנמצא בבדיקה: ברמה קשה עם 4 שחקנים, בחלון נמוך, כל השורות מתחת לקוביות קפצו. */
-    private static void rowsStayWhenDiceAppear() throws Exception {
+    @Test
+    @DisplayName("JU-M13 in a low window the status rows stay in place when dice appear")
+    void rowsStayWhenDiceAppear(TestReporter report) throws Exception {
         Game g = game(Difficulty.HARD, 4, 6);
         List<Rectangle> before = new ArrayList<Rectangle>();
         List<Rectangle> after = new ArrayList<Rectangle>();
@@ -362,13 +393,17 @@ public final class PawnAnimationTests {
             }
             return null;
         });
-        checkEq(before.size(), after.size(), "number of rows");
+        assertEquals(before.size(), after.size(), "number of rows");
         for (int i = 0; i < before.size(); i++) {
-            checkEq(before.get(i), after.get(i), "row " + i + " of the status panel");
+            assertEquals(before.get(i), after.get(i), "row " + i + " of the status panel");
         }
+        report.publishEntry("actual", "dice row " + before.get(4).height + " -> " + after.get(4).height
+                + " px, all " + before.size() + " rows in place");
     }
 
-    private static void onlyLogShrinks() throws Exception {
+    @Test
+    @DisplayName("JU-M14 in a lower window only the action log gets shorter")
+    void onlyLogShrinks(TestReporter report) throws Exception {
         Game g = game(Difficulty.HARD, 4, 6);
         List<Rectangle> tall = new ArrayList<Rectangle>();
         List<Rectangle> low = new ArrayList<Rectangle>();
@@ -389,12 +424,15 @@ public final class PawnAnimationTests {
             }
             return null;
         });
+        String log = "";
         for (int i = 0; i < tall.size(); i++) {
             if (isLog.get(i)) {
-                check(low.get(i).height < tall.get(i).height, "the log is shorter in the low window");
+                assertTrue(low.get(i).height < tall.get(i).height, "the log is shorter in the low window");
+                log = tall.get(i).height + " -> " + low.get(i).height + " px";
             } else {
-                checkEq(tall.get(i).height, low.get(i).height, "height of row " + i);
+                assertEquals(tall.get(i).height, low.get(i).height, "height of row " + i);
             }
         }
+        report.publishEntry("actual", "log " + log + ", other rows unchanged");
     }
 }

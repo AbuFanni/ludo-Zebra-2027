@@ -58,7 +58,6 @@ public final class ModelTests {
         SurpriseTests.runAll();
         AdminAccountTests.runAll();
         QuestionDatabaseTests.runAll();
-        View.PawnAnimationTests.runAll();
 
         System.out.println();
         System.out.println(passed + " passed, " + failures.size() + " failed");
@@ -72,11 +71,11 @@ public final class ModelTests {
 
     // ------------------------------------------------------------- framework
 
-    public interface TestBody {
+    interface TestBody {
         void run() throws Exception;
     }
 
-    public static void run(String name, TestBody body) {
+    static void run(String name, TestBody body) {
         try {
             body.run();
             passed++;
@@ -87,13 +86,13 @@ public final class ModelTests {
         }
     }
 
-    public static void check(boolean condition, String message) {
+    static void check(boolean condition, String message) {
         if (!condition) {
             throw new AssertionError(message);
         }
     }
 
-    public static void checkEq(Object expected, Object actual, String what) {
+    static void checkEq(Object expected, Object actual, String what) {
         if (expected == null ? actual != null : !expected.equals(actual)) {
             throw new AssertionError(what + ": expected <" + expected + "> but was <" + actual + ">");
         }

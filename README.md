@@ -31,7 +31,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - **שורת פקודה:** צריך JDK 17 ומעלה. `./build.sh` (macOS, Linux, Git Bash) או `build.bat` (Windows)
   מקמפל ל-Java 17, מריץ את בדיקות המודל ואת בדיקות ה-JUnit, ובונה את `Ludo-Zebra.jar`.
   אם `javac` לא ב-PATH, מגדירים קודם `JAVA_HOME` לתיקיית ה-JDK.
-- **בדיקות JUnit 5 (מטלה 6, סעיף 2c):** מחלקות ה-JUnit יושבות ב-`test/Model`, ליד שאר הבדיקות, ושמן נגמר ב-`Test`
+- **בדיקות JUnit 5 (מטלה 6, סעיף 2c):** מחלקות ה-JUnit יושבות ב-`test/Model`, ליד שאר הבדיקות (בדיקות של המסכים ב-`test/View`), ושמן נגמר ב-`Test`
   (למשל `AdminAccountTest`). `build.sh` ו-`build.bat` מריצים אוטומטית כל מחלקה עם `@Test`, ובדיקה שנכשלת עוצרת את
   הבנייה. כדי להוסיף מחלקה פשוט יוצרים אותה שם. ב-Eclipse: קליק ימני על המחלקה → Run As → JUnit Test.
   הספרייה `lib/junit-platform-console-standalone-1.11.4.jar` משמשת רק לבדיקות ולא נכנסת ל-`Ludo-Zebra.jar`.
@@ -64,7 +64,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
 | `test` | `AdminAccountTests` (T11.01 עד T11.15) | FR-61 עד FR-65, FR-67, NFR-13 | נור |
 | `test` | `QuestionDatabaseTests` (T11.16 עד T11.20), עדכון T8.10–T8.15 לבסיס הנתונים | NFR-14, FR-43, FR-73 | נור |
-| `test` | `PawnAnimationTests` (T12.01 עד T12.14): תנועת הכלי ב-`BoardPanel`, ושורות המצב ב-`GameScreenPanel` | FR-28, NFR-06 (US-12) | מוחמד |
+| `test` | `PawnAnimationTest` (JUnit 5, JU-M01 עד JU-M14): תנועת הכלי ב-`BoardPanel`, ושורות המצב ב-`GameScreenPanel` | FR-28, NFR-06 (US-12); מטלה 6 סעיף 2c | מוחמד |
 
 ## תבניות עיצוב
 
