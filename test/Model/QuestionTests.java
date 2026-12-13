@@ -47,7 +47,7 @@ final class QuestionTests {
         ModelTests.run("T8.12 FR-43 damaged record is an error with its record number", QuestionTests::damagedLines);
         ModelTests.run("T8.13 FR-43 no questions at a level, empty or non-database file is an error", QuestionTests::missingLevel);
         ModelTests.run("T8.14 FR-73 a failed save keeps the saved questions", QuestionTests::failedSaveKeepsOld);
-        ModelTests.run("T8.15 FR-74 initial bank: 30 questions, 10 per level, valid in the database", QuestionTests::defaultBank);
+        ModelTests.run("T8.15 FR-74 initial bank: 40 questions, at least 10 per level, valid in the database", QuestionTests::defaultBank);
         // במשחק (FR-38 עד FR-41, FR-26, FR-27, FR-29, FR-33)
         ModelTests.run("T8.16 FR-38 landing on ? waits for the pawn owner's answer", QuestionTests::landingAsks);
         ModelTests.run("T8.17 FR-40 correct answer moves forward, then the turn passes", QuestionTests::gameCorrect);
@@ -468,7 +468,7 @@ final class QuestionTests {
 
     private static void defaultBank() throws Exception {
         List<Question> bank = DefaultQuestions.all();
-        check(bank.size() >= 30, "at least 30 questions in the initial bank, got " + bank.size());
+        checkEq(40, bank.size(), "questions in the initial bank (iteration 3: 40)");
         Set<Integer> ids = new HashSet<Integer>();
         Set<Integer> correctPositions = new HashSet<Integer>();
         for (Question question : bank) {

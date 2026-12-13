@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * המאגר ההתחלתי: שאלות באנגלית שכתבו חברי הצוות, לפחות 30 ולפחות 10 בכל רמה, מחומר הקורס – Agile/Scrum, MVC, תבניות עיצוב, QA ותכן
+ * המאגר ההתחלתי: 40 שאלות באנגלית שכתבו חברי הצוות, לפחות 10 בכל רמה, מחומר הקורס – Agile/Scrum, MVC, תבניות עיצוב, QA ותכן
  * תוכנה (FR-74). נכתב לקובץ השאלות בהפעלה הראשונה, ומשם המנהל עורך אותו (איטרציה 3).
  *
  * @author Mohamed Shini (Zebra) – Iteration 2, US-7 (FR-74)
@@ -126,6 +126,28 @@ public final class DefaultQuestions {
                 "The percentage of classes that have Javadoc");
         add(list, 30, h, "A field accepts a whole number from 1 to 100. How many equivalence classes does this input have?", 1,
                 "3: less than 1, 1 to 100, more than 100", "1", "2", "100");
+
+        // ---- נור אלדין חטיב, איטרציה 3: 3 קלות, 4 בינוניות, 3 קשות (תחזוקה, דרישות, סקרים, ארכיטקטורה, בדיקות, שיטות פיתוח)
+        add(list, 31, e, "After the game is delivered, the lab computers move from Java 17 to Java 21, and the team changes the code so it still runs. What type of maintenance is this?", 2,
+                "Corrective maintenance", "Adaptive maintenance", "Perfective maintenance", "Preventive maintenance");
+        add(list, 32, e, "Which of these is a non-functional requirement for the Ludo game?", 3,
+                "A pawn leaves the castle only when the die shows 6", "The admin can add, edit and delete questions in the bank", "The question window opens within 1 second after the pawn stops", "A wrong answer moves the pawn back by 1, 2 or 3 squares");
+        add(list, 33, e, "In a code inspection, what is the main job of the Moderator?", 1,
+                "Plans and leads the meeting, and makes sure defects are recorded", "Fixes the defects during the meeting so nothing is forgotten", "Reads the code aloud to the team, line by line", "Signs the release and sends it to the customer");
+        add(list, 34, m, "Game.move() is 200 lines long. Nothing is broken, but before the next feature the team splits it into small methods without changing what it does. What is this?", 4,
+                "Reverse engineering, a type of adaptive maintenance", "Regression testing, a type of perfective maintenance", "Re-engineering, a type of corrective maintenance", "Refactoring, a type of preventive maintenance");
+        add(list, 35, m, "Checking with the customer that the SRS describes what they really need (are we building the right product?) is called:", 1,
+                "Requirements validation", "Requirements verification", "Unit testing", "Configuration management");
+        add(list, 36, m, "The game screen and the admin wizard never talk to each other. Both only read and write the same questions database. Which architectural pattern is this?", 3,
+                "Pipe and filter", "Client-server", "Repository", "Peer-to-peer");
+        add(list, 37, m, "Which activity is part of every loop of Boehm's Spiral model, but is not a phase of the Waterfall model?", 2,
+                "A working version is delivered to the customer", "Risks are assessed and actions are planned to reduce them", "All the code is written again from scratch", "The team holds a Daily Scrum");
+        add(list, 38, h, "The Ludo code keeps getting harder to change after every iteration, unless the team spends time on simplifying it. Which of Lehman's laws describes this?", 4,
+                "Continuing change", "Conservation of familiarity", "Self regulation", "Increasing complexity");
+        add(list, 39, h, "During an inspection, the team finds a defect in the login code. According to inspection rules, what should happen in the meeting?", 2,
+                "The author fixes it on the spot, so the meeting can continue", "It is recorded, but how to fix it is not discussed", "The team votes on the best fix and writes it down", "The meeting stops until the author fixes it");
+        add(list, 40, h, "A unit test must check that a 60-second login block ends, without waiting 60 real seconds. What is the best way?", 3,
+                "Call Thread.sleep(60000) inside the test and wait", "Turn the block off completely while tests run", "Give the class a fake clock from outside, in the test", "Skip it in JUnit and test it only by hand");
 
         return Collections.unmodifiableList(list);
     }

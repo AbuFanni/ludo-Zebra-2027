@@ -26,7 +26,7 @@ rem If you add a package, add it to these lists.
 "%BIN%javac" --release 17 -encoding UTF-8 -cp "%H2%" -d build\classes src\Model\*.java src\View\*.java src\Controller\*.java || exit /b 1
 xcopy /e /i /q src\View\images build\classes\View\images >nul
 
-"%BIN%javac" --release 17 -encoding UTF-8 -cp "build\classes;%H2%;%JUNIT%" -d build\test test\Model\*.java || exit /b 1
+"%BIN%javac" --release 17 -encoding UTF-8 -cp "build\classes;%H2%;%JUNIT%" -d build\test test\Model\*.java test\View\*.java || exit /b 1
 "%BIN%java" -cp "build\classes;build\test;%H2%" Model.ModelTests || exit /b 1
 
 rem Every JUnit class in test (a class with @Test). A failing test stops the build.

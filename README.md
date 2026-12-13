@@ -31,12 +31,12 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - **שורת פקודה:** צריך JDK 17 ומעלה. `./build.sh` (macOS, Linux, Git Bash) או `build.bat` (Windows)
   מקמפל ל-Java 17, מריץ את בדיקות המודל ואת בדיקות ה-JUnit, ובונה את `Ludo-Zebra.jar`.
   אם `javac` לא ב-PATH, מגדירים קודם `JAVA_HOME` לתיקיית ה-JDK.
-- **בדיקות JUnit 5 (מטלה 6, סעיף 2c):** מחלקות ה-JUnit יושבות ב-`test/Model`, ליד שאר הבדיקות, ושמן נגמר ב-`Test`
+- **בדיקות JUnit 5 (מטלה 6, סעיף 2c):** מחלקות ה-JUnit יושבות ב-`test/Model`, ליד שאר הבדיקות (בדיקות של המסכים ב-`test/View`), ושמן נגמר ב-`Test`
   (למשל `AdminAccountTest`). `build.sh` ו-`build.bat` מריצים אוטומטית כל מחלקה עם `@Test`, ובדיקה שנכשלת עוצרת את
   הבנייה. כדי להוסיף מחלקה פשוט יוצרים אותה שם. ב-Eclipse: קליק ימני על המחלקה → Run As → JUnit Test.
   הספרייה `lib/junit-platform-console-standalone-1.11.4.jar` משמשת רק לבדיקות ולא נכנסת ל-`Ludo-Zebra.jar`.
 - **בדיקות מערכת (NFR-02 עד NFR-04):** אחרי הבנייה, `./system-checks.sh` (או `system-checks.bat`) מריץ את
-  `Ludo-Zebra.jar` בתיקייה נקייה עם 512MB זיכרון, משחק לבד כדקה (לא ללחוץ בינתיים), ומודד: הפעלה עד מסך הפתיחה,
+  `Ludo-Zebra.jar` בתיקייה נקייה עם 512MB זיכרון, משחק לבד כדקה (לא ללחוץ בינתיים, והמחשב צריך להישאר ער: אם הוא נרדם באמצע, הבדיקה נכשלת עם "a window stayed open for 20 seconds"; ב-Mac אפשר `caffeinate -i ./system-checks.sh`), ומודד: הפעלה עד מסך הפתיחה,
   לוח חדש, תוצאת הטלה, פתיחת חלון שאלה או הפתעה, מסך היסטוריה עם 5,000 משחקים, זיכרון ודיסק. התוצאה נשמרת
   ב-`build/syscheck/app/system-checks-result.txt`. בדיקות הזמן של הלוגיקה (`SystemChecksTest`) רצות בכל build.
 
@@ -58,10 +58,12 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` / `View` / `Controller` | `SurpriseHandler` (כל לוגיקת ההפתעות), `SurpriseEvent`, `SurpriseDeck`, `SurpriseResult`, `SurpriseDialog`, `SurpriseArt`, `GameOverPanel`, נקודות חיבור קטנות ב-`Game` ושלב ההפתעה ב-`GameController`, מסך הסיום ב-`MainController` | FR-44 עד FR-54, NFR-11 חלק 2 (US-8, US-9) | נור |
 | `Model` | `AdminAccount`, `AdminFileException`, הקובץ `admin.dat` | FR-61 עד FR-65, FR-67, NFR-13 (US-11, הלוגיקה) | נור |
 | `Model` | בסיס הנתונים המוצפן ב-`QuestionRepository`, `lib/h2-2.3.232.jar` | NFR-14, FR-73 (US-11) | נור |
+| `Model` / `View` / `Controller` | `QuestionBank` (כללי המאגר), `AdminController`, `AdminLoginPanel`, `ChangePasswordPanel`, `QuestionWizardPanel`, `QuestionFormPanel`, `AdminFormPanel`, `TextDirection` | FR-61 עד FR-73 (US-11, המסכים: כניסה, החלפת סיסמה, טבלת השאלות, הוספה, עריכה ומחיקה) | וסים |
 | `Model` / `View` / `Controller` | `HistoryRepository`, `GameRecord`, `HistoryPanel`, `HistoryController` | היסטוריה ב-CSV (מעבר לאיטרציה 1) | לפי חלוקת איטרציה 3 |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
 | `test` | `AdminAccountTest` (JUnit 5, JU-N01 עד JU-N12) | FR-61 עד FR-65, FR-67, NFR-13; מטלה 6 סעיף 2c | נור |
+| `test` | `DiceDecoratorTest` (JUnit 5, JU-W01 עד JU-W12) | FR-15 עד FR-17, FR-20 (US-5, תבנית Decorator); מטלה 6 סעיף 2c | וסים |
 | `test` | `SystemChecksTest` (JUnit 5, JU-P01 עד JU-P05), `Perf.SystemChecks`, `system-checks.sh`, `system-checks.bat` | NFR-02, NFR-03, NFR-04 | נימר (Scrum master) |
 | — | הרצת JUnit ב-`build.sh` וב-`build.bat`, `lib/junit-platform-console-standalone-1.11.4.jar` | מטלה 6 סעיף 2c | נור |
 | `test` | `BoostDiceTests`, `MultiplierRuleTests`, `MultiplierGameTests` (35 בדיקות) | FR-14 עד FR-18, FR-20, NFR-11 (60,000 הטלות לכל קובייה) | וסים |
@@ -69,6 +71,8 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
 | `test` | `AdminAccountTests` (T11.01 עד T11.15) | FR-61 עד FR-65, FR-67, NFR-13 | נור |
 | `test` | `QuestionDatabaseTests` (T11.16 עד T11.20), עדכון T8.10–T8.15 לבסיס הנתונים | NFR-14, FR-43, FR-73 | נור |
+| `test` | `QuestionBankTests` (T12.01 עד T12.15) | FR-69 עד FR-73 | וסים |
+| `test` | `PawnAnimationTest` (JUnit 5, JU-M01 עד JU-M17): תנועת הכלי ב-`BoardPanel`, שורות המצב ב-`GameScreenPanel`, ויציאה בזמן תנועה ב-`MainController` | FR-28, NFR-06 (US-12); מטלה 6 סעיף 2c | מוחמד |
 
 ## תבניות עיצוב
 
@@ -99,6 +103,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - קוביית צעדים, יציאה ב-6, תור נוסף ב-6, ביטול 6 שלישי, אכילה, משבצות מוגנות,
   Double Block, כניסה לבית בתוצאה מדויקת, סיום ודירוג.
 - סימון הכלים שיכולים לזוז, מסגרת על משבצת היעד, והסבר כשבוחרים כלי שלא יכול לזוז.
+- הכלי זז על הלוח משבצת אחרי משבצת, עד 0.3 שניות לצעד (FR-28, US-12).
 - שמירת המשחק ב-CSV לפי התבנית של הקורס, ומסך היסטוריה.
 
 ## מה בהמשך
@@ -110,6 +115,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 ## כלים
 
 - נור נעזר בכלי הבינה המלאכותית Claude של Anthropic בכתיבת החלקים שלו: מסכי הפתיחה וההגדרה, העיצוב של Zebra, ההפתעות ומסך הסיום, חשבון המנהל ובסיס הנתונים המוצפן של השאלות (US-11), הבדיקות והתיעוד. כל הקוד נבדק והורץ לפני המיזוג.
-- וסים נעזר ב-Claude במשימות שלו: קוביות המקדם (US-5), הערות בקוד, בדיקות וקבצי ההגשה. כל הקוד נבדק והורץ לפני המיזוג.
+- וסים נעזר ב-Claude במשימות שלו: קוביות המקדם (US-5), מסכי המנהל ואשף השאלות (US-11), הערות בקוד, בדיקות וקבצי ההגשה. כל הקוד נבדק והורץ לפני המיזוג.
+- מוחמד נעזר ב-Claude בתנועת הכלי משבצת אחרי משבצת (US-12). כל הקוד נבדק והורץ לפני המיזוג.
 - בסיס הקוד: Ludo-Griniaris-Game (רישיון MIT), ראו `NOTICE.md`.
 - כל חבר צוות מוסיף כאן את הכלים שבהם השתמש.

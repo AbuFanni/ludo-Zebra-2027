@@ -36,6 +36,7 @@ import javax.swing.SwingUtilities;
 
 import Controller.Main;
 import Controller.MainController;
+import Model.AdminAccount;
 import Model.Difficulty;
 import Model.Game;
 import Model.GamePhase;
@@ -167,7 +168,8 @@ public final class SystemChecks {
         final MainController[] main = new MainController[1];
         SwingUtilities.invokeAndWait(() -> {
             frame[0] = new MainFrame();
-            main[0] = new MainController(frame[0], history, questions);
+            main[0] = new MainController(frame[0], history, questions,
+                    new AdminAccount(new File(appDir, AdminAccount.DEFAULT_FILE))); // since #29, like Main
             main[0].start();
         });
         Thread bot = new Thread(this::dialogBot, "dialog-bot");
