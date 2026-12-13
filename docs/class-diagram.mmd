@@ -842,6 +842,20 @@ namespace Model {
     ULTRA_BOOST
     +getPercent() int
   }
+  class LandingSequence~R~ {
+    <<abstract>>
+    #Game game
+    #Pawn pawn
+    ~run() R
+    #place()* int
+    #reportWaiting(captured, question)* R
+    #reportDone(captured, reachedFinish, playerFinished, extraTurn, gameOver)* R
+    #canReachFinish() boolean
+    #turnHolder() Player
+  }
+  class MoveLanding
+  class AnswerLanding
+  class BackLanding
   class SurpriseHandler {
     -SurpriseDeck deck
     -Set~Player~ skipNextTurn
@@ -1075,6 +1089,16 @@ Game ..> AnswerResult
 GameController --> QuestionRepository
 GameController ..> QuestionDialog
 QuestionDialog ..> Question : reads
+
+%% ---- Template Method: one landing sequence for every kind of move (US-6)
+LandingSequence <|-- MoveLanding
+LandingSequence <|-- AnswerLanding
+LandingSequence <|-- BackLanding
+LandingSequence --> Game : capture, question, finish, turn
+LandingSequence --> Pawn
+Game ..> MoveLanding : move()
+Game ..> AnswerLanding : answer()
+SurpriseHandler ..> BackLanding : moveBack()
 
 %% ---- Iteration 2: surprises and the end screen (US-8, US-9, #19)
 Game *-- SurpriseHandler
