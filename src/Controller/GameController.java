@@ -79,6 +79,14 @@ public class GameController implements GameListener {
         view.getBoardPanel().setPawnClickListener(this::onPawnClicked);
     }
 
+    /**
+     * @return true בזמן שכלי זז על הלוח (FR-28, 2.4 שניות לכל היותר). המהלך עוד לא בוצע במודל, ולכן
+     *         יציאה מהמשחק מחכה עד שהכלי נוחת ({@link MainController#requestLeaveGame}).
+     */
+    public boolean isPawnMoving() {
+        return view.getBoardPanel().isAnimating();
+    }
+
     public boolean isRunning() {
         return game != null && !game.isOver();
     }
@@ -137,17 +145,28 @@ public class GameController implements GameListener {
         game.roll();
     }
 
-    /** לחיצה על כלי: מזיז אותו אם המהלך חוקי, ואחרת מסביר למה לא (FR-23). */
+    /**
+     * לחיצה על כלי: מזיז אותו אם המהלך חוקי, ואחרת מסביר למה לא (FR-23). הלוח מראה קודם את הכלי
+     * זז משבצת אחרי משבצת (FR-28), ורק אז המודל מבצע את המהלך, כך שאכילה, שאלה או הפתעה מופיעות
+     * כשהכלי כבר נחת.
+     */
     private void onPawnClicked(Pawn pawn) {
-        if (game == null || game.getPhase() != GamePhase.MOVE) {
+        if (game == null || game.getPhase() != GamePhase.MOVE || view.getBoardPanel().isAnimating()) {
             return;
         }
-        Move move = game.legalMoveFor(pawn);
+        final Move move = game.legalMoveFor(pawn);
         if (move == null) {
             view.setHint(reasonCannotMove(pawn));
             return;
         }
-        game.move(move);
+        final Game current = game;
+        view.setHint("הכלי זז...");
+        view.getBoardPanel().animateMove(move, () -> {
+            // המשחק יכול להיגמר באמצע (יציאה לתפריט); אז לא מבצעים את המהלך
+            if (game == current && current.getPhase() == GamePhase.MOVE) {
+                current.move(move);
+            }
+        });
     }
 
     private String reasonCannotMove(Pawn pawn) {

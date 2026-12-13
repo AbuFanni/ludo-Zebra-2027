@@ -45,7 +45,18 @@ public class GameScreenPanel extends JPanel {
     private final JLabel hintLabel = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
     private final JButton rollButton = UiTheme.primaryButton("הטל קובייה");
     private final JButton exitButton = UiTheme.secondaryButton("יציאה לתפריט");
-    private final JPanel playersPanel = new JPanel();
+    /** גובה הרשימה תמיד כגובה השורות שבה, כדי שלא תימתח או תידחס (2 עד 4 שחקנים). */
+    private final JPanel playersPanel = new JPanel() {
+        @Override
+        public Dimension getMinimumSize() {
+            return new Dimension(0, getPreferredSize().height);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+    };
     private final JTextArea log = new JTextArea();
 
     public GameScreenPanel() {
@@ -103,6 +114,8 @@ public class GameScreenPanel extends JPanel {
         log.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         JScrollPane scroll = new JScrollPane(log);
         scroll.setPreferredSize(new Dimension(270, 180));
+        // היומן הוא החלק היחיד שמשנה גובה: בחלון נמוך רק הוא מתקצר, וכל השאר נשאר במקום
+        scroll.setMinimumSize(new Dimension(0, 60));
         scroll.setAlignmentX(Component.CENTER_ALIGNMENT);
         side.add(scroll);
         side.add(Box.createVerticalStrut(10));
@@ -112,11 +125,20 @@ public class GameScreenPanel extends JPanel {
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
     }
 
+    /**
+     * מוסיף שורה בגובה קבוע. גם הגובה המינימלי נקבע לגובה הרגיל: אחרת, בחלון נמוך, BoxLayout דוחס
+     * שורות לפי הגובה המינימלי שלהן, וזה משתנה עם התוכן (למשל כשמופיעה תמונת קובייה), כך שכל מה
+     * שמתחת קופץ למעלה ולמטה במהלך המשחק.
+     */
     private static void addRow(JPanel parent, java.awt.Container c) {
         if (c instanceof javax.swing.JComponent) {
             ((javax.swing.JComponent) c).setAlignmentX(Component.CENTER_ALIGNMENT);
         }
-        c.setMaximumSize(new Dimension(Integer.MAX_VALUE, c.getPreferredSize().height));
+        if (c.getComponentCount() > 0 || !(c instanceof JPanel)) { // רשימת השחקנים קובעת גובה בעצמה
+            int h = c.getPreferredSize().height;
+            c.setMinimumSize(new Dimension(0, h));
+            c.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+        }
         parent.add(c);
     }
 
