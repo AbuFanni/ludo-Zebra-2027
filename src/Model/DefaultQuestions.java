@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * המאגר ההתחלתי: 40 שאלות באנגלית שכתבו חברי הצוות, לפחות 10 בכל רמה, מחומר הקורס – Agile/Scrum, MVC, תבניות עיצוב, QA ותכן
+ * המאגר ההתחלתי: 50 שאלות באנגלית שכתבו חברי הצוות, לפחות 10 בכל רמה, מחומר הקורס – Agile/Scrum, MVC, תבניות עיצוב, QA ותכן
  * תוכנה (FR-74). נכתב לקובץ השאלות בהפעלה הראשונה, ומשם המנהל עורך אותו (איטרציה 3).
  *
  * @author Mohamed Shini (Zebra) – Iteration 2, US-7 (FR-74)
@@ -148,6 +148,28 @@ public final class DefaultQuestions {
                 "The author fixes it on the spot, so the meeting can continue", "It is recorded, but how to fix it is not discussed", "The team votes on the best fix and writes it down", "The meeting stops until the author fixes it");
         add(list, 40, h, "A unit test must check that a 60-second login block ends, without waiting 60 real seconds. What is the best way?", 3,
                 "Call Thread.sleep(60000) inside the test and wait", "Turn the block off completely while tests run", "Give the class a fake clock from outside, in the test", "Skip it in JUnit and test it only by hand");
+
+        // ---- Waseem Abu Fanna, iteration 3: 4 easy, 4 medium, 2 hard (development methods, requirements, reviews, architecture, testing, maintenance)
+        add(list, 41, e, "Compared with developing in iterations, like the three iterations of this project, what is the main weakness of the Waterfall model?", 2,
+                "It has no phase for writing requirements, so the team starts coding without an SRS", "The customer sees working software only at the end, so a wrong requirement is found late", "Tests cannot be written in it, because every phase must end before the next one is allowed to start", "It only suits a team of one person, because two people cannot share one phase");
+        add(list, 42, h, "Which of these projects should be developed with a plan-driven process rather than an agile one?", 3,
+                "A small team that sits in one room and can talk about every change every day", "A game whose requirements are expected to change after every demo to the customer", "A safety-critical system that a regulator must approve from a full specification first", "A project whose customer is available every day to try each new version and give feedback");
+        add(list, 43, m, "Every requirement in our SRS has an ID (for example FR-16), and every test names the requirement it checks (JU-W01 checks FR-16). What does this give the team?", 4,
+                "The game runs faster, because each test only checks one requirement", "No reviews are needed any more, because every test already names the requirement that it checks", "Every requirement has exactly one test, so the number of tests is always known", "Traceability: if FR-16 changes, the team finds every test and part of the code linked to it");
+        add(list, 44, e, "In Exercise 3 we built a prototype of the game before writing the code. Why does a prototype help when collecting requirements?", 1,
+                "Users react to something they can see, so requirements they could not explain in words come up", "It can be given to the customer instead of the final system, which saves most of the development time", "It replaces the requirements document, so the team does not need to write an SRS", "It proves that the final code will run fast, because it uses the same screens");
+        add(list, 45, m, "What is the main difference between a walkthrough and an inspection?", 2,
+                "A walkthrough checks only documents, and an inspection checks only code, so they never overlap", "An inspection is formal, with set roles, a checklist and a defect log; the author leads a walkthrough", "A walkthrough is done only after the system is delivered, and an inspection only before coding", "In an inspection the author fixes each defect during the meeting; in a walkthrough they are only listed");
+        add(list, 46, e, "Why can a review find some defects earlier than testing can?", 4,
+                "A review runs the program automatically on many inputs, faster than a tester", "Reviews are done only after delivery, when all the defects have already appeared in real use", "A review replaces all the tests, so there is nothing left for testing to find", "A review can check documents such as the SRS and the design before any code exists");
+        add(list, 47, e, "In Ludo Zebra, the class QuestionBank checks that no level is left with fewer than 10 questions, and saves every change. Which part of MVC does it belong to?", 3,
+                "View, because the message the admin sees on the screen comes from it", "Controller, because it runs when the admin clicks Delete in the wizard and decides what happens", "Model, because it holds the data and its rules and knows nothing about the screens", "None of them, because a class that only checks rules is outside MVC");
+        add(list, 48, h, "Code: int y = 0; if (x > 0) { y = 1; } return y; There is only one test, with x = 5. What coverage does it reach?", 1,
+                "Full statement coverage, but not full branch coverage", "Full branch coverage, but not full statement coverage", "Both full statement coverage and full branch coverage", "Neither statement coverage nor branch coverage");
+        add(list, 49, m, "The team runs the full JAR on Windows, plays a whole game to the winner screen, and checks that it was saved in the history. Which test level is this?", 3,
+                "Unit testing", "Integration testing", "System testing", "Acceptance testing");
+        add(list, 50, m, "Most of the money spent on maintaining a system after it is delivered goes to which kind of change?", 4,
+                "Fixing bugs that users report after the delivery", "Moving the system to a new operating system or a newer version of Java", "Writing and updating the documentation of the code", "Adding or changing functionality, because the requirements change");
 
         return Collections.unmodifiableList(list);
     }
