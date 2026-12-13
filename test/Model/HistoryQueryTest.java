@@ -2,6 +2,7 @@ package Model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,6 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.TimeZone;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,7 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * בדיקות יחידה ב-JUnit 5 לסינון ולמיון של ההיסטוריה ({@link HistoryQuery}, {@link HistoryColumn}, FR-58, FR-59)
- * ולקריאת הקובץ עם שורות פגומות ({@link HistoryRepository#load()}, FR-60): JU-H01 עד JU-H15.
+ * ולקריאת הקובץ עם שורות פגומות ({@link HistoryRepository#load()}, FR-60): JU-H01 עד JU-H17.
  *
  * @author Nimer Ziad (Zebra) – Iteration 3, US-10
  */
@@ -184,7 +186,7 @@ class HistoryQueryTest {
         HistoryRepository repo = new HistoryRepository(f);
         assertEquals("שורה 3 בקובץ פגומה ולא מוצגת", repo.load().getSkippedMessage());
         assertEquals(1, repo.loadAll().size());
-        assertEquals(2, repo.nextGameId());
+        assertEquals(3, repo.nextGameId()); // מספר 2 תפוס, גם אם השורה שלו פגומה
     }
 
     @Test
@@ -209,5 +211,45 @@ class HistoryQueryTest {
         assertNull(HistoryRepository.parseLine("1,easy,19/10/2026;24:01:00,a,b,,,00:10:00"));
         assertNull(HistoryRepository.parseLine("1,easy,19/10/2026;12:01:00,a,b,,,00:60:00"));
         assertEquals(1, HistoryRepository.parseLine(" 1 , EASY ,19/10/2026;23:59:59, a , b ,,,00:00:00").getGameId());
+    }
+
+    @Test
+    @DisplayName("JU-H16 FR-55, FR-60: a damaged row keeps its game number, so the next game never repeats it")
+    void damagedRowKeepsItsNumber() throws Exception {
+        File f = dir.resolve("history.csv").toFile();
+        HistoryRepository repo = new HistoryRepository(f);
+        String good = "4,easy,19/10/2026;12:01:00,a,b,,,00:10:00";
+        String[] damaged = {
+                "5,easy,31/02/2026;12:01:00,a,b,,,00:10:00", // תאריך שלא קיים
+                "5,easy,19/10/2026;12:01:00,a,,,,00:10:00",  // שחקן אחד
+                " 5 ,easy",                                  // שורה שנקטעה
+        };
+        for (String row : damaged) {
+            Files.write(f.toPath(), Arrays.asList(HistoryRepository.HEADER, good, row), StandardCharsets.UTF_8);
+            assertEquals(Arrays.asList(4), ids(repo.loadAll()), row);
+            assertEquals(6, repo.nextGameId(), row);
+        }
+        // שורה פגומה בלי מספר משחק לא משפיעה על המספר הבא
+        Files.write(f.toPath(), Arrays.asList(HistoryRepository.HEADER, good, "abc", "-9,easy", "x7,easy"),
+                StandardCharsets.UTF_8);
+        assertEquals(5, repo.nextGameId());
+    }
+
+    @Test
+    @DisplayName("JU-H17 FR-60: the date check does not depend on the time zone of the computer")
+    void dateCheckIgnoresTimeZone() {
+        TimeZone before = TimeZone.getDefault();
+        try {
+            for (String zone : new String[] {"Asia/Jerusalem", "America/New_York", "UTC"}) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone));
+                // השעה שהשעון מדלג עליה במעבר לשעון קיץ, בישראל ובניו יורק
+                for (String time : new String[] {"27/03/2026;02:30:00", "08/03/2026;02:30:00"}) {
+                    assertNotNull(HistoryRepository.parseLine("1,easy," + time + ",a,b,,,00:10:00"), zone + " " + time);
+                }
+                assertNull(HistoryRepository.parseLine("1,easy,31/02/2026;12:00:00,a,b,,,00:10:00"), zone);
+            }
+        } finally {
+            TimeZone.setDefault(before);
+        }
     }
 }

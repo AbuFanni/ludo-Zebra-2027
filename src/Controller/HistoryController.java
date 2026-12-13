@@ -19,7 +19,7 @@ public class HistoryController {
     private final HistoryPanel view;
     private final HistoryRepository history;
     private HistoryLoadResult loaded = new HistoryLoadResult(
-            java.util.Collections.<GameRecord>emptyList(), java.util.Collections.<Integer>emptyList());
+            java.util.Collections.<GameRecord>emptyList(), java.util.Collections.<Integer>emptyList(), 0);
     private HistoryQuery query = HistoryQuery.DEFAULT;
     /** true בזמן שהמסך מעדכן את רשימת הרמות בעצמו, כדי לא לטפל בזה כבחירה של השחקן. */
     private boolean updating;
