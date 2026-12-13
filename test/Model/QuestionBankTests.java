@@ -6,13 +6,17 @@ import static Model.ModelTests.checkEq;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Tests of the question bank of the wizard (US-11, FR-69–FR-73): T12.01–T12.15.
- * Every test works on its own temporary database that starts with the 30 questions of the
- * initial bank, 10 in each level.
+ * Every test works on its own temporary database that starts with 30 questions: the first 10 of
+ * each level of the initial bank. Each level is then exactly at the minimum of FR-72, however many
+ * questions the initial bank has.
  *
  * @author Waseem Abu Fanna (Zebra) – Iteration 3, US-11 (FR-69–FR-73)
  */
@@ -47,8 +51,28 @@ final class QuestionBankTests {
         File dir = Files.createTempDirectory("zebra-bank").toFile();
         dir.deleteOnExit();
         QuestionRepository repository = new QuestionRepository(new File(dir, QuestionRepository.DEFAULT_FILE));
-        repository.createIfMissing(DefaultQuestions.all());
+        repository.createIfMissing(tenPerLevel());
         return repository;
+    }
+
+    /** The first {@link QuestionBank#MIN_PER_LEVEL} questions of each level of the initial bank, in their order. */
+    private static List<Question> tenPerLevel() {
+        Map<QuestionLevel, Integer> taken = new EnumMap<QuestionLevel, Integer>(QuestionLevel.class);
+        List<Question> out = new ArrayList<Question>();
+        for (Question q : DefaultQuestions.all()) {
+            int n = taken.containsKey(q.getLevel()) ? taken.get(q.getLevel()) : 0;
+            if (n < QuestionBank.MIN_PER_LEVEL) {
+                out.add(q);
+                taken.put(q.getLevel(), n + 1);
+            }
+        }
+        for (QuestionLevel level : QuestionLevel.values()) {
+            if (!Integer.valueOf(QuestionBank.MIN_PER_LEVEL).equals(taken.get(level))) {
+                throw new IllegalStateException("the initial bank has fewer than " + QuestionBank.MIN_PER_LEVEL
+                        + " questions at level " + level);
+            }
+        }
+        return out;
     }
 
     private static QuestionBank loaded(QuestionRepository repository) throws Exception {

@@ -38,6 +38,7 @@ import org.junit.jupiter.api.io.TempDir;
 import Controller.GameController;
 import Controller.MainController;
 
+import Model.AdminAccount;
 import Model.BoardBuilder;
 import Model.DiceRoll;
 import Model.Die;
@@ -498,7 +499,8 @@ class PawnAnimationTest {
             app.frame = new MainFrame();
             app.main = new MainController(app.frame,
                     new HistoryRepository(dir.resolve(HistoryRepository.DEFAULT_FILE).toFile()),
-                    new QuestionRepository(dir.resolve(QuestionRepository.DEFAULT_FILE).toFile()));
+                    new QuestionRepository(dir.resolve(QuestionRepository.DEFAULT_FILE).toFile()),
+                    new AdminAccount(dir.resolve(AdminAccount.DEFAULT_FILE).toFile()));
             app.main.startGame(GameSetupValidator.validate(2, Difficulty.EASY, Arrays.asList("Ann", "Ben"),
                     Arrays.asList(PlayerColor.RED, PlayerColor.BLUE)).getSettings());
             return null;

@@ -70,11 +70,14 @@ namespace Controller {
     -QuestionFormPanel formView
     -AdminAccount auth
     -QuestionBank bank
+    -Timer blockTimer
     -boolean forcedChange
     +bind()
     +open()
     +leave()
     ~login()
+    ~tickBlock()
+    ~isCountingDown() boolean
     ~savePassword()
     ~showWizard()
     ~openNewQuestion()
@@ -916,6 +919,7 @@ namespace Model {
     +find(int id) Question
     +add(QuestionLevel level, String text, List~String~ answers, int correctIndex) Question
     +update(int id, QuestionLevel level, String text, List~String~ answers, int correctIndex) Question
+    +checkDelete(int id)
     +delete(int id)
   }
 }
