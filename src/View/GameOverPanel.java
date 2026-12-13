@@ -59,6 +59,8 @@ public class GameOverPanel extends JPanel {
     private final JLabel note = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
     private final JButton newGameButton = UiTheme.primaryButton("משחק חדש");
     private final JButton menuButton = UiTheme.secondaryButton("לתפריט");
+    /** "נסה שוב" אחרי שמירה שנכשלה (FR-57); מוסתר כשהשמירה הצליחה. */
+    private final JButton retryButton = UiTheme.secondaryButton("נסה שוב");
     private final Hero hero = new Hero();
 
     public GameOverPanel() {
@@ -87,7 +89,9 @@ public class GameOverPanel extends JPanel {
         facts.add(fact("רמת קושי", difficulty));
         facts.setMaximumSize(new Dimension(400, 70));
         stack(column, facts, 8);
-        stack(column, note, 22);
+        stack(column, note, 8);
+        retryButton.setVisible(false);
+        stack(column, retryButton, 14);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
         buttons.setOpaque(false);
@@ -133,7 +137,7 @@ public class GameOverPanel extends JPanel {
         }
         duration.setText(durationText);
         difficulty.setText(difficultyName);
-        note.setText(saveNote == null || saveNote.isEmpty() ? " " : saveNote);
+        showSaveStatus(saveNote, false);
         hero.setWinner(winner, ranking);
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         revalidate();
@@ -144,6 +148,27 @@ public class GameOverPanel extends JPanel {
         } else {
             podium.finish();
         }
+    }
+
+    /**
+     * מעדכן את שורת השמירה בלי לסגור את המסך (FR-57): שגיאה באדום עם "נסה שוב", או הצלחה.
+     *
+     * @param text   ההודעה, או ריק
+     * @param failed true אם השמירה נכשלה, ואז מוצג "נסה שוב"
+     */
+    public void showSaveStatus(String text, boolean failed) {
+        // הודעה ארוכה נשברת לכמה שורות ברוחב העמודה
+        note.setText(text == null || text.isEmpty() ? " "
+                : "<html><div style='width:360px; text-align:right'>" + text + "</div></html>");
+        note.setForeground(failed ? UiTheme.ERROR : UiTheme.MUTED);
+        retryButton.setVisible(failed);
+        retryButton.setEnabled(true);
+        revalidate();
+        repaint();
+    }
+
+    public JButton getRetryButton() {
+        return retryButton;
     }
 
     public JButton getNewGameButton() {

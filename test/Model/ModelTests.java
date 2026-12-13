@@ -58,6 +58,7 @@ public final class ModelTests {
         SurpriseTests.runAll();
         AdminAccountTests.runAll();
         QuestionDatabaseTests.runAll();
+        QuestionBankTests.runAll();
         LandingSequenceTests.runAll();
 
         System.out.println();

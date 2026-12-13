@@ -25,6 +25,9 @@ public class MainFrame extends JFrame {
     public static final String GAME = "game";
     public static final String HISTORY = "history";
     public static final String QUESTIONS = "questions";
+    public static final String ADMIN_LOGIN = "adminLogin";
+    public static final String ADMIN_PASSWORD = "adminPassword";
+    public static final String ADMIN_QUESTION = "adminQuestion";
     public static final String GAME_OVER = "gameOver";
 
     private final CardLayout cards = new CardLayout();
@@ -34,8 +37,10 @@ public class MainFrame extends JFrame {
     private final GameScreenPanel gamePanel = new GameScreenPanel();
     private final HistoryPanel historyPanel = new HistoryPanel();
     private final GameOverPanel gameOverPanel = new GameOverPanel();
-    private final PlaceholderPanel questionsPanel = new PlaceholderPanel(
-            "ניהול שאלות", "אשף ניהול השאלות, עם הרשאת מנהל, יתווסף באיטרציה 3.");
+    private final AdminLoginPanel adminLoginPanel = new AdminLoginPanel();
+    private final ChangePasswordPanel adminPasswordPanel = new ChangePasswordPanel();
+    private final QuestionWizardPanel questionsPanel = new QuestionWizardPanel();
+    private final QuestionFormPanel questionFormPanel = new QuestionFormPanel();
     private String currentCard = MENU;
 
     public MainFrame() {
@@ -46,6 +51,9 @@ public class MainFrame extends JFrame {
         root.add(gamePanel, GAME);
         root.add(historyPanel, HISTORY);
         root.add(questionsPanel, QUESTIONS);
+        root.add(adminLoginPanel, ADMIN_LOGIN);
+        root.add(adminPasswordPanel, ADMIN_PASSWORD);
+        root.add(questionFormPanel, ADMIN_QUESTION);
         root.add(gameOverPanel, GAME_OVER);
         setContentPane(root);
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
@@ -91,7 +99,23 @@ public class MainFrame extends JFrame {
         return gameOverPanel;
     }
 
-    public PlaceholderPanel getQuestionsPanel() {
+    /** @return the question wizard of the admin (FR-68) */
+    public QuestionWizardPanel getQuestionsPanel() {
         return questionsPanel;
+    }
+
+    /** @return the admin login screen (FR-61) */
+    public AdminLoginPanel getAdminLoginPanel() {
+        return adminLoginPanel;
+    }
+
+    /** @return the form that adds or edits one question (FR-69, FR-70) */
+    public QuestionFormPanel getQuestionFormPanel() {
+        return questionFormPanel;
+    }
+
+    /** @return the password change screen of the admin (FR-63, FR-64) */
+    public ChangePasswordPanel getAdminPasswordPanel() {
+        return adminPasswordPanel;
     }
 }

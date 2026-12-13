@@ -63,6 +63,10 @@ public class GameController implements GameListener {
     private boolean asking;
     /** הודעת סיום המשחק, אם המשחק נגמר בזמן שחלון שאלה פתוח; מוצגת אחרי שהוא נסגר. */
     private Runnable gameOverAfterQuestion;
+    /** משחק שנגמר והשמירה שלו בהיסטוריה נכשלה; נשמר כאן עד "נסה שוב" (FR-57). */
+    private Game unsaved;
+    private String saveNote = "";
+    private boolean saveFailed;
 
     public GameController(MainFrame frame, GameScreenPanel view, HistoryRepository history,
                           QuestionRepository questions, MainController main) {
@@ -77,6 +81,14 @@ public class GameController implements GameListener {
     void bind() {
         view.getRollButton().addActionListener(e -> onRoll());
         view.getBoardPanel().setPawnClickListener(this::onPawnClicked);
+    }
+
+    /**
+     * @return true בזמן שכלי זז על הלוח (FR-28, 2.4 שניות לכל היותר). המהלך עוד לא בוצע במודל, ולכן
+     *         יציאה מהמשחק מחכה עד שהכלי נוחת ({@link MainController#requestLeaveGame}).
+     */
+    public boolean isPawnMoving() {
+        return view.getBoardPanel().isAnimating();
     }
 
     public boolean isRunning() {
@@ -137,17 +149,28 @@ public class GameController implements GameListener {
         game.roll();
     }
 
-    /** לחיצה על כלי: מזיז אותו אם המהלך חוקי, ואחרת מסביר למה לא (FR-23). */
+    /**
+     * לחיצה על כלי: מזיז אותו אם המהלך חוקי, ואחרת מסביר למה לא (FR-23). הלוח מראה קודם את הכלי
+     * זז משבצת אחרי משבצת (FR-28), ורק אז המודל מבצע את המהלך, כך שאכילה, שאלה או הפתעה מופיעות
+     * כשהכלי כבר נחת.
+     */
     private void onPawnClicked(Pawn pawn) {
-        if (game == null || game.getPhase() != GamePhase.MOVE) {
+        if (game == null || game.getPhase() != GamePhase.MOVE || view.getBoardPanel().isAnimating()) {
             return;
         }
-        Move move = game.legalMoveFor(pawn);
+        final Move move = game.legalMoveFor(pawn);
         if (move == null) {
             view.setHint(reasonCannotMove(pawn));
             return;
         }
-        game.move(move);
+        final Game current = game;
+        view.setHint("הכלי זז...");
+        view.getBoardPanel().animateMove(move, () -> {
+            // המשחק יכול להיגמר באמצע (יציאה לתפריט); אז לא מבצעים את המהלך
+            if (game == current && current.getPhase() == GamePhase.MOVE) {
+                current.move(move);
+            }
+        });
     }
 
     private String reasonCannotMove(Pawn pawn) {
@@ -442,18 +465,13 @@ public class GameController implements GameListener {
         final List<Player> places = ranking;
         final String duration = HistoryRepository.formatDuration(game.getElapsedMillis());
         final String difficulty = game.getBoard().getDifficulty().getHebrewName();
-        String note;
-        try {
-            GameRecord rec = history.save(game);
-            note = "נשמר בהיסטוריה כמשחק מס' " + rec.getGameId() + ".";
-        } catch (IOException e) {
-            note = "לא הצלחנו לשמור את המשחק בהיסטוריה: " + e.getMessage();
-        }
-        final String saveNote = note;
+        saveResult(game);
+        final String note = saveNote;
+        final boolean failed = saveFailed;
         // מסך הסיום (FR-54): המקומות, הזמן והרמה, עם "משחק חדש" ו"לתפריט"
         Runnable show = () -> {
             stop();
-            main.showGameOver(places, duration, difficulty, saveNote);
+            main.showGameOver(places, duration, difficulty, note, failed);
         };
         if (asking) {
             // המשחק נגמר מתשובה לשאלה: ההודעה מחכה עד שחלון השאלה נסגר, ולא נפתחת מעליו
@@ -461,5 +479,42 @@ public class GameController implements GameListener {
         } else {
             SwingUtilities.invokeLater(show);
         }
+    }
+
+    /**
+     * שומר משחק שנגמר בהיסטוריה (FR-55). אם השמירה נכשלה, המשחק נשמר בזיכרון כדי שאפשר יהיה
+     * לנסות שוב מאותו מסך תוצאות (FR-57). הכתיבה הבטוחה (NFR-12) משאירה את הקובץ כמו שהיה,
+     * ולכן ניסיון נוסף לא יוצר שורה כפולה.
+     */
+    private void saveResult(Game finished) {
+        try {
+            GameRecord rec = history.save(finished);
+            unsaved = null;
+            saveFailed = false;
+            saveNote = "נשמר בהיסטוריה כמשחק מס' " + rec.getGameId() + ".";
+        } catch (IOException e) {
+            unsaved = finished;
+            saveFailed = true;
+            saveNote = HistoryRepository.saveErrorMessage(history.getFile().getName());
+        }
+    }
+
+    /** "נסה שוב" במסך התוצאות: שומר שוב את המשחק שלא נשמר, ומעדכן את ההודעה בלי לסגור את המסך. */
+    public void retrySave() {
+        if (unsaved == null) {
+            return;
+        }
+        saveResult(unsaved);
+        main.showSaveStatus(saveNote, saveFailed);
+    }
+
+    /** @return true אם יש משחק שנגמר ועדיין לא נשמר בהיסטוריה */
+    public boolean hasUnsavedResult() {
+        return unsaved != null;
+    }
+
+    /** השחקן בחר לצאת בלי לשמור: התוצאה נזנחת. */
+    public void discardUnsavedResult() {
+        unsaved = null;
     }
 }
