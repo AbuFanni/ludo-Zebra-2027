@@ -120,6 +120,10 @@ class DiceDecoratorTest {
         BoostDecorator decorator = new BoostDecorator(plain, new FixedDie(3));
         assertSame(step, decorator.stepDie());
         assertSame(plain, decorator.getInner());
+        DiceRoll boosted = decorator.roll();
+        assertEquals(4, boosted.getStep());
+        assertEquals(3, boosted.getMultiplierDie());
+        assertEquals(8, boosted.getSteps());
         assertEquals(4, plain.roll().getSteps());
         assertFalse(plain.roll().hasMultiplierDie());
     }
