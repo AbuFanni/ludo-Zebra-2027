@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.TimeZone;
 
 /**
  * שמירה וקריאה של היסטוריית המשחקים בקובץ CSV, לפי התבנית הקבועה של הקורס
@@ -44,17 +45,27 @@ public class HistoryRepository {
 
     /** @return כל המשחקים שנשמרו, לפי הסדר בקובץ. קובץ חסר או שורה פגומה מדולגים. */
     public List<GameRecord> loadAll() throws IOException {
+        return load().getRecords();
+    }
+
+    /**
+     * קורא את הקובץ ומדלג על שורות פגומות, עם מספרי השורות שדולגו כדי שהמסך יוכל להודיע עליהן (FR-60).
+     * קובץ שלא קיים הוא היסטוריה ריקה, לא שגיאה.
+     */
+    public HistoryLoadResult load() throws IOException {
         List<GameRecord> records = new ArrayList<GameRecord>();
+        List<Integer> skipped = new ArrayList<Integer>();
+        int highestId = 0;
         if (!file.exists()) {
-            return records;
+            return new HistoryLoadResult(records, skipped, highestId);
         }
         BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8));
         try {
             String line;
-            boolean first = true;
+            int lineNumber = 0;
             while ((line = in.readLine()) != null) {
-                if (first) {
-                    first = false;
+                lineNumber++;
+                if (lineNumber == 1) {
                     if (line.startsWith("﻿")) {
                         line = line.substring(1);
                     }
@@ -65,32 +76,78 @@ public class HistoryRepository {
                 if (line.trim().isEmpty()) {
                     continue;
                 }
-                String[] f = line.split(",", -1);
-                if (f.length < 8) {
-                    continue;
+                highestId = Math.max(highestId, gameNumber(line)); // גם משורה פגומה: המספר שלה תפוס
+                GameRecord r = parseLine(line);
+                if (r == null) {
+                    skipped.add(lineNumber);
+                } else {
+                    records.add(r);
                 }
-                int id;
-                try {
-                    id = Integer.parseInt(f[0].trim());
-                } catch (NumberFormatException e) {
-                    continue;
-                }
-                List<String> places = Arrays.asList(f[3].trim(), f[4].trim(), f[5].trim(), f[6].trim());
-                records.add(new GameRecord(id, f[1].trim(), f[2].trim(), places, f[7].trim()));
             }
         } finally {
             in.close();
         }
-        return records;
+        return new HistoryLoadResult(records, skipped, highestId);
     }
 
-    /** @return מספר המשחק הבא: הגדול ביותר בקובץ ועוד 1 */
-    public int nextGameId() throws IOException {
-        int max = 0;
-        for (GameRecord r : loadAll()) {
-            max = Math.max(max, r.getGameId());
+    /** @return מספר המשחק שבתחילת השורה, גם אם שאר השורה פגומה; 0 אם אין שם מספר */
+    private static int gameNumber(String line) {
+        try {
+            return Integer.parseInt(line.split(",", -1)[0].trim());
+        } catch (NumberFormatException e) {
+            return 0;
         }
-        return max + 1;
+    }
+
+    /**
+     * בודק שורה אחת לפי התבנית: 8 שדות, מספר משחק חיובי, רמה מוכרת, תאריך ושעה אמיתיים,
+     * משך HH:MM:SS, ולפחות שני שחקנים במקומות 1 ו-2 (משחק הוא 2 עד 4 שחקנים, FR-03).
+     *
+     * @return השורה, או null אם היא פגומה
+     */
+    static GameRecord parseLine(String line) {
+        String[] f = line.split(",", -1);
+        if (f.length != 8) {
+            return null;
+        }
+        int id = gameNumber(line);
+        String difficulty = f[1].trim();
+        String timestamp = f[2].trim();
+        String duration = f[7].trim();
+        if (id <= 0 || Difficulty.fromCsvName(difficulty) == null || !isTimestamp(timestamp)
+                || !duration.matches("\\d{2,}:[0-5]\\d:[0-5]\\d")) {
+            return null;
+        }
+        List<String> places = Arrays.asList(f[3].trim(), f[4].trim(), f[5].trim(), f[6].trim());
+        if (places.get(0).isEmpty() || places.get(1).isEmpty()) {
+            return null;
+        }
+        return new GameRecord(id, difficulty, timestamp, places, duration);
+    }
+
+    /**
+     * הבדיקה ב-UTC, שאין בו שעון קיץ: באזור הזמן של המחשב, שעה שהשעון מדלג עליה (27/03/2026;02:30 בישראל) הייתה נדחית.
+     *
+     * @return true אם זה תאריך ושעה קיימים בפורמט DD/MM/YYYY;HH:MM:SS (למשל לא 31/02)
+     */
+    private static boolean isTimestamp(String s) {
+        if (!s.matches("\\d{2}/\\d{2}/\\d{4};\\d{2}:\\d{2}:\\d{2}")) {
+            return false;
+        }
+        SimpleDateFormat f = new SimpleDateFormat("dd/MM/yyyy;HH:mm:ss");
+        f.setLenient(false);
+        f.setTimeZone(TimeZone.getTimeZone("UTC"));
+        try {
+            f.parse(s);
+            return true;
+        } catch (java.text.ParseException e) {
+            return false;
+        }
+    }
+
+    /** @return מספר המשחק הבא: הגדול ביותר בקובץ ועוד 1, גם אם הגדול ביותר בשורה פגומה (מספר משחק לא חוזר) */
+    public int nextGameId() throws IOException {
+        return load().getHighestGameId() + 1;
     }
 
     /**
