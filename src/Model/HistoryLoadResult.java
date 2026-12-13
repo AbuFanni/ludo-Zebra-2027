@@ -5,7 +5,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * מה שנקרא מקובץ ההיסטוריה: המשחקים התקינים, ומספרי השורות הפגומות שדולגו (FR-60).
+ * מה שנקרא מקובץ ההיסטוריה: המשחקים התקינים, מספרי השורות הפגומות שדולגו (FR-60),
+ * ומספר המשחק הגדול ביותר שכבר תפוס.
  * <p>
  * מספר שורה נספר כמו בעורך טקסט: שורת הכותרת היא שורה 1, המשחק הראשון שורה 2.
  *
@@ -18,10 +19,12 @@ public final class HistoryLoadResult {
 
     private final List<GameRecord> records;
     private final List<Integer> skippedLines;
+    private final int highestGameId;
 
-    public HistoryLoadResult(List<GameRecord> records, List<Integer> skippedLines) {
+    public HistoryLoadResult(List<GameRecord> records, List<Integer> skippedLines, int highestGameId) {
         this.records = Collections.unmodifiableList(new ArrayList<GameRecord>(records));
         this.skippedLines = Collections.unmodifiableList(new ArrayList<Integer>(skippedLines));
+        this.highestGameId = highestGameId;
     }
 
     /** @return המשחקים התקינים, לפי הסדר בקובץ */
@@ -32,6 +35,11 @@ public final class HistoryLoadResult {
     /** @return מספרי השורות שדולגו כי הן פגומות; ריק אם הכול תקין */
     public List<Integer> getSkippedLines() {
         return skippedLines;
+    }
+
+    /** @return מספר המשחק הגדול ביותר בקובץ, גם אם השורה שלו פגומה; 0 אם אין */
+    public int getHighestGameId() {
+        return highestGameId;
     }
 
     public boolean hasSkippedLines() {
