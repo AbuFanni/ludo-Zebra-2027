@@ -17,6 +17,7 @@ namespace Controller {
     -Timer clock
     -Game game
     ~bind()
+    +isPawnMoving() boolean
     +isRunning() boolean
     +start(GameSettings settings)
     +stop()
@@ -51,6 +52,7 @@ namespace Controller {
     +showGameOver(List~Player~ ranking, String duration, String difficulty, String note)
     +requestLeaveGame()
     -confirmLeaveGame() boolean
+    +requestCloseWindow()
     +requestQuit()
     -quit()
   }

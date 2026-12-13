@@ -64,7 +64,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `SurpriseTests` (T9.01 עד T9.27) | FR-44 עד FR-54, NFR-11 (10,000 הגרלות) | נור |
 | `test` | `AdminAccountTests` (T11.01 עד T11.15) | FR-61 עד FR-65, FR-67, NFR-13 | נור |
 | `test` | `QuestionDatabaseTests` (T11.16 עד T11.20), עדכון T8.10–T8.15 לבסיס הנתונים | NFR-14, FR-43, FR-73 | נור |
-| `test` | `PawnAnimationTest` (JUnit 5, JU-M01 עד JU-M14): תנועת הכלי ב-`BoardPanel`, ושורות המצב ב-`GameScreenPanel` | FR-28, NFR-06 (US-12); מטלה 6 סעיף 2c | מוחמד |
+| `test` | `PawnAnimationTest` (JUnit 5, JU-M01 עד JU-M17): תנועת הכלי ב-`BoardPanel`, שורות המצב ב-`GameScreenPanel`, ויציאה בזמן תנועה ב-`MainController` | FR-28, NFR-06 (US-12); מטלה 6 סעיף 2c | מוחמד |
 
 ## תבניות עיצוב
 

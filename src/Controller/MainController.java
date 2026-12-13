@@ -49,15 +49,7 @@ public class MainController {
         frame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                if (MainFrame.GAME.equals(frame.getCurrentCard()) && gameController.isRunning()) {
-                    // X סוגר את כל התוכנה, ולכן ההודעה אומרת זאת (הערה 1 בסקירה של מוחמד על PR #2)
-                    if (confirmCloseDuringGame()) {
-                        gameController.stop();
-                        quit();
-                    }
-                } else {
-                    requestQuit();
-                }
+                requestCloseWindow();
             }
         });
         showMenu();
@@ -96,8 +88,17 @@ public class MainController {
         }
     }
 
-    /** יציאה מהמשחק לתפריט, רק אחרי אישור (FR-02). */
+    /**
+     * יציאה מהמשחק לתפריט, רק אחרי אישור (FR-02).
+     * <p>
+     * בזמן שכלי זז (FR-28, 2.4 שניות לכל היותר) הלחיצה לא עושה כלום, כמו לחיצה על כלי: אחרת הכלי ממשיך
+     * לזוז מאחורי שאלת היציאה, וכשהוא נוחת חלון שאלה או הפתעה נפתח מעליה (הערה של נימר על PR #34).
+     * בזמן הזה כתוב בשורת ההסבר "הכלי זז...".
+     */
     public void requestLeaveGame() {
+        if (gameController.isPawnMoving()) {
+            return;
+        }
         if (confirmLeaveGame()) {
             gameController.stop();
             showMenu();
@@ -112,6 +113,24 @@ public class MainController {
     private boolean confirmCloseDuringGame() {
         return Dialogs.confirm(frame, "סגירת התוכנה",
                 "לסגור את Ludo Zebra? המשחק הנוכחי לא יישמר בהיסטוריה.", "סגור", "המשך לשחק");
+    }
+
+    /**
+     * X של החלון. במשחק פעיל שואלים קודם, וההודעה אומרת שכל התוכנה נסגרת (הערה 1 בסקירה של מוחמד על
+     * PR #2). בזמן שכלי זז (FR-28) ה-X לא עושה כלום, מאותה סיבה כמו ב-{@link #requestLeaveGame}.
+     */
+    public void requestCloseWindow() {
+        if (MainFrame.GAME.equals(frame.getCurrentCard()) && gameController.isRunning()) {
+            if (gameController.isPawnMoving()) {
+                return;
+            }
+            if (confirmCloseDuringGame()) {
+                gameController.stop();
+                quit();
+            }
+        } else {
+            requestQuit();
+        }
     }
 
     /** סגירת התוכנה, רק אחרי אישור (FR-02). */

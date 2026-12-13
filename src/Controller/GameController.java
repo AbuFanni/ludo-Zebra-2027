@@ -79,6 +79,14 @@ public class GameController implements GameListener {
         view.getBoardPanel().setPawnClickListener(this::onPawnClicked);
     }
 
+    /**
+     * @return true בזמן שכלי זז על הלוח (FR-28, 2.4 שניות לכל היותר). המהלך עוד לא בוצע במודל, ולכן
+     *         יציאה מהמשחק מחכה עד שהכלי נוחת ({@link MainController#requestLeaveGame}).
+     */
+    public boolean isPawnMoving() {
+        return view.getBoardPanel().isAnimating();
+    }
+
     public boolean isRunning() {
         return game != null && !game.isOver();
     }

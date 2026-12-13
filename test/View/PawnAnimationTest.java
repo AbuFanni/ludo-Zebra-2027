@@ -2,14 +2,17 @@ package View;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -21,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.AbstractButton;
+import javax.swing.JDialog;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
@@ -28,6 +33,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import Controller.GameController;
+import Controller.MainController;
 
 import Model.BoardBuilder;
 import Model.DiceRoll;
@@ -35,14 +44,18 @@ import Model.Die;
 import Model.Difficulty;
 import Model.Game;
 import Model.GamePhase;
+import Model.GameSetupValidator;
+import Model.HistoryRepository;
 import Model.Move;
 import Model.Pawn;
 import Model.Player;
 import Model.PlayerColor;
+import Model.QuestionRepository;
 
 /**
  * בדיקות יחידה ב-JUnit 5 לתנועת הכלי משבצת אחרי משבצת (US-12, FR-28) ב-{@link BoardPanel}, ולתיקון
- * מסך המשחק שבו שורות המצב קפצו בחלון נמוך ({@link GameScreenPanel}) – מטלה 6, סעיף 2c: JU-M01 עד JU-M14.
+ * מסך המשחק שבו שורות המצב קפצו בחלון נמוך ({@link GameScreenPanel}), וליציאה מהמשחק בזמן שכלי זז
+ * ({@link MainController}, הערה של נימר על PR #34) – מטלה 6, סעיף 2c: JU-M01 עד JU-M17.
  * <p>
  * המחלקה יושבת ב-{@code test/View} ולא ב-{@code test/Model}, כי היא בודקת מחלקות של המסך ומשתמשת בזמני
  * הצעד של {@link BoardPanel}, שהם package-private.
@@ -434,5 +447,164 @@ class PawnAnimationTest {
             }
         }
         report.publishEntry("actual", "log " + log + ", other rows unchanged");
+    }
+
+    // ---------------------------------------------------------------- יציאה בזמן שכלי זז
+
+    @TempDir
+    Path dir;
+
+    /**
+     * התוכנה האמיתית בלי להציג את החלון: {@link MainController} עם משחק קל פעיל של 2 שחקנים. התנועה
+     * מתחילה ישר בלוח, כמו אחרי לחיצה על כלי; המודל לא משתנה, כי הבדיקות כאן הן על כפתורי היציאה.
+     */
+    private final class App {
+        MainFrame frame;
+        MainController main;
+
+        BoardPanel board() {
+            return frame.getGamePanel().getBoardPanel();
+        }
+
+        /** @return נספר לאפס כשהכלי נוחת */
+        CountDownLatch startMove(int squares) throws Exception {
+            CountDownLatch landed = new CountDownLatch(1);
+            onEdt(() -> {
+                Field f = BoardPanel.class.getDeclaredField("game");
+                f.setAccessible(true);
+                Pawn p = ((Game) f.get(board())).getCurrentPlayer().getPawns().get(0);
+                board().animateMove(new Move(p, 0, squares, false), landed::countDown);
+                return null;
+            });
+            return landed;
+        }
+
+        /** עוצר את המשחק ואת השעון שלו, וסוגר את החלון (שלא הוצג). */
+        void close() throws Exception {
+            onEdt(() -> {
+                Field f = MainController.class.getDeclaredField("gameController");
+                f.setAccessible(true);
+                ((GameController) f.get(main)).stop();
+                board().setGame(null);
+                frame.dispose();
+                return null;
+            });
+        }
+    }
+
+    private App startApp() throws Exception {
+        App app = new App();
+        onEdt(() -> {
+            app.frame = new MainFrame();
+            app.main = new MainController(app.frame,
+                    new HistoryRepository(dir.resolve(HistoryRepository.DEFAULT_FILE).toFile()),
+                    new QuestionRepository(dir.resolve(QuestionRepository.DEFAULT_FILE).toFile()));
+            app.main.startGame(GameSetupValidator.validate(2, Difficulty.EASY, Arrays.asList("Ann", "Ben"),
+                    Arrays.asList(PlayerColor.RED, PlayerColor.BLUE)).getSettings());
+            return null;
+        });
+        assertEquals(MainFrame.GAME, app.frame.getCurrentCard(), "the game screen is shown");
+        return app;
+    }
+
+    /**
+     * מחכה עד waitMillis לחלון שאלה (JDialog) פתוח. אם נפתח, סוגר אותו ב"המשך לשחק", ואף פעם לא ב"סגור",
+     * שהיה סוגר את כל התוכנה ואת הבדיקות איתה.
+     *
+     * @return הכותרת של החלון שנפתח, או null אם לא נפתח חלון
+     */
+    private static String answerKeepPlaying(long waitMillis) throws Exception {
+        long deadline = System.currentTimeMillis() + waitMillis;
+        while (true) {
+            String title = onEdt(() -> {
+                for (Window w : Window.getWindows()) {
+                    if (w instanceof JDialog && w.isShowing()) {
+                        JDialog d = (JDialog) w;
+                        AbstractButton keep = findButton(d, "המשך לשחק");
+                        if (keep != null) {
+                            keep.doClick(0);
+                        } else {
+                            d.dispose();
+                        }
+                        return d.getTitle();
+                    }
+                }
+                return null;
+            });
+            if (title != null || System.currentTimeMillis() >= deadline) {
+                return title;
+            }
+            Thread.sleep(10);
+        }
+    }
+
+    private static AbstractButton findButton(Container c, String text) {
+        for (Component k : c.getComponents()) {
+            if (k instanceof AbstractButton && text.equals(((AbstractButton) k).getText())) {
+                return (AbstractButton) k;
+            }
+            if (k instanceof Container) {
+                AbstractButton b = findButton((Container) k, text);
+                if (b != null) {
+                    return b;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("JU-M15 FR-28: \"exit to menu\" does nothing while a pawn moves, so no window opens over it")
+    void exitIgnoredWhileMoving(TestReporter report) throws Exception {
+        App app = startApp();
+        try {
+            CountDownLatch landed = app.startMove(12); // 12 × 180 ms: still moving during the whole check
+            SwingUtilities.invokeLater(app.main::requestLeaveGame);
+            String dialog = answerKeepPlaying(300);
+            boolean moving = onEdt(() -> app.board().isAnimating());
+            assertNull(dialog, "no exit question while the pawn moves");
+            assertTrue(moving, "the pawn is still moving");
+            assertEquals(MainFrame.GAME, app.frame.getCurrentCard(), "still in the game");
+            assertTrue(landed.await(5, TimeUnit.SECONDS), "the pawn landed");
+            report.publishEntry("actual", "no window, the pawn kept moving and landed, still in the game");
+        } finally {
+            app.close();
+        }
+    }
+
+    @Test
+    @DisplayName("JU-M16 FR-28: the window's X does nothing while a pawn moves")
+    void closeIgnoredWhileMoving(TestReporter report) throws Exception {
+        App app = startApp();
+        try {
+            CountDownLatch landed = app.startMove(12);
+            SwingUtilities.invokeLater(app.main::requestCloseWindow);
+            String dialog = answerKeepPlaying(300);
+            boolean moving = onEdt(() -> app.board().isAnimating());
+            assertNull(dialog, "no close question while the pawn moves");
+            assertTrue(moving, "the pawn is still moving");
+            assertEquals(MainFrame.GAME, app.frame.getCurrentCard(), "still in the game");
+            assertTrue(landed.await(5, TimeUnit.SECONDS), "the pawn landed");
+            report.publishEntry("actual", "no window, the pawn kept moving and landed, still in the game");
+        } finally {
+            app.close();
+        }
+    }
+
+    @Test
+    @DisplayName("JU-M17 FR-02: once the pawn has landed, \"exit to menu\" asks again")
+    void exitAsksAfterLanding(TestReporter report) throws Exception {
+        App app = startApp();
+        try {
+            CountDownLatch landed = app.startMove(2);
+            assertTrue(landed.await(5, TimeUnit.SECONDS), "the pawn landed");
+            SwingUtilities.invokeLater(app.main::requestLeaveGame);
+            String dialog = answerKeepPlaying(3000);
+            assertEquals("יציאה מהמשחק", dialog, "the exit question opened");
+            assertEquals(MainFrame.GAME, app.frame.getCurrentCard(), "\"keep playing\" stays in the game");
+            report.publishEntry("actual", "window \"" + dialog + "\" opened; after \"המשך לשחק\" still in the game");
+        } finally {
+            app.close();
+        }
     }
 }
