@@ -177,6 +177,10 @@ public class GameController implements GameListener {
         // אחרי הטלת UltraBoost של הפתעה זזים לפי הצעדים שלה (FR-51)
         int special = game.getSurprises().getSpecialSteps();
         int roll = special >= 0 ? special : game.getLastDice().getSteps();
+        if (game.isOnHomePath(pawn)) {
+            // on the home path only the step die counts, not the multiplier
+            roll = special >= 0 ? game.getSurprises().getSpecialStep() : game.getLastDice().getStep();
+        }
         if (pawn.isInBase()) {
             // FR-20: leaving depends only on the step die, not on the number of steps
             boolean six = special >= 0 ? special == DiceRoll.SIX : game.getLastDice().isSix();
@@ -234,7 +238,9 @@ public class GameController implements GameListener {
                 view.setHint(steps.isEmpty() ? "יצא 6: הוציאו כלי מהטירה או הזיזו כלי על הלוח"
                         : "יצא 6: הוציאו כלי או הזיזו כלי" + steps);
             } else if (dice.isZero()) {
-                view.setHint("המקדם 0: אפשר רק להוציא כלי מהטירה"); // FR-16, FR-20
+                view.setHint(game.getLegalMoves().stream().anyMatch(m -> m.getFrom() != Pawn.IN_BASE)
+                        ? "המקדם 0: רק כלי במסלול הבית זז, לפי קוביית הצעדים"
+                        : "המקדם 0: אפשר רק להוציא כלי מהטירה"); // FR-16, FR-20
             } else {
                 view.setHint("בחרו כלי מסומן בצהוב" + steps);
             }

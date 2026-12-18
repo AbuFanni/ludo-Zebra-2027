@@ -268,8 +268,8 @@ public class Game {
         }
 
         // FR-16, FR-20: the pieces on the board move the multiplied steps; only a 6 of the step die
-        // opens the castle
-        legalMoves = computeLegalMoves(player, roll.getSteps(), roll.isSix());
+        // opens the castle. A piece on its home path moves by the step die only.
+        legalMoves = computeLegalMoves(player, roll.getSteps(), roll.isSix(), roll.getStep());
         if (!legalMoves.isEmpty()) {
             // at least one legal move: wait for the player to pick a piece
             phase = GamePhase.MOVE;
@@ -472,6 +472,17 @@ public class Game {
      *                 not use the multiplier die (FR-20).
      */
     List<Move> computeLegalMoves(Player player, int steps, boolean mayLeave) {
+        return computeLegalMoves(player, steps, mayLeave, steps);
+    }
+
+    /**
+     * The legal moves with the home path rule: a piece already on its home path moves by the step
+     * die only, and the multiplier die does not count there. A move that starts before the home path
+     * still uses the multiplied steps, also when it ends inside it.
+     *
+     * @param homeSteps how many steps a piece that is already on its home path moves (the step die)
+     */
+    List<Move> computeLegalMoves(Player player, int steps, boolean mayLeave, int homeSteps) {
         List<Square> path = board.getPath(player.getColor());
         int finish = board.getFinishIndex();
         List<Move> full = new ArrayList<Move>();
@@ -492,11 +503,12 @@ public class Game {
             if (from == finish) {
                 continue; // already home: it does not move any more
             }
-            if (steps == 0) {
+            int pawnSteps = isOnHomePath(path, from) ? homeSteps : steps;
+            if (pawnSteps == 0) {
                 continue; // FR-16: multiplier 0, a piece on the board does not move
             }
             // FR-21, FR-22: the piece goes forward the whole roll on its own path
-            int to = from + steps;
+            int to = from + pawnSteps;
             if (to > finish) {
                 continue; // FR-24: home only with the exact number
             }
@@ -518,6 +530,16 @@ public class Game {
         // FR-35: a piece that can move the whole roll must be moved; stopping early is only
         // allowed when there is no such piece
         return full.isEmpty() ? partial : full;
+    }
+
+    /** @return true if this index of the path is a square of the color's home path (not the finish) */
+    boolean isOnHomePath(List<Square> path, int index) {
+        return index >= 0 && index < path.size() && path.get(index).getKind() == SquareKind.HOME_PATH;
+    }
+
+    /** @return true if the piece stands on its home path, where only the step die counts */
+    public boolean isOnHomePath(Pawn pawn) {
+        return isOnHomePath(board.getPath(pawn.getOwner().getColor()), pawn.getPathIndex());
     }
 
     /**
