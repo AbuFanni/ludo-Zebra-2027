@@ -44,7 +44,11 @@ final class MultiplierGameTests {
         ModelTests.run("FR-20 on a 6 the player chooses: leave the castle or move the multiplied steps", MultiplierGameTests::choiceOnSix);
         ModelTests.run("FR-20 FR-16 a 6 with multiplier 0 still lets a piece leave the castle", MultiplierGameTests::leaveWithZero);
         ModelTests.run("FR-20 FR-36 a 6 cannot leave onto a Double Block, with any multiplier", MultiplierGameTests::blockedStart);
-        ModelTests.run("FR-24 home needs the exact number of multiplied steps", MultiplierGameTests::exactHome);
+        ModelTests.run("FR-24 home needs the exact number of steps", MultiplierGameTests::exactHome);
+        ModelTests.run("home path: a piece on it moves by the step die only, for every multiplier", MultiplierGameTests::homePathStepDieOnly);
+        ModelTests.run("home path: 1 x 0 finishes from 1 away, 1 x 2 moves 1, too big a step die does not move", MultiplierGameTests::homePathExamples);
+        ModelTests.run("home path: the move that enters it still uses the multiplied steps", MultiplierGameTests::enteringUsesMultiplied);
+        ModelTests.run("home path: after an UltraBoost surprise with multiplier 0 a piece on it still moves", MultiplierGameTests::ultraBoostSurpriseOnHomePath);
         ModelTests.run("FR-33 FR-35 the multiplied steps stop before a Double Block, also when they are 6", MultiplierGameTests::stopsBeforeBlock);
         ModelTests.run("FR-46 FR-51 a surprise roll uses the step die without the multiplier die of the level", MultiplierGameTests::surpriseUsesStepDie);
         ModelTests.run("NFR-10 30 full games with the dice of every level, questions and surprises", MultiplierGameTests::fullGames);
@@ -239,7 +243,8 @@ final class MultiplierGameTests {
             for (int step = 1; step <= 5; step++) {
                 Game g = game(level, step, 1);
                 pawn(g, 0, 0).setPathIndex(FROM);
-                pawn(g, 0, 1).setPathIndex(finish(g) - 2);
+                // both pieces on the shared track; a piece on the home path would move by the step die
+                pawn(g, 0, 1).setPathIndex(FROM + 2);
                 String before = places(g);
                 RollResult r = g.roll();
                 String what = level.name() + " " + step + " x 0";
@@ -508,18 +513,116 @@ final class MultiplierGameTests {
                 for (int step = 1; n > 1 && step <= 5; step++) {
                     int steps = step * (n - 1);
                     for (int left = Math.max(1, steps - 1); left <= steps + 1; left++) {
-                        String what = level.name() + " " + steps + " steps, " + left + " from home";
                         Game g = game(level, step, n);
-                        pawn(g, 0, 0).setPathIndex(finish(g) - left);
+                        Pawn p = pawn(g, 0, 0);
+                        p.setPathIndex(finish(g) - left);
+                        // on the home path only the step die counts
+                        int moves = g.isOnHomePath(p) ? step : steps;
+                        String what = level.name() + " " + moves + " steps, " + left + " from home";
                         RollResult r = g.roll();
-                        checkEq(steps <= left, r.hasMoves(), what + ": can move");
-                        if (steps <= left) {
-                            checkEq(steps == left, g.move(g.getLegalMoves().get(0)).isReachedFinish(), what + ": home");
+                        checkEq(moves <= left, r.hasMoves(), what + ": can move");
+                        if (moves <= left) {
+                            checkEq(moves == left, g.move(g.getLegalMoves().get(0)).isReachedFinish(), what + ": home");
                         }
                     }
                 }
             }
         }
+    }
+
+    private static void homePathStepDieOnly() {
+        for (Difficulty level : WITH_MULTIPLIER) {
+            for (int n : faces(level)) {
+                for (int step = 1; step <= 5; step++) {
+                    for (int left = 1; left <= BoardBuilder.HOME_PATH_LENGTH; left++) {
+                        String what = level.name() + " step " + step + ", multiplier die " + n + ", " + left + " from home";
+                        Game g = game(level, step, n);
+                        Pawn p = pawn(g, 0, 0);
+                        int from = finish(g) - left;
+                        p.setPathIndex(from);
+                        check(g.isOnHomePath(p), what + ": on the home path");
+                        RollResult r = g.roll();
+                        checkEq(step <= left, r.hasMoves(), what + ": can move");
+                        if (step <= left) {
+                            checkEq(from + step, g.legalMoveFor(p).getTo(), what + ": moves by the step die only");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void homePathExamples() {
+        // hard, 1 from home, steps 1 and UltraBoost 1: 1 x 0 = 0, but on the home path the pawn finishes
+        Game g = game(Difficulty.HARD, 1, 1);
+        Pawn p = pawn(g, 0, 0);
+        p.setPathIndex(finish(g) - 1);
+        check(g.roll().hasMoves(), "multiplier 0 still moves a piece on the home path");
+        check(g.move(g.legalMoveFor(p)).isReachedFinish(), "1 from home with step 1 finishes");
+        // hard, 2 from home, steps 1 and UltraBoost 3: 1 x 2 = 2, but the pawn moves 1
+        g = game(Difficulty.HARD, 1, 3);
+        p = pawn(g, 0, 0);
+        p.setPathIndex(finish(g) - 2);
+        g.roll();
+        checkEq(finish(g) - 1, g.legalMoveFor(p).getTo(), "2 from home with steps 1 x 2 moves 1");
+        // medium, 3 from home, steps 4 and Boost 1: the step die is too big for the exact finish
+        g = game(Difficulty.MEDIUM, 4, 1);
+        p = pawn(g, 0, 0);
+        p.setPathIndex(finish(g) - 3);
+        check(!g.roll().hasMoves(), "step 4 is more than the 3 squares left");
+    }
+
+    private static void enteringUsesMultiplied() {
+        for (Difficulty level : WITH_MULTIPLIER) {
+            Game g = game(level, 1, 3);
+            Pawn p = pawn(g, 0, 0);
+            int from = finish(g) - BoardBuilder.HOME_PATH_LENGTH - 1;
+            p.setPathIndex(from);
+            check(!g.isOnHomePath(p), level.name() + ": the square before the home path is not on it");
+            g.roll();
+            Move m = g.legalMoveFor(p);
+            checkEq(from + 2, m.getTo(), level.name() + ": entering the home path uses 1 x (3 - 1) = 2 steps");
+            g.move(m);
+            check(g.isOnHomePath(p), level.name() + ": now on the home path");
+        }
+    }
+
+    private static void ultraBoostSurpriseOnHomePath() {
+        for (int seed = 1; seed <= 20000; seed++) {
+            Board b = BoardBuilder.build(Difficulty.MEDIUM, new Random(seed));
+            List<Square> path = b.getPath(PlayerColor.GREEN);
+            int shared = b.getSharedTrack().size();
+            int surprise = -1;
+            for (int i = 4; i < shared - 2 && surprise < 0; i++) {
+                if (path.get(i).getKind() == SquareKind.SURPRISE && path.get(i - 1).getKind() == SquareKind.REGULAR
+                        && path.get(i - 2).getKind() == SquareKind.REGULAR) {
+                    surprise = i;
+                }
+            }
+            if (surprise < 0) {
+                continue;
+            }
+            // rolls: 2 to land on the surprise, then step 1 for the UltraBoost roll; UltraBoost 1 = multiplier 0
+            List<Player> players = new ArrayList<Player>();
+            players.add(new Player("Green", PlayerColor.GREEN, 0));
+            players.add(new Player("Blue", PlayerColor.BLUE, 1));
+            SurpriseDeck deck = new SurpriseDeck(() -> SurpriseEvent.ULTRA_BOOST, new DieAndTurnTests.ScriptedDie(new int[]{1}));
+            Game g = new Game(b, players, new DieAndTurnTests.ScriptedDie(new int[]{2, 1}), () -> 0L, null, deck);
+            Pawn lander = pawn(g, 0, 0);
+            Pawn home = pawn(g, 0, 1);
+            lander.setPathIndex(surprise - 2);
+            home.setPathIndex(finish(g) - 1);
+            g.roll();
+            g.move(g.legalMoveFor(lander));
+            checkEq(GamePhase.SURPRISE, g.getPhase(), "landed on the surprise");
+            SurpriseResult r = g.getSurprises().rollUltraBoost();
+            checkEq(0, r.getUltraBoostSteps(), "1 x (1 - 1) = 0 steps");
+            check(r.hasMoves(), "the piece on the home path can still move");
+            checkEq(null, g.legalMoveFor(lander), "the piece on the shared track does not move with 0");
+            check(g.move(g.legalMoveFor(home)).isReachedFinish(), "the piece on the home path finishes with step 1");
+            return;
+        }
+        throw new AssertionError("no board found for the scenario");
     }
 
     private static void stopsBeforeBlock() {
@@ -653,7 +756,10 @@ final class MultiplierGameTests {
             } else if (m.isStoppedByBlock()) {
                 check(m.getTo() - m.getFrom() < dice.getSteps(), "stopped before the block: " + dice);
             } else {
-                checkEq(dice.getSteps(), m.getTo() - m.getFrom(), "steps of the move: " + dice);
+                // on the home path only the step die counts
+                List<Square> path = g.getBoard().getPath(m.getPawn().getOwner().getColor());
+                int steps = g.isOnHomePath(path, m.getFrom()) ? dice.getStep() : dice.getSteps();
+                checkEq(steps, m.getTo() - m.getFrom(), "steps of the move: " + dice);
             }
         }
         check(!roll.isRollAgain() || dice.isSix(), "rolled again without a 6: " + dice);
