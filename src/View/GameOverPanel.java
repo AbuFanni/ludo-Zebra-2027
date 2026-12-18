@@ -51,6 +51,13 @@ public class GameOverPanel extends JPanel {
         new Color(0xE3A417), new Color(0xA7A9AC), new Color(0xB87333), new Color(0xD9D9D2)
     };
 
+    /**
+     * Width of the save note in HTML units. Swing draws one such unit as 1.3 pixels, so 300 gives
+     * 390 pixels, inside the 400 pixels of the column. A wider note pushes the column out of its
+     * panel, and then the podium and the buttons lose their height.
+     */
+    private static final int NOTE_WIDTH = 300;
+
     private final JLabel winnerLine = UiTheme.label(" ", UiTheme.SUBTITLE, UiTheme.MUTED);
     private final Podium podium = new Podium();
     private final JLabel others = UiTheme.label(" ", UiTheme.BODY, UiTheme.MUTED);
@@ -91,6 +98,11 @@ public class GameOverPanel extends JPanel {
         stack(column, facts, 8);
         stack(column, note, 8);
         retryButton.setVisible(false);
+        // one fixed size, like the two buttons under it: without a maximum the column gives a
+        // button only the height of its text
+        retryButton.setPreferredSize(new Dimension(190, 50));
+        retryButton.setMinimumSize(new Dimension(190, 50));
+        retryButton.setMaximumSize(new Dimension(190, 50));
         stack(column, retryButton, 14);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
@@ -101,10 +113,13 @@ public class GameOverPanel extends JPanel {
         buttons.add(Box.createHorizontalStrut(12));
         buttons.add(menuButton);
         buttons.setMaximumSize(new Dimension(400, 50));
+        buttons.setMinimumSize(new Dimension(400, 50));
         stack(column, buttons, 0);
 
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(24, 0, 24, 0);
+        // small margins: with the save error and "try again" the column is tall, and it has to fit
+        // the smallest window (640 pixels high)
+        c.insets = new Insets(8, 0, 8, 0);
         side.add(column, c);
 
         add(side, BorderLayout.LINE_START);
@@ -159,7 +174,7 @@ public class GameOverPanel extends JPanel {
     public void showSaveStatus(String text, boolean failed) {
         // הודעה ארוכה נשברת לכמה שורות ברוחב העמודה
         note.setText(text == null || text.isEmpty() ? " "
-                : "<html><div style='width:360px; text-align:right'>" + text + "</div></html>");
+                : "<html><div style='width:" + NOTE_WIDTH + "px; text-align:right'>" + text + "</div></html>");
         note.setForeground(failed ? UiTheme.ERROR : UiTheme.MUTED);
         retryButton.setVisible(failed);
         retryButton.setEnabled(true);
@@ -230,6 +245,8 @@ public class GameOverPanel extends JPanel {
         Podium() {
             setPreferredSize(new Dimension(400, 230));
             setMaximumSize(new Dimension(400, 230));
+            // the podium never gets lower, also when the column is tight
+            setMinimumSize(new Dimension(400, 230));
         }
 
         void setRanking(List<Player> ranking) {

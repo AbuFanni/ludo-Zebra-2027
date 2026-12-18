@@ -66,6 +66,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
 | `test` | `AdminAccountTest` (JUnit 5, JU-N01 עד JU-N12) | FR-61 עד FR-65, FR-67, NFR-13; מטלה 6 סעיף 2c | נור |
 | `test` | `DiceDecoratorTest` (JUnit 5, JU-W01 עד JU-W12) | FR-15 עד FR-17, FR-20 (US-5, תבנית Decorator); מטלה 6 סעיף 2c | וסים |
+| `test` | `GameOverLayoutTest` (JUnit 5, JU-W13 עד JU-W15): הפודיום והכפתורים במסך הסיום נשארים בגודל מלא עם שורת השמירה | FR-54, FR-57 | וסים |
 | `test` | `SystemChecksTest` (JUnit 5, JU-P01 עד JU-P05), `Perf.SystemChecks`, `system-checks.sh`, `system-checks.bat` | NFR-02, NFR-03, NFR-04 | נימר (Scrum master) |
 | — | הרצת JUnit ב-`build.sh` וב-`build.bat`, `lib/junit-platform-console-standalone-1.11.4.jar` | מטלה 6 סעיף 2c | נור |
 | `test` | `BoostDiceTests`, `MultiplierRuleTests`, `MultiplierGameTests` (35 בדיקות) | FR-14 עד FR-18, FR-20, NFR-11 (60,000 הטלות לכל קובייה) | וסים |
