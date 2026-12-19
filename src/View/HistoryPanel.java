@@ -2,8 +2,13 @@ package View;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.ComponentOrientation;
+import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
@@ -14,8 +19,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import Model.Difficulty;
@@ -29,7 +32,7 @@ import Model.HistoryQuery;
  * <p>
  * המסך רק מציג: איזה משחקים ובאיזה סדר מחליט {@link HistoryQuery} שב-Model.
  */
-public class HistoryPanel extends JPanel {
+public class HistoryPanel extends WideCardPanel {
 
     private static final String TABLE = "table";
     private static final String EMPTY = "empty";
@@ -42,7 +45,7 @@ public class HistoryPanel extends JPanel {
             return false;
         }
     };
-    private final JTable table = new JTable(model);
+    private final JTable table = new FormStyle.Table(model);
     private final JComboBox<String> levelBox = new JComboBox<String>();
     private final CardLayout cards = new CardLayout();
     private final JPanel center = new JPanel(cards);
@@ -52,47 +55,51 @@ public class HistoryPanel extends JPanel {
     private final JButton backButton = UiTheme.secondaryButton("חזרה לתפריט");
 
     public HistoryPanel() {
-        setLayout(new BorderLayout(0, 12));
-        setBackground(UiTheme.BACKGROUND);
-        setBorder(new EmptyBorder(24, 40, 24, 40));
-
+        // everything is in the wide card of the screens with a table (the same as the question list)
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(UiTheme.label("היסטוריית משחקים", UiTheme.HEADING, UiTheme.PRIMARY), BorderLayout.LINE_START);
-        JPanel filter = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        top.add(title("היסטוריית משחקים", false), BorderLayout.LINE_START);
+        JPanel filter = new JPanel(new BorderLayout(8, 0));
         filter.setOpaque(false);
-        filter.add(UiTheme.label("רמה:", UiTheme.BODY, UiTheme.TEXT));
+        filter.add(UiTheme.label("רמה:", UiTheme.BODY, UiTheme.TEXT), BorderLayout.LINE_START);
         levelBox.addItem(ALL_LEVELS);
         for (Difficulty d : Difficulty.values()) {
             levelBox.addItem(d.getHebrewName());
         }
-        levelBox.setFont(UiTheme.BODY);
-        filter.add(levelBox);
-        top.add(filter, BorderLayout.LINE_END);
-        add(top, BorderLayout.NORTH);
+        // the levels stand in one row of buttons; the list is not on the screen and only keeps the choice
+        Color[] dots = new Color[levelBox.getItemCount()];
+        for (Difficulty d : Difficulty.values()) {
+            dots[d.ordinal() + 1] = UiTheme.level(d);
+        }
+        filter.add(FormStyle.pills(levelBox, dots), BorderLayout.CENTER);
+        // the filter stands at the bottom of the title row, next to the table
+        JPanel filterRow = new JPanel(new BorderLayout());
+        filterRow.setOpaque(false);
+        filterRow.add(filter, BorderLayout.SOUTH);
+        top.add(filterRow, BorderLayout.LINE_END);
+        content.add(top, BorderLayout.NORTH);
 
-        table.setFont(UiTheme.BODY);
-        table.setRowHeight(28);
-        table.getTableHeader().setFont(UiTheme.BODY.deriveFont(java.awt.Font.BOLD));
-        table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().setToolTipText("לחצו על כותרת כדי למיין; לחיצה נוספת הופכת את הכיוון");
+        table.getTableHeader().setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         table.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        DefaultTableCellRenderer centered = new DefaultTableCellRenderer();
-        centered.setHorizontalAlignment(JLabel.CENTER);
-        table.setDefaultRenderer(Object.class, centered);
+        table.setDefaultRenderer(Object.class, new Cell());
         table.getColumnModel().getColumn(0).setPreferredWidth(50);
-        table.getColumnModel().getColumn(2).setPreferredWidth(200);
+        table.getColumnModel().getColumn(2).setPreferredWidth(190);
+        // the duration is not cut in a narrow window
+        table.getColumnModel().getColumn(HistoryColumn.DURATION.ordinal()).setPreferredWidth(92);
+        table.getColumnModel().getColumn(HistoryColumn.DURATION.ordinal()).setMinWidth(90);
         JScrollPane scroll = new JScrollPane(table);
         scroll.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        FormStyle.scroll(scroll);
 
         emptyLabel.setHorizontalAlignment(JLabel.CENTER);
         JPanel emptyPanel = new JPanel(new BorderLayout());
-        emptyPanel.setBackground(UiTheme.SURFACE);
+        FormStyle.frame(emptyPanel);
         emptyPanel.add(emptyLabel, BorderLayout.CENTER);
         center.setOpaque(false);
         center.add(scroll, TABLE);
         center.add(emptyPanel, EMPTY);
-        add(center, BorderLayout.CENTER);
+        content.add(center, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.setOpaque(false);
@@ -103,9 +110,10 @@ public class HistoryPanel extends JPanel {
         bottom.add(texts, BorderLayout.LINE_START);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         buttons.setOpaque(false);
+        backButton.setPreferredSize(new Dimension(160, 46));
         buttons.add(backButton);
         bottom.add(buttons, BorderLayout.LINE_END);
-        add(bottom, BorderLayout.SOUTH);
+        content.add(bottom, BorderLayout.SOUTH);
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
     }
 
@@ -179,5 +187,32 @@ public class HistoryPanel extends JPanel {
 
     public JButton getBackButton() {
         return backButton;
+    }
+
+    /** Every cell in the middle; the level on a patch in its colour, and the winner in bold. */
+    private static final class Cell extends FormStyle.Cell {
+
+        private static final long serialVersionUID = 1L;
+        private static final Font WINNER = UiTheme.BODY.deriveFont(Font.BOLD);
+
+        @Override
+        public Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
+                boolean focus, int row, int column) {
+            super.getTableCellRendererComponent(t, value, selected, focus, row, column);
+            setHorizontalAlignment(CENTER);
+            HistoryColumn shown = HistoryColumn.values()[t.convertColumnIndexToModel(column)];
+            if (shown == HistoryColumn.PLACE_1) {
+                setFont(WINNER);
+            }
+            patch = null;
+            if (shown == HistoryColumn.DIFFICULTY) {
+                for (Difficulty d : Difficulty.values()) {
+                    if (d.getHebrewName().equals(String.valueOf(value))) {
+                        patch = UiTheme.level(d);
+                    }
+                }
+            }
+            return this;
+        }
     }
 }

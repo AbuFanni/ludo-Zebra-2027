@@ -4,6 +4,8 @@ import java.awt.CardLayout;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.Toolkit;
+import java.awt.Window;
+import java.util.Locale;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
@@ -42,6 +44,7 @@ public class MainFrame extends JFrame {
     private final QuestionWizardPanel questionsPanel = new QuestionWizardPanel();
     private final QuestionFormPanel questionFormPanel = new QuestionFormPanel();
     private String currentCard = MENU;
+    private boolean opened;
 
     public MainFrame() {
         super("Ludo Zebra");
@@ -65,6 +68,38 @@ public class MainFrame extends JFrame {
         setSize(w, h);
         setMinimumSize(new Dimension(900, 640));
         setLocationRelativeTo(null);
+        // the window opens as large as the screen; the size above is the one it gets when it is made smaller
+        setExtendedState(MAXIMIZED_BOTH);
+    }
+
+    /** The first time the window is shown on a Mac, it goes to the full screen of the system. */
+    @Override
+    public void setVisible(boolean visible) {
+        boolean first = visible && !opened;
+        opened = opened || visible;
+        super.setVisible(visible);
+        if (first) {
+            fullScreenOnMac();
+        }
+    }
+
+    /**
+     * On a Mac a maximized window still leaves the menu bar and the Dock on the screen, so there the
+     * game asks for the full screen of the system (the same as the green button of the window).
+     * The JAR allows this call with the Add-Exports line of its manifest (see build.sh); anywhere
+     * else the call is refused and the window just stays maximized.
+     */
+    private void fullScreenOnMac() {
+        if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac")) {
+            return;
+        }
+        try {
+            Class<?> type = Class.forName("com.apple.eawt.Application");
+            Object application = type.getMethod("getApplication").invoke(null);
+            type.getMethod("requestToggleFullScreen", Window.class).invoke(application, this);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // no full screen of the system here: the window stays maximized
+        }
     }
 
     /** עובר למסך. */

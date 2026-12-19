@@ -34,6 +34,7 @@ cp -r src/View/images build/classes/View/
 
 # פורסים את H2 לתוך ה-JAR, בלי ה-MANIFEST שלה
 (cd build/lib && "${BIN}jar" xf "../../$H2" && rm -f META-INF/MANIFEST.MF)
-printf 'Main-Class: Controller.Main\nMulti-Release: true\n' > build/manifest.txt
+# Add-Exports: lets MainFrame ask a Mac for its full screen; other systems ignore the line
+printf 'Main-Class: Controller.Main\nMulti-Release: true\nAdd-Exports: java.desktop/com.apple.eawt\n' > build/manifest.txt
 "${BIN}jar" cfm Ludo-Zebra.jar build/manifest.txt -C build/classes . -C build/lib .
 echo "Built Ludo-Zebra.jar"

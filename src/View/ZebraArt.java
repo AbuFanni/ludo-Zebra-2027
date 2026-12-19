@@ -1,5 +1,6 @@
 package View;
 
+import java.awt.geom.Rectangle2D;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -15,6 +16,8 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+
+import Model.PlayerColor;
 
 /**
  * הגרפיקה של הזהות של קבוצת Zebra: פסי זברה אורגניים והלוגו (כלי לודו מפוספס על רקע שמש).
@@ -55,6 +58,31 @@ public final class ZebraArt {
             g.fill(s);
         }
         g.setTransform(old);
+    }
+
+    /** The dark side of a screen: the ink colour with faint zebra stripes over all of (0,0)-(w,h). */
+    public static void paintDarkSide(Graphics2D g, double w, double h) {
+        g.setColor(UiTheme.INK);
+        g.fill(new Rectangle2D.Double(0, 0, w, h));
+        paintStripes(g, w, h, Math.max(54, Math.min(w, h) / 8.0), -32, 2027L, new Color(255, 255, 255, 16));
+    }
+
+    /**
+     * A line of the four player colours, in four rounded pieces.
+     *
+     * @param leftToRight the first colour is on the side where the text starts
+     */
+    public static void paintColourLine(Graphics2D g, double x, double y, double width, double thick,
+                                       boolean leftToRight) {
+        smooth(g);
+        PlayerColor[] colours = {PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE};
+        double gap = 6;
+        double part = (width - (colours.length - 1) * gap) / colours.length;
+        for (int i = 0; i < colours.length; i++) {
+            double px = leftToRight ? x + i * (part + gap) : x + width - part - i * (part + gap);
+            g.setColor(UiTheme.toAwt(colours[i]));
+            g.fill(new RoundRectangle2D.Double(px, y, part, thick, thick, thick));
+        }
     }
 
     /** הפסים במערכת צירים שמרכזה (0,0), בריבוע שחצי צלעו half. */
