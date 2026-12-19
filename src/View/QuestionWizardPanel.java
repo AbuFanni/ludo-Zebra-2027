@@ -80,7 +80,7 @@ public class QuestionWizardPanel extends WideCardPanel {
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(title("ניהול שאלות"), BorderLayout.LINE_START);
+        top.add(title("ניהול שאלות", false), BorderLayout.LINE_START);
         top.add(filterRow, BorderLayout.LINE_END);
         content.add(top, BorderLayout.NORTH);
 

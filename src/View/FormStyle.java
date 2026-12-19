@@ -6,6 +6,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -29,6 +30,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JRadioButton;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -51,7 +53,9 @@ import javax.swing.text.JTextComponent;
  */
 final class FormStyle {
 
-    private static final Color SOFT_LINE = new Color(0xD5D5CD);
+    static final Color SOFT_LINE = new Color(0xD5D5CD);
+    /** The mark of a field that {@link #error} has marked as wrong. */
+    private static final String WRONG = "FormStyle.wrong";
 
     private FormStyle() {
     }
@@ -206,7 +210,7 @@ final class FormStyle {
      *
      * @param dots a small dot of colour before the text of each choice; null in a place for no dot
      */
-    static JComponent pills(JComboBox<String> box, Color[] dots) {
+    static JComponent pills(JComboBox<?> box, Color[] dots) {
         JPanel row = new JPanel();
         row.setOpaque(false);
         row.setLayout(new BoxLayout(row, BoxLayout.LINE_AXIS));
@@ -220,6 +224,103 @@ final class FormStyle {
         return row;
     }
 
+    /** Sets the height of the buttons of a row made by {@link #pills}. */
+    static void height(JComponent row, int height) {
+        for (Component c : row.getComponents()) {
+            if (c instanceof Pill) {
+                Dimension size = new Dimension(c.getPreferredSize().width, height);
+                c.setPreferredSize(size);
+                c.setMinimumSize(size);
+                c.setMaximumSize(size);
+                c.invalidate();
+            }
+        }
+    }
+
+    /**
+     * One choice of a group, as a small card with two lines: a title with a dot of colour, and a
+     * short explanation under it. It is a radio button, so a group of them keeps one choice; the
+     * chosen one is dark.
+     */
+    static JRadioButton option(String title, String detail, Color dot) {
+        return new Option(title, detail, dot);
+    }
+
+    /** Marks a field of a form as wrong with a red frame, or takes the mark away. */
+    static void error(JComponent field, boolean wrong) {
+        field.putClientProperty(WRONG, wrong ? Boolean.TRUE : null);
+        field.repaint();
+    }
+
+    /** @return true while {@link #error} has marked this field as wrong */
+    static boolean wrong(JComponent field) {
+        return field.getClientProperty(WRONG) != null;
+    }
+
+    /** The choice made by {@link #option}. */
+    private static final class Option extends JRadioButton {
+
+        private static final long serialVersionUID = 1L;
+        private static final Font TITLE = UiTheme.BUTTON.deriveFont(15f);
+        private static final int DOT = 10;
+        private static final int DOT_GAP = 8;
+
+        private final String title;
+        private final String detail;
+        private final Color dot;
+
+        Option(String title, String detail, Color dot) {
+            // the whole text is what a screen reader says; the two lines are painted here
+            super(title + " – " + detail);
+            this.title = title;
+            this.detail = detail;
+            this.dot = dot;
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setOpaque(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            ZebraArt.smooth(g2);
+            boolean chosen = isSelected();
+            RoundRectangle2D.Double shape = new RoundRectangle2D.Double(1, 1, getWidth() - 2.0, getHeight() - 2.0,
+                    14, 14);
+            g2.setColor(chosen ? UiTheme.INK : getModel().isRollover() ? Table.STRIPE : UiTheme.PAPER);
+            g2.fill(shape);
+            g2.setColor(chosen || isFocusOwner() ? UiTheme.INK : SOFT_LINE);
+            g2.setStroke(new BasicStroke(isFocusOwner() && !chosen ? 1.8f : 1.2f));
+            g2.draw(shape);
+
+            FontMetrics top = g2.getFontMetrics(TITLE);
+            FontMetrics low = g2.getFontMetrics(UiTheme.SMALL);
+            double y = (getHeight() - (top.getHeight() + low.getHeight())) / 2.0;
+            boolean ltr = getComponentOrientation().isLeftToRight();
+            int text = top.stringWidth(title);
+            double start = (getWidth() - (text + DOT + DOT_GAP)) / 2.0;
+            // the dot stands before the title: on its right in Hebrew
+            Ellipse2D.Double circle = new Ellipse2D.Double(ltr ? start : start + text + DOT_GAP,
+                    y + (top.getHeight() - DOT) / 2.0, DOT, DOT);
+            g2.setColor(dot);
+            g2.fill(circle);
+            g2.setColor(UiTheme.mix(dot, UiTheme.INK, 0.25));
+            g2.setStroke(new BasicStroke(1f));
+            g2.draw(circle);
+            g2.setFont(TITLE);
+            g2.setColor(chosen ? UiTheme.PAPER : UiTheme.INK);
+            g2.drawString(title, (float) (ltr ? start + DOT + DOT_GAP : start), (float) (y + top.getAscent()));
+            g2.setFont(UiTheme.SMALL);
+            g2.setColor(chosen ? new Color(0xD0D0C8) : UiTheme.MUTED);
+            g2.drawString(detail, (float) ((getWidth() - low.stringWidth(detail)) / 2.0),
+                    (float) (y + top.getHeight() + low.getAscent()));
+            g2.dispose();
+        }
+    }
+
     /** One choice of {@link #pills}. */
     private static final class Pill extends JButton {
 
@@ -228,12 +329,12 @@ final class FormStyle {
         private static final int DOT = 10;
         private static final int DOT_GAP = 8;
 
-        private final JComboBox<String> box;
+        private final JComboBox<?> box;
         private final int index;
         private final Color dot;
 
-        Pill(JComboBox<String> box, int index, Color dot) {
-            super(box.getItemAt(index));
+        Pill(JComboBox<?> box, int index, Color dot) {
+            super(String.valueOf(box.getItemAt(index)));
             this.box = box;
             this.index = index;
             this.dot = dot;
@@ -244,7 +345,7 @@ final class FormStyle {
             setOpaque(false);
             setRolloverEnabled(true);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            Dimension size = new Dimension(content() + 36, HEIGHT);
+            Dimension size = new Dimension(Math.max(56, content() + 36), HEIGHT);
             setPreferredSize(size);
             setMinimumSize(size);
             setMaximumSize(size);
@@ -425,8 +526,9 @@ final class FormStyle {
             g2.setColor(UiTheme.BACKGROUND);
             g2.fill(corners);
             boolean focus = c.isFocusOwner();
-            g2.setColor(focus ? UiTheme.INK : SOFT_LINE);
-            g2.setStroke(new BasicStroke(focus ? 1.8f : 1.2f));
+            boolean wrong = c instanceof JComponent && ((JComponent) c).getClientProperty(WRONG) != null;
+            g2.setColor(wrong ? UiTheme.ERROR : focus ? UiTheme.INK : SOFT_LINE);
+            g2.setStroke(new BasicStroke(wrong || focus ? 1.8f : 1.2f));
             g2.draw(round);
             g2.dispose();
         }

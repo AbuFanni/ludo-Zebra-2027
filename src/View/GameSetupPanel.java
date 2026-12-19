@@ -5,25 +5,23 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JTextField;
-import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -42,90 +40,97 @@ import Model.SetupValidationResult;
  *
  * @author Nour Eldin Khatib (Zebra) – Iteration 1, SDP table 2
  */
-public class GameSetupPanel extends JPanel {
+public class GameSetupPanel extends WideCardPanel {
 
     private static final PlayerColor[] DEFAULT_COLORS = {
             PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE
     };
+    /** Width of the form in the card. */
+    private static final int FORM_WIDTH = 620;
+    /** From this height of the screen the form has its larger sizes. */
+    private static final int ROOMY_FROM = 770;
+    /** The labels on the side of the form. */
+    private static final Font SIDE_LABEL = UiTheme.BUTTON.deriveFont(15f);
 
     private final JComboBox<Integer> playerCountBox = new JComboBox<Integer>(new Integer[]{2, 3, 4});
     private final Map<Difficulty, JRadioButton> difficultyButtons = new EnumMap<Difficulty, JRadioButton>(Difficulty.class);
     private final List<JTextField> nameFields = new ArrayList<JTextField>();
     private final List<JComboBox<PlayerColor>> colorBoxes = new ArrayList<JComboBox<PlayerColor>>();
+    /** What the screen shows for each colour list: a slider with the four colours. */
+    private final List<ColourSlider> colorSliders = new ArrayList<ColourSlider>();
     private final List<JLabel> nameErrors = new ArrayList<JLabel>();
     private final List<JLabel> colorErrors = new ArrayList<JLabel>();
     private final List<List<Component>> rows = new ArrayList<List<Component>>();
     private final JLabel generalError = UiTheme.label(" ", UiTheme.SMALL, UiTheme.ERROR);
     private final JButton startButton = UiTheme.primaryButton("התחל משחק");
     private final JButton backButton = UiTheme.secondaryButton("חזרה לתפריט");
-    private final Border normalBorder;
-    private final Border errorBorder = BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiTheme.ERROR, 2), BorderFactory.createEmptyBorder(4, 6, 4, 6));
+    /** The numbers of players, as one row of buttons. */
+    private final JComponent countRow;
+    private final JPanel levels = new JPanel(new GridLayout(1, 3, 8, 0));
+    /** Whether the sizes of the form were set for a high screen or a low one; null before the first time. */
+    private Boolean roomy;
+    /** Height of the row of one player, with its error line. */
+    private int rowHeight;
 
     public GameSetupPanel() {
-        setLayout(new BorderLayout(0, 12));
-        setBackground(UiTheme.BACKGROUND);
-        setBorder(new EmptyBorder(24, 40, 24, 40));
-
-        JLabel title = UiTheme.label("הגדרת משחק חדש", UiTheme.HEADING, UiTheme.PRIMARY);
-        add(title, BorderLayout.NORTH);
+        // the form is in a card in the middle of the dark screen, like the other screens
+        super(FORM_WIDTH);
+        content.add(title("הגדרת משחק חדש", true), BorderLayout.NORTH);
 
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(UiTheme.SURFACE);
-        form.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0xE0D8C8)), new EmptyBorder(18, 24, 18, 24)));
+        form.setOpaque(false);
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(6, 8, 6, 8);
+        c.insets = new Insets(3, 8, 3, 8);
         c.anchor = GridBagConstraints.LINE_START;
 
         int row = 0;
         c.gridx = 0;
         c.gridy = row;
-        form.add(UiTheme.label("מספר שחקנים", UiTheme.BODY, UiTheme.TEXT), c);
+        form.add(UiTheme.label("מספר שחקנים", SIDE_LABEL, UiTheme.INK), c);
         c.gridx = 1;
-        playerCountBox.setFont(UiTheme.BODY);
-        playerCountBox.setPreferredSize(new Dimension(80, 32));
-        form.add(playerCountBox, c);
+        // the numbers stand in one row of buttons; the list is not on the screen and only keeps the choice
+        countRow = FormStyle.pills(playerCountBox, new Color[playerCountBox.getItemCount()]);
+        form.add(countRow, c);
         row++;
 
         c.gridx = 0;
         c.gridy = row;
-        form.add(UiTheme.label("רמת קושי", UiTheme.BODY, UiTheme.TEXT), c);
-        JPanel levels = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        form.add(UiTheme.label("רמת קושי", SIDE_LABEL, UiTheme.INK), c);
         levels.setOpaque(false);
         ButtonGroup group = new ButtonGroup();
         for (Difficulty d : Difficulty.values()) {
-            JRadioButton rb = new JRadioButton(d.getHebrewName() + " – " + boardLabel(d));
-            rb.setFont(UiTheme.BODY);
-            rb.setOpaque(false);
+            // each level is a small card: its name, and under it what the board of the level has
+            JRadioButton rb = FormStyle.option(d.getHebrewName(), boardLabel(d), UiTheme.level(d));
             group.add(rb);
             levels.add(rb);
             difficultyButtons.put(d, rb);
         }
         c.gridx = 1;
         c.gridwidth = 2;
+        c.fill = GridBagConstraints.HORIZONTAL;
         form.add(levels, c);
         c.gridwidth = 1;
         row++;
 
         c.gridx = 1;
         c.gridy = row;
+        // the column of the names takes the width that is left
+        c.weightx = 1;
         form.add(UiTheme.label("שם (עד 15 תווים)", UiTheme.SMALL, UiTheme.MUTED), c);
         c.gridx = 2;
+        c.weightx = 0;
         form.add(UiTheme.label("צבע", UiTheme.SMALL, UiTheme.MUTED), c);
         row++;
 
-        JTextField probe = new JTextField();
-        normalBorder = probe.getBorder();
         for (int i = 0; i < 4; i++) {
-            JLabel playerLabel = UiTheme.label("שחקן " + (i + 1), UiTheme.BODY, UiTheme.TEXT);
+            JLabel playerLabel = UiTheme.label("שחקן " + (i + 1), SIDE_LABEL, UiTheme.INK);
             JTextField name = new JTextField(16);
             name.setFont(UiTheme.BODY);
-            name.setPreferredSize(new Dimension(240, 34));
-            JComboBox<PlayerColor> color = new JComboBox<PlayerColor>(PlayerColor.values());
-            color.setFont(UiTheme.BODY);
-            color.setPreferredSize(new Dimension(150, 34));
-            color.setRenderer(new ColorRenderer());
+            FormStyle.field(name);
+            // the colours stand on a slider; the list is not on the screen and only keeps the choice.
+            // They are in the order of the first choices, so the four knobs start one step apart
+            JComboBox<PlayerColor> color = new JComboBox<PlayerColor>(DEFAULT_COLORS);
+            ColourSlider slider = new ColourSlider(color);
             JLabel nameErr = errorLabel();
             JLabel colorErr = errorLabel();
 
@@ -133,15 +138,18 @@ public class GameSetupPanel extends JPanel {
             c.gridx = 0;
             form.add(playerLabel, c);
             c.gridx = 1;
+            c.weightx = 1;
             JPanel nameStack = stack(name, nameErr);
             form.add(nameStack, c);
             c.gridx = 2;
-            JPanel colorStack = stack(color, colorErr);
+            c.weightx = 0;
+            JPanel colorStack = stack(slider, colorErr);
             form.add(colorStack, c);
             row++;
 
             nameFields.add(name);
             colorBoxes.add(color);
+            colorSliders.add(slider);
             nameErrors.add(nameErr);
             colorErrors.add(colorErr);
             List<Component> parts = new ArrayList<Component>();
@@ -154,21 +162,59 @@ public class GameSetupPanel extends JPanel {
         c.gridx = 0;
         c.gridwidth = 3;
         form.add(generalError, c);
+        content.add(form, BorderLayout.CENTER);
 
-        JPanel formWrap = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        formWrap.setOpaque(false);
-        formWrap.add(form);
-        add(formWrap, BorderLayout.CENTER);
-
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
+        // the two buttons are next to each other, together as wide as the fields
+        JPanel buttons = new JPanel(new GridLayout(1, 2, 12, 0));
         buttons.setOpaque(false);
+        buttons.setBorder(new EmptyBorder(0, 8, 0, 8));
         buttons.add(startButton);
         buttons.add(backButton);
-        add(buttons, BorderLayout.SOUTH);
+        content.add(buttons, BorderLayout.SOUTH);
 
         playerCountBox.addActionListener(e -> updateVisibleRows());
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         reset();
+    }
+
+    /** The sizes of the form follow the height of the screen: smaller in a low window. */
+    @Override
+    protected void fit(int height) {
+        boolean wanted = height >= ROOMY_FROM;
+        if (roomy != null && roomy == wanted) {
+            return;
+        }
+        roomy = wanted;
+        int field = wanted ? 46 : 38;
+        int error = wanted ? 18 : 15;
+        for (int i = 0; i < nameFields.size(); i++) {
+            size(nameFields.get(i), 240, field);
+            size(colorSliders.get(i), 200, field);
+            size(nameErrors.get(i), 240, error);
+            size(colorErrors.get(i), 200, error);
+            // the label stands at the height of the field, not of the field with its error line
+            JLabel label = (JLabel) rows.get(i).get(0);
+            label.setBorder(new EmptyBorder(0, 0, 2 + error, 0));
+            label.invalidate();
+        }
+        FormStyle.height(countRow, wanted ? 40 : 36);
+        size(levels, 10, wanted ? 62 : 52);
+        size(startButton, 10, wanted ? 52 : 46);
+        size(backButton, 10, wanted ? 52 : 46);
+        ((BorderLayout) content.getLayout()).setVgap(wanted ? 16 : 8);
+        // the field, the space under it, the error line, and the space around the row
+        rowHeight = field + 2 + error + 6;
+    }
+
+    private static void size(Component part, int width, int height) {
+        part.setPreferredSize(new Dimension(width, height));
+        part.invalidate();
+    }
+
+    /** The card keeps the place of the form with four players, so it does not jump when rows are added. */
+    @Override
+    protected int hiddenHeight() {
+        return (rows.size() - getPlayerCount()) * rowHeight;
     }
 
     private static String boardLabel(Difficulty d) {
@@ -256,7 +302,8 @@ public class GameSetupPanel extends JPanel {
         for (int i = 0; i < nameErrors.size(); i++) {
             nameErrors.get(i).setText(" ");
             colorErrors.get(i).setText(" ");
-            nameFields.get(i).setBorder(normalBorder);
+            FormStyle.error(nameFields.get(i), false);
+            FormStyle.error(colorSliders.get(i), false);
         }
         generalError.setText(" ");
     }
@@ -326,7 +373,7 @@ public class GameSetupPanel extends JPanel {
             String nameError = result.getNameErrors().get(i);
             if (nameError != null) {
                 nameErrors.get(i).setText(nameError);
-                nameFields.get(i).setBorder(errorBorder);
+                FormStyle.error(nameFields.get(i), true);
                 if (firstBad == null) {
                     firstBad = nameFields.get(i);
                 }
@@ -334,8 +381,9 @@ public class GameSetupPanel extends JPanel {
             String colorError = result.getColorErrors().get(i);
             if (colorError != null) {
                 colorErrors.get(i).setText(colorError);
+                FormStyle.error(colorSliders.get(i), true);
                 if (firstBad == null) {
-                    firstBad = colorBoxes.get(i);
+                    firstBad = colorSliders.get(i);
                 }
             }
         }
@@ -347,55 +395,29 @@ public class GameSetupPanel extends JPanel {
         }
     }
 
+    /**
+     * Shows the messages that do not wait for the start button, each next to its row, and takes
+     * away the ones that were fixed: a colour that two players chose, and a name that was typed and
+     * is wrong (the same as another player's, too long, or with a comma). An empty name is told only
+     * after a click on the start button, so a new form is not all red.
+     */
+    public void showEarlyErrors(SetupValidationResult result) {
+        for (int i = 0; i < nameErrors.size(); i++) {
+            boolean typed = !nameFields.get(i).getText().trim().isEmpty();
+            String nameError = typed ? result.getNameErrors().get(i) : null;
+            nameErrors.get(i).setText(nameError == null ? " " : nameError);
+            FormStyle.error(nameFields.get(i), nameError != null);
+            String colorError = result.getColorErrors().get(i);
+            colorErrors.get(i).setText(colorError == null ? " " : colorError);
+            FormStyle.error(colorSliders.get(i), colorError != null);
+        }
+    }
+
     public JButton getStartButton() {
         return startButton;
     }
 
     public JButton getBackButton() {
         return backButton;
-    }
-
-    /** מציג ב-ComboBox ריבוע צבע ליד שם הצבע. */
-    private static final class ColorRenderer extends DefaultListCellRenderer {
-        @Override
-        public Component getListCellRendererComponent(JList<?> list, Object value, int index,
-                                                      boolean isSelected, boolean cellHasFocus) {
-            JLabel l = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            l.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-            if (value instanceof PlayerColor) {
-                PlayerColor pc = (PlayerColor) value;
-                l.setText(pc.getHebrewName());
-                l.setIcon(new SwatchIcon(UiTheme.toAwt(pc)));
-                l.setIconTextGap(8);
-            }
-            return l;
-        }
-    }
-
-    /** ריבוע צבע קטן. */
-    private static final class SwatchIcon implements javax.swing.Icon {
-        private final Color color;
-
-        SwatchIcon(Color color) {
-            this.color = color;
-        }
-
-        @Override
-        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
-            g.setColor(color);
-            g.fillRoundRect(x, y, 14, 14, 4, 4);
-            g.setColor(color.darker());
-            g.drawRoundRect(x, y, 14, 14, 4, 4);
-        }
-
-        @Override
-        public int getIconWidth() {
-            return 15;
-        }
-
-        @Override
-        public int getIconHeight() {
-            return 15;
-        }
     }
 }

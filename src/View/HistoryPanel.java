@@ -25,7 +25,6 @@ import Model.Difficulty;
 import Model.GameRecord;
 import Model.HistoryColumn;
 import Model.HistoryQuery;
-import Model.QuestionLevel;
 
 /**
  * מסך היסטוריית המשחקים: טבלה של המשחקים שנשמרו בקובץ ה-CSV (FR-58), סינון לפי רמה,
@@ -59,7 +58,7 @@ public class HistoryPanel extends WideCardPanel {
         // everything is in the wide card of the screens with a table (the same as the question list)
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(title("היסטוריית משחקים"), BorderLayout.LINE_START);
+        top.add(title("היסטוריית משחקים", false), BorderLayout.LINE_START);
         JPanel filter = new JPanel(new BorderLayout(8, 0));
         filter.setOpaque(false);
         filter.add(UiTheme.label("רמה:", UiTheme.BODY, UiTheme.TEXT), BorderLayout.LINE_START);
@@ -70,7 +69,7 @@ public class HistoryPanel extends WideCardPanel {
         // the levels stand in one row of buttons; the list is not on the screen and only keeps the choice
         Color[] dots = new Color[levelBox.getItemCount()];
         for (Difficulty d : Difficulty.values()) {
-            dots[d.ordinal() + 1] = colour(d);
+            dots[d.ordinal() + 1] = UiTheme.level(d);
         }
         filter.add(FormStyle.pills(levelBox, dots), BorderLayout.CENTER);
         // the filter stands at the bottom of the title row, next to the table
@@ -190,19 +189,6 @@ public class HistoryPanel extends WideCardPanel {
         return backButton;
     }
 
-    /** The colour of a game level: the colour of the question squares of the same level on the board. */
-    private static Color colour(Difficulty level) {
-        switch (level) {
-            case EASY:
-                return UiTheme.question(QuestionLevel.EASY);
-            case MEDIUM:
-                return UiTheme.question(QuestionLevel.MEDIUM);
-            case HARD:
-            default:
-                return UiTheme.question(QuestionLevel.HARD);
-        }
-    }
-
     /** Every cell in the middle; the level on a patch in its colour, and the winner in bold. */
     private static final class Cell extends FormStyle.Cell {
 
@@ -222,7 +208,7 @@ public class HistoryPanel extends WideCardPanel {
             if (shown == HistoryColumn.DIFFICULTY) {
                 for (Difficulty d : Difficulty.values()) {
                     if (d.getHebrewName().equals(String.valueOf(value))) {
-                        patch = colour(d);
+                        patch = UiTheme.level(d);
                     }
                 }
             }

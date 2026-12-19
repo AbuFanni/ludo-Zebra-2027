@@ -13,6 +13,11 @@ public class SetupController {
 
     private final GameSetupPanel view;
     private final MainController main;
+    /**
+     * true while the messages on the screen are the early ones, shown before a click on the start
+     * button: a colour that two players chose, and a wrong name that was typed.
+     */
+    private boolean early;
 
     public SetupController(GameSetupPanel view, MainController main) {
         this.view = view;
@@ -32,11 +37,15 @@ public class SetupController {
      * @author Nimer Ziad (Zebra) – Iteration 1, SDP table 2
      */
     private void onInputChanged() {
-        if (!view.hasErrors()) {
-            return;
-        }
         SetupValidationResult result = GameSetupValidator.validate(
                 view.getPlayerCount(), view.getDifficulty(), view.getNames(), view.getColors());
+        if (!view.hasErrors() || early) {
+            // a colour that two players chose and a wrong name are told while typing, without a
+            // click on the start button; an empty name still waits for that click
+            view.showEarlyErrors(result);
+            early = true;
+            return;
+        }
         if (result.isValid()) {
             view.clearErrors();
         } else {
@@ -51,6 +60,7 @@ public class SetupController {
             view.clearErrors();
             main.startGame(result.getSettings());
         } else {
+            early = false;
             view.showErrors(result);
         }
     }
