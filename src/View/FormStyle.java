@@ -24,16 +24,25 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.ListCellRenderer;
 import javax.swing.border.AbstractBorder;
 import javax.swing.plaf.basic.BasicComboBoxUI;
+import javax.swing.plaf.basic.BasicScrollBarUI;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.JTableHeader;
+import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableModel;
 import javax.swing.text.JTextComponent;
 
 /**
  * The look of the fields of a form: a white field in a thin rounded frame, which gets darker while
  * the field has the focus. Text fields and drop-down lists get the same frame, so a form with both
- * looks like one piece.
+ * looks like one piece. The tables of the screens and their scroll bars get their look here too.
  *
  * @author Waseem Abu Fanna (Zebra) – Iteration 3
  */
@@ -107,6 +116,125 @@ final class FormStyle {
             return c;
         });
         repaintOnFocus(combo);
+    }
+
+    /**
+     * Gives the frame around a table the look of the forms: a thin line, a white background and a
+     * narrow scroll bar without arrows.
+     */
+    static void scroll(JScrollPane scroll) {
+        scroll.setBorder(BorderFactory.createLineBorder(SOFT_LINE));
+        scroll.getViewport().setBackground(UiTheme.PAPER);
+        scroll.setBackground(UiTheme.PAPER);
+        // the header goes on above the scroll bar, on whichever side the bar stands
+        for (String corner : new String[]{JScrollPane.UPPER_LEFT_CORNER, JScrollPane.UPPER_RIGHT_CORNER}) {
+            JPanel piece = new JPanel();
+            piece.setBackground(Table.HEADER);
+            piece.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, SOFT_LINE));
+            scroll.setCorner(corner, piece);
+        }
+        for (JScrollBar bar : new JScrollBar[]{scroll.getVerticalScrollBar(), scroll.getHorizontalScrollBar()}) {
+            bar.setUI(new ThinBar());
+            bar.setPreferredSize(new Dimension(12, 12));
+            bar.setUnitIncrement(20);
+            bar.setBackground(UiTheme.PAPER);
+        }
+    }
+
+    /**
+     * A table with the look of the forms: high rows without grid lines, every second row a little
+     * darker, the chosen row in pale gold, and a flat header.
+     */
+    static class Table extends JTable {
+
+        private static final long serialVersionUID = 1L;
+        private static final Color STRIPE = new Color(0xF7F7F3);
+        private static final Color CHOSEN = UiTheme.mix(UiTheme.ACCENT, UiTheme.PAPER, 0.3);
+        private static final Color HEADER = new Color(0xE9E9E3);
+
+        Table(TableModel model) {
+            super(model);
+            setFont(UiTheme.BODY);
+            setRowHeight(40);
+            setShowGrid(false);
+            setIntercellSpacing(new Dimension(0, 0));
+            setFillsViewportHeight(true);
+            setBackground(UiTheme.PAPER);
+            setForeground(UiTheme.TEXT);
+            setSelectionBackground(CHOSEN);
+            setSelectionForeground(UiTheme.INK);
+            JTableHeader header = getTableHeader();
+            header.setReorderingAllowed(false);
+            header.setPreferredSize(new Dimension(0, 42));
+            header.setDefaultRenderer(new DefaultTableCellRenderer() {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
+                        boolean focus, int row, int column) {
+                    super.getTableCellRendererComponent(t, value, false, false, row, column);
+                    setHorizontalAlignment(CENTER);
+                    setFont(UiTheme.BUTTON.deriveFont(14f));
+                    setForeground(UiTheme.LINE);
+                    setBackground(HEADER);
+                    setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, SOFT_LINE));
+                    return this;
+                }
+            });
+        }
+
+        @Override
+        public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
+            Component c = super.prepareRenderer(renderer, row, column);
+            c.setBackground(isRowSelected(row) ? CHOSEN : row % 2 == 0 ? UiTheme.PAPER : STRIPE);
+            c.setForeground(isRowSelected(row) ? UiTheme.INK : UiTheme.TEXT);
+            if (c instanceof JComponent) {
+                // space on both sides of the text, and no frame around the cell that has the focus
+                ((JComponent) c).setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+            }
+            return c;
+        }
+    }
+
+    /** A narrow scroll bar: a rounded grey handle on a white track, with no arrow buttons. */
+    private static final class ThinBar extends BasicScrollBarUI {
+
+        @Override
+        protected JButton createDecreaseButton(int orientation) {
+            return none();
+        }
+
+        @Override
+        protected JButton createIncreaseButton(int orientation) {
+            return none();
+        }
+
+        private static JButton none() {
+            JButton b = new JButton();
+            Dimension zero = new Dimension(0, 0);
+            b.setPreferredSize(zero);
+            b.setMinimumSize(zero);
+            b.setMaximumSize(zero);
+            return b;
+        }
+
+        @Override
+        protected void paintTrack(Graphics g, JComponent c, Rectangle r) {
+            g.setColor(UiTheme.PAPER);
+            g.fillRect(r.x, r.y, r.width, r.height);
+        }
+
+        @Override
+        protected void paintThumb(Graphics g, JComponent c, Rectangle r) {
+            if (r.isEmpty()) {
+                return;
+            }
+            Graphics2D g2 = (Graphics2D) g.create();
+            ZebraArt.smooth(g2);
+            g2.setColor(isDragging || isThumbRollover() ? new Color(0xA9A9A1) : new Color(0xCDCDC5));
+            g2.fill(new RoundRectangle2D.Double(r.x + 3, r.y + 3, r.width - 6, r.height - 6, 6, 6));
+            g2.dispose();
+        }
     }
 
     private static void repaintOnFocus(JComponent c) {
