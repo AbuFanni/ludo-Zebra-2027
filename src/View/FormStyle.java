@@ -6,6 +6,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
@@ -21,6 +22,8 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -193,6 +196,137 @@ final class FormStyle {
                 ((JComponent) c).setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
             }
             return c;
+        }
+    }
+
+    /**
+     * Shows the choices of a drop-down list spread in one row, as rounded buttons: a click on one
+     * chooses it in the list, and the chosen one is dark. The list itself is not put on the screen;
+     * it stays the place where the choice is kept, so the code that listens to it does not change.
+     *
+     * @param dots a small dot of colour before the text of each choice; null in a place for no dot
+     */
+    static JComponent pills(JComboBox<String> box, Color[] dots) {
+        JPanel row = new JPanel();
+        row.setOpaque(false);
+        row.setLayout(new BoxLayout(row, BoxLayout.LINE_AXIS));
+        for (int i = 0; i < box.getItemCount(); i++) {
+            if (i > 0) {
+                row.add(Box.createHorizontalStrut(8));
+            }
+            row.add(new Pill(box, i, dots[i]));
+        }
+        box.addActionListener(e -> row.repaint());
+        return row;
+    }
+
+    /** One choice of {@link #pills}. */
+    private static final class Pill extends JButton {
+
+        private static final long serialVersionUID = 1L;
+        private static final int HEIGHT = 40;
+        private static final int DOT = 10;
+        private static final int DOT_GAP = 8;
+
+        private final JComboBox<String> box;
+        private final int index;
+        private final Color dot;
+
+        Pill(JComboBox<String> box, int index, Color dot) {
+            super(box.getItemAt(index));
+            this.box = box;
+            this.index = index;
+            this.dot = dot;
+            setFont(UiTheme.BODY);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setOpaque(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            Dimension size = new Dimension(content() + 36, HEIGHT);
+            setPreferredSize(size);
+            setMinimumSize(size);
+            setMaximumSize(size);
+            addActionListener(e -> box.setSelectedIndex(index));
+        }
+
+        /** Width of the text, with the dot when there is one. */
+        private int content() {
+            return getFontMetrics(getFont()).stringWidth(getText()) + (dot == null ? 0 : DOT + DOT_GAP);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            ZebraArt.smooth(g2);
+            boolean chosen = box.getSelectedIndex() == index;
+            double h = getHeight() - 1.0;
+            RoundRectangle2D.Double shape = new RoundRectangle2D.Double(0.5, 0.5, getWidth() - 1.0, h, h, h);
+            g2.setColor(chosen ? UiTheme.INK : getModel().isRollover() ? Table.STRIPE : UiTheme.PAPER);
+            g2.fill(shape);
+            g2.setColor(chosen || isFocusOwner() ? UiTheme.INK : SOFT_LINE);
+            g2.draw(shape);
+
+            g2.setFont(getFont());
+            FontMetrics fm = g2.getFontMetrics();
+            int text = fm.stringWidth(getText());
+            boolean ltr = getComponentOrientation().isLeftToRight();
+            double start = (getWidth() - content()) / 2.0;
+            // the dot stands before the text: on its right in Hebrew
+            double textX = dot == null || !ltr ? start : start + DOT + DOT_GAP;
+            if (dot != null) {
+                Ellipse2D.Double circle = new Ellipse2D.Double(ltr ? start : start + text + DOT_GAP,
+                        (getHeight() - DOT) / 2.0, DOT, DOT);
+                g2.setColor(dot);
+                g2.fill(circle);
+                g2.setColor(UiTheme.mix(dot, UiTheme.INK, 0.25));
+                g2.draw(circle);
+            }
+            g2.setColor(chosen ? UiTheme.PAPER : UiTheme.TEXT);
+            g2.drawString(getText(), (float) textX, (float) ((getHeight() - fm.getHeight()) / 2.0 + fm.getAscent()));
+            g2.dispose();
+        }
+    }
+
+    /** Gives a white area that stands in the place of a table the same thin line around it. */
+    static void frame(JComponent area) {
+        area.setBackground(UiTheme.PAPER);
+        area.setBorder(BorderFactory.createLineBorder(SOFT_LINE));
+    }
+
+    /**
+     * A table cell whose text can stand on a small rounded patch of colour, like the level of a
+     * question or of a game. A screen sets {@link #patch} for each cell; null gives a plain cell.
+     */
+    static class Cell extends DefaultTableCellRenderer {
+
+        private static final long serialVersionUID = 1L;
+
+        /** The colour of the patch behind the text; null for a plain cell. */
+        protected Color patch;
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (patch == null) {
+                super.paintComponent(g);
+                return;
+            }
+            Graphics2D g2 = (Graphics2D) g.create();
+            ZebraArt.smooth(g2);
+            g2.setColor(getBackground());
+            g2.fillRect(0, 0, getWidth(), getHeight());
+            g2.setFont(getFont());
+            FontMetrics fm = g2.getFontMetrics();
+            double width = fm.stringWidth(getText()) + 24;
+            double height = 26;
+            g2.setColor(patch);
+            g2.fill(new RoundRectangle2D.Double((getWidth() - width) / 2, (getHeight() - height) / 2, width, height,
+                    height, height));
+            g2.setColor(UiTheme.INK);
+            g2.drawString(getText(), (float) ((getWidth() - width) / 2 + 12),
+                    (float) ((getHeight() - fm.getHeight()) / 2.0 + fm.getAscent()));
+            g2.dispose();
         }
     }
 

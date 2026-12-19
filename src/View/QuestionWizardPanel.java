@@ -1,15 +1,10 @@
 package View;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
-import java.awt.FontMetrics;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.GridLayout;
-import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,7 +15,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import Model.Question;
@@ -299,13 +293,10 @@ public class QuestionWizardPanel extends WideCardPanel {
      * question reads from the left and a Hebrew one from the right. Text with no letters, like the
      * answer "3", starts from the left.
      */
-    private static final class CellRenderer extends DefaultTableCellRenderer {
+    private static final class CellRenderer extends FormStyle.Cell {
 
         private static final long serialVersionUID = 1L;
         private static final int LEVEL_COLUMN = 1;
-
-        /** The colour of the patch behind the level; null in the other columns. */
-        private Color patch;
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
@@ -327,29 +318,6 @@ public class QuestionWizardPanel extends WideCardPanel {
                 }
             }
             return this;
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            if (patch == null) {
-                super.paintComponent(g);
-                return;
-            }
-            Graphics2D g2 = (Graphics2D) g.create();
-            ZebraArt.smooth(g2);
-            g2.setColor(getBackground());
-            g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.setFont(getFont());
-            FontMetrics fm = g2.getFontMetrics();
-            double width = fm.stringWidth(getText()) + 24;
-            double height = 26;
-            g2.setColor(patch);
-            g2.fill(new RoundRectangle2D.Double((getWidth() - width) / 2, (getHeight() - height) / 2, width, height,
-                    height, height));
-            g2.setColor(UiTheme.INK);
-            g2.drawString(getText(), (float) ((getWidth() - width) / 2 + 12),
-                    (float) ((getHeight() - fm.getHeight()) / 2.0 + fm.getAscent()));
-            g2.dispose();
         }
     }
 }
