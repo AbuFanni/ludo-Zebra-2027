@@ -11,7 +11,6 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
-import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -23,7 +22,6 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Random;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonModel;
@@ -51,18 +49,9 @@ public class MainMenuPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
     /** Width of the buttons and of the name above them. */
-    private static final int COLUMN = 374;
-    /** Space between the buttons and the edge of the card, on each side. */
-    private static final int CARD_PAD = 44;
-    /** The smallest logo, in a low window. The logo is half above the card and half on it. */
-    private static final int LOGO = 92;
-    /** The height of the menu with its smallest sizes, and with its largest ones. */
-    private static final int SHORT = 528;
-    private static final int TALL = 710;
+    private static final int COLUMN = MenuCard.COLUMN;
     private static final String NAME = "Ludo Zebra";
-    private static final Color CREDIT = new Color(255, 255, 255, 150);
     private static final int ROLL_MILLIS = 650;
-    private static final int JUMP_MILLIS = 450;
     /** While the dice roll, their faces change this often. */
     private static final int FACE_MILLIS = 70;
     private static final double[] DIE_TURN = {12, -10};
@@ -75,23 +64,23 @@ public class MainMenuPanel extends JPanel {
     private final JButton exitButton = new MenuButton("יציאה", MenuButton.Kind.EXIT, MenuButton.Glyph.NONE);
     private final JLabel name = UiTheme.label(NAME, nameFont(), UiTheme.INK);
     private final JPanel column = new JPanel();
-    private final Box.Filler topGap = gap(LOGO + 12);
-    private final Box.Filler nameGap = gap(8);
-    private final Box.Filler stripeGap = gap(14);
-    private final Box.Filler taglineGap = gap(22);
-    private final Box.Filler[] buttonGaps = {gap(10), gap(10), gap(10)};
-    private final Box.Filler bottomGap = gap(20);
+    private final Box.Filler topGap = MenuCard.gap(104);
+    private final Box.Filler nameGap = MenuCard.gap(8);
+    private final Box.Filler stripeGap = MenuCard.gap(14);
+    private final Box.Filler taglineGap = MenuCard.gap(22);
+    private final Box.Filler[] buttonGaps = {MenuCard.gap(10), MenuCard.gap(10), MenuCard.gap(10)};
+    private final Box.Filler bottomGap = MenuCard.gap(20);
     /** How much of the way from the smallest sizes to the largest the menu has now, in percent. */
     private int room = -1;
-    private int logo = LOGO;
+    private int logo;
 
     private final Random random = new Random();
     private final int[] faces = {5, 3};
     private transient BufferedImage cache;
     private transient String cacheKey;
     private transient Timer timer;
+    private final transient MenuCard.Logo pawn = new MenuCard.Logo(this);
     private long rollStart = -1;
-    private long jumpStart = -1;
     private long lastFace;
 
     public MainMenuPanel() {
@@ -122,15 +111,8 @@ public class MainMenuPanel extends JPanel {
         holder.setOpaque(false);
         holder.add(column);
 
-        JPanel credits = new JPanel();
-        credits.setOpaque(false);
-        credits.setLayout(new BoxLayout(credits, BoxLayout.Y_AXIS));
-        credits.setBorder(BorderFactory.createEmptyBorder(4, 0, 14, 0));
-        stack(credits, UiTheme.label("נבנה על ידי צוות Zebra", UiTheme.SMALL, CREDIT), 3);
-        stack(credits, UiTheme.label("הנדסת תוכנה ואבטחת איכות · אוניברסיטת חיפה", UiTheme.SMALL, CREDIT), 0);
-
         add(holder, BorderLayout.CENTER);
-        add(credits, BorderLayout.SOUTH);
+        add(MenuCard.credits(), BorderLayout.SOUTH);
 
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -138,7 +120,7 @@ public class MainMenuPanel extends JPanel {
                 if (onDice(e.getX(), e.getY())) {
                     roll();
                 } else if (onLogo(e.getX(), e.getY())) {
-                    jump();
+                    pawn.jump();
                 }
             }
 
@@ -160,43 +142,34 @@ public class MainMenuPanel extends JPanel {
         }
     }
 
-    /** An empty space of the given height between two parts of the menu. */
-    private static Box.Filler gap(int height) {
-        return new Box.Filler(new Dimension(0, height), new Dimension(0, height), new Dimension(Short.MAX_VALUE, height));
-    }
-
-    private static void resize(Box.Filler gap, double height) {
-        int h = (int) Math.round(height);
-        gap.changeShape(new Dimension(0, h), new Dimension(0, h), new Dimension(Short.MAX_VALUE, h));
-    }
-
     /**
-     * Gives the menu the height that suits the window: about two thirds of it. In a low window the
-     * logo, the buttons and the spaces between them have their smallest sizes, so that everything
-     * is seen, and in a high window they grow.
+     * Gives the menu the height of its card, which suits the window: about two thirds of it. In a
+     * low window the logo, the buttons and the spaces between them have their smallest sizes, so
+     * that everything is seen, and in a high window they grow.
      */
     private void fit() {
-        double part = (getHeight() * 0.66 - SHORT) / (TALL - SHORT);
-        int wanted = (int) Math.round(Math.max(0, Math.min(1, part)) * 100);
+        int wanted = MenuCard.room(getHeight());
         if (wanted == room) {
             return;
         }
         room = wanted;
         double k = room / 100.0;
-        logo = (int) Math.round(LOGO + 32 * k);
-        resize(topGap, logo + 12 + 8 * k);
-        resize(nameGap, 8 + 6 * k);
-        resize(stripeGap, 14 + 8 * k);
-        resize(taglineGap, 22 + 18 * k);
+        logo = MenuCard.logo(room);
+        MenuCard.resize(topGap, MenuCard.top(room));
+        MenuCard.resize(nameGap, 8 + 6 * k);
+        MenuCard.resize(stripeGap, 14 + 8 * k);
+        MenuCard.resize(taglineGap, 22 + 18 * k);
         for (JButton b : new JButton[]{newGameButton, historyButton, questionsButton}) {
             fix(b, COLUMN, (int) Math.round(60 + 20 * k));
             b.setFont(UiTheme.BUTTON.deriveFont((float) (19 + 3 * k)));
         }
         for (Box.Filler g : buttonGaps) {
-            resize(g, 10 + 8 * k);
+            MenuCard.resize(g, 10 + 8 * k);
         }
         fix(exitButton, COLUMN, (int) Math.round(40 + 10 * k));
-        resize(bottomGap, 20 + 16 * k);
+        MenuCard.resize(bottomGap, 20 + 16 * k);
+        // the card has the same height on every screen that uses it
+        column.setPreferredSize(new Dimension(COLUMN, MenuCard.height(room)));
         column.invalidate();
     }
 
@@ -248,9 +221,7 @@ public class MainMenuPanel extends JPanel {
 
     /** The body of the card, in the coordinates of this screen: the menu with a margin on each side. */
     private Rectangle2D.Double card() {
-        Rectangle r = SwingUtilities.convertRectangle(column.getParent(), column.getBounds(), this);
-        return new Rectangle2D.Double(r.x - CARD_PAD, r.y + logo / 2.0, r.width + 2.0 * CARD_PAD,
-                r.height - logo / 2.0);
+        return MenuCard.body(SwingUtilities.convertRectangle(column.getParent(), column.getBounds(), this), logo);
     }
 
     /** The side of the board; the dice and the pawns are sized from it too. */
@@ -302,7 +273,7 @@ public class MainMenuPanel extends JPanel {
     }
 
     private boolean onLogo(int x, int y) {
-        return Math.hypot(x - logoX(), y - logoY()) <= logo / 2.0;
+        return MenuCard.Logo.on(x, y, logoX(), logoY(), logo);
     }
 
     // ------------------------------------------------------------------ moves
@@ -316,13 +287,6 @@ public class MainMenuPanel extends JPanel {
             run();
         }
         repaint();
-    }
-
-    private void jump() {
-        if (SurpriseDialog.animate) {
-            jumpStart = System.currentTimeMillis();
-            run();
-        }
     }
 
     private void newFaces() {
@@ -349,10 +313,7 @@ public class MainMenuPanel extends JPanel {
                 lastFace = now;
             }
         }
-        if (jumpStart >= 0 && now - jumpStart >= JUMP_MILLIS) {
-            jumpStart = -1;
-        }
-        if (rollStart < 0 && jumpStart < 0) {
+        if (rollStart < 0) {
             timer.stop();
         }
         repaint();
@@ -401,10 +362,7 @@ public class MainMenuPanel extends JPanel {
                     i == 0 ? UiTheme.PAPER : UiTheme.ACCENT, faces[i]);
         }
 
-        double j = progress(jumpStart, JUMP_MILLIS);
-        g2.translate(0, -Math.sin(Math.PI * j) * logo * 0.16);
-        g2.rotate(Math.toRadians(Math.sin(2 * Math.PI * j) * 7), logoX(), logoY());
-        ZebraArt.paintLogo(g2, logoX() - logo / 2.0, logoY() - logo / 2.0, logo);
+        pawn.paint(g2, logoX(), logoY(), logo);
         g2.dispose();
     }
 
@@ -643,11 +601,7 @@ public class MainMenuPanel extends JPanel {
                 p.dispose();
             }
 
-            // the card, with a round place for the logo on its upper edge
-            g.setColor(UiTheme.BACKGROUND);
-            g.fill(new RoundRectangle2D.Double(card.x, card.y, card.width, card.height, 40, 40));
-            double tab = logo + 16;
-            g.fill(new Ellipse2D.Double(card.x + card.width / 2 - tab / 2, card.y - tab / 2, tab, tab));
+            MenuCard.paintBody(g, card, logo);
             g.dispose();
             return img;
         }
