@@ -10,7 +10,9 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Insets;
+import java.awt.GridBagLayout;
+import java.awt.Rectangle;
+import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
@@ -29,6 +31,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 import Model.PlayerColor;
@@ -36,9 +39,10 @@ import Model.PlayerColor;
 /**
  * מסך הפתיחה: משחק חדש, היסטוריית משחקים, ניהול שאלות ויציאה (FR-01).
  * <p>
- * The menu is on the side where the text starts. The other side is a dark panel with a small Ludo
- * board, two dice and the team logo. Everything on the screen is drawn in code, with no image files.
- * A click on the dice rolls them, and a click on the logo makes it jump.
+ * The menu is a card in the middle of the screen: the team logo, the name of the game and the
+ * four buttons. The screen around it is dark, with a small Ludo board on one side, and two dice
+ * and four pawns on the other. Everything is drawn in code, with no image files. A click on the
+ * dice rolls them, and a click on the logo makes it jump.
  *
  * @author Nour Eldin Khatib (Zebra) – Iteration 1, SDP table 2
  * @author Waseem Abu Fanna (Zebra) – Iteration 3, the new layout of the screen
@@ -46,9 +50,22 @@ import Model.PlayerColor;
 public class MainMenuPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    /** Width of the buttons and of the text above and under them. */
+    /** Width of the buttons and of the name above them. */
     private static final int COLUMN = 374;
+    /** Space between the buttons and the edge of the card, on each side. */
+    private static final int CARD_PAD = 44;
+    /** The smallest logo, in a low window. The logo is half above the card and half on it. */
+    private static final int LOGO = 92;
+    /** The height of the menu with its smallest sizes, and with its largest ones. */
+    private static final int SHORT = 528;
+    private static final int TALL = 710;
     private static final String NAME = "Ludo Zebra";
+    private static final Color CREDIT = new Color(255, 255, 255, 150);
+    private static final int ROLL_MILLIS = 650;
+    private static final int JUMP_MILLIS = 450;
+    /** While the dice roll, their faces change this often. */
+    private static final int FACE_MILLIS = 70;
+    private static final double[] DIE_TURN = {12, -10};
 
     private final JButton newGameButton = new MenuButton("משחק חדש", MenuButton.Kind.PRIMARY, MenuButton.Glyph.PLAY);
     private final JButton historyButton =
@@ -56,63 +73,138 @@ public class MainMenuPanel extends JPanel {
     private final JButton questionsButton =
             new MenuButton("ניהול שאלות", MenuButton.Kind.SECONDARY, MenuButton.Glyph.QUESTION);
     private final JButton exitButton = new MenuButton("יציאה", MenuButton.Kind.EXIT, MenuButton.Glyph.NONE);
+    private final JLabel name = UiTheme.label(NAME, nameFont(), UiTheme.INK);
+    private final JPanel column = new JPanel();
+    private final Box.Filler topGap = gap(LOGO + 12);
+    private final Box.Filler nameGap = gap(8);
+    private final Box.Filler stripeGap = gap(14);
+    private final Box.Filler taglineGap = gap(22);
+    private final Box.Filler[] buttonGaps = {gap(10), gap(10), gap(10)};
+    private final Box.Filler bottomGap = gap(20);
+    /** How much of the way from the smallest sizes to the largest the menu has now, in percent. */
+    private int room = -1;
+    private int logo = LOGO;
+
+    private final Random random = new Random();
+    private final int[] faces = {5, 3};
+    private transient BufferedImage cache;
+    private transient String cacheKey;
+    private transient Timer timer;
+    private long rollStart = -1;
+    private long jumpStart = -1;
+    private long lastFace;
 
     public MainMenuPanel() {
         super(new BorderLayout());
-        setBackground(UiTheme.BACKGROUND);
+        setBackground(UiTheme.INK);
 
-        JPanel menu = new JPanel(new BorderLayout());
-        menu.setBackground(UiTheme.BACKGROUND);
-        menu.setPreferredSize(new Dimension(COLUMN + 96, 600));
-        menu.setBorder(BorderFactory.createEmptyBorder(0, 48, 28, 48));
-
-        JPanel column = new JPanel();
         column.setOpaque(false);
         column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-
-        stack(column, UiTheme.label(NAME, nameFont(), UiTheme.INK), 10);
-        stack(column, new ColourStripe(), 18);
-        stack(column, UiTheme.label("לודו עם שאלות בהנדסת תוכנה", UiTheme.SUBTITLE.deriveFont(19f), UiTheme.LINE), 36);
-
-        for (JButton b : new JButton[]{newGameButton, historyButton, questionsButton}) {
-            fix(b, COLUMN, 66);
-            stack(column, b, 12);
+        // room for the logo: its upper half is above the card
+        column.add(topGap);
+        stack(column, name, 0);
+        column.add(nameGap);
+        stack(column, new ColourStripe(), 0);
+        column.add(stripeGap);
+        stack(column, UiTheme.label("לודו עם שאלות בהנדסת תוכנה", UiTheme.SUBTITLE.deriveFont(18f), UiTheme.LINE), 0);
+        column.add(taglineGap);
+        JButton[] wide = {newGameButton, historyButton, questionsButton};
+        for (int i = 0; i < wide.length; i++) {
+            stack(column, wide[i], 0);
+            column.add(buttonGaps[i]);
         }
-        fix(exitButton, COLUMN, 44);
         stack(column, exitButton, 0);
+        column.add(bottomGap);
+        fit();
 
-        // the menu starts near the top, a little lower in a higher window, and the two lines about
-        // the team stay at the bottom
-        JPanel middle = new JPanel(new BorderLayout()) {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public Insets getInsets() {
-                return new Insets(Math.max(28, Math.min(88, (int) Math.round(getHeight() * 0.11))), 0, 0, 0);
-            }
-        };
-        middle.setOpaque(false);
-        middle.add(column, BorderLayout.NORTH);
+        // the card is in the middle of the screen, and the two lines about the team are at the bottom
+        JPanel holder = new JPanel(new GridBagLayout());
+        holder.setOpaque(false);
+        holder.add(column);
 
         JPanel credits = new JPanel();
         credits.setOpaque(false);
         credits.setLayout(new BoxLayout(credits, BoxLayout.Y_AXIS));
-        stack(credits, UiTheme.label("נבנה על ידי צוות Zebra", UiTheme.SMALL, UiTheme.MUTED), 3);
-        stack(credits, UiTheme.label("הנדסת תוכנה ואבטחת איכות · אוניברסיטת חיפה", UiTheme.SMALL, UiTheme.MUTED), 0);
+        credits.setBorder(BorderFactory.createEmptyBorder(4, 0, 14, 0));
+        stack(credits, UiTheme.label("נבנה על ידי צוות Zebra", UiTheme.SMALL, CREDIT), 3);
+        stack(credits, UiTheme.label("הנדסת תוכנה ואבטחת איכות · אוניברסיטת חיפה", UiTheme.SMALL, CREDIT), 0);
 
-        menu.add(middle, BorderLayout.CENTER);
-        menu.add(credits, BorderLayout.SOUTH);
+        add(holder, BorderLayout.CENTER);
+        add(credits, BorderLayout.SOUTH);
 
-        add(menu, BorderLayout.LINE_START);
-        add(new BoardHero(), BorderLayout.CENTER);
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (onDice(e.getX(), e.getY())) {
+                    roll();
+                } else if (onLogo(e.getX(), e.getY())) {
+                    jump();
+                }
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                boolean hot = onDice(e.getX(), e.getY()) || onLogo(e.getX(), e.getY());
+                setCursor(Cursor.getPredefinedCursor(hot ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
     }
 
     private static void stack(JPanel column, JComponent c, int gapAfter) {
-        c.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        c.setAlignmentX(Component.CENTER_ALIGNMENT);
         column.add(c);
         if (gapAfter > 0) {
             column.add(Box.createVerticalStrut(gapAfter));
         }
+    }
+
+    /** An empty space of the given height between two parts of the menu. */
+    private static Box.Filler gap(int height) {
+        return new Box.Filler(new Dimension(0, height), new Dimension(0, height), new Dimension(Short.MAX_VALUE, height));
+    }
+
+    private static void resize(Box.Filler gap, double height) {
+        int h = (int) Math.round(height);
+        gap.changeShape(new Dimension(0, h), new Dimension(0, h), new Dimension(Short.MAX_VALUE, h));
+    }
+
+    /**
+     * Gives the menu the height that suits the window: about two thirds of it. In a low window the
+     * logo, the buttons and the spaces between them have their smallest sizes, so that everything
+     * is seen, and in a high window they grow.
+     */
+    private void fit() {
+        double part = (getHeight() * 0.66 - SHORT) / (TALL - SHORT);
+        int wanted = (int) Math.round(Math.max(0, Math.min(1, part)) * 100);
+        if (wanted == room) {
+            return;
+        }
+        room = wanted;
+        double k = room / 100.0;
+        logo = (int) Math.round(LOGO + 32 * k);
+        resize(topGap, logo + 12 + 8 * k);
+        resize(nameGap, 8 + 6 * k);
+        resize(stripeGap, 14 + 8 * k);
+        resize(taglineGap, 22 + 18 * k);
+        for (JButton b : new JButton[]{newGameButton, historyButton, questionsButton}) {
+            fix(b, COLUMN, (int) Math.round(60 + 20 * k));
+            b.setFont(UiTheme.BUTTON.deriveFont((float) (19 + 3 * k)));
+        }
+        for (Box.Filler g : buttonGaps) {
+            resize(g, 10 + 8 * k);
+        }
+        fix(exitButton, COLUMN, (int) Math.round(40 + 10 * k));
+        resize(bottomGap, 20 + 16 * k);
+        column.invalidate();
+    }
+
+    /** The sizes of the menu follow the height of the window, before the menu is put in its place. */
+    @Override
+    public void doLayout() {
+        fit();
+        super.doLayout();
     }
 
     private static void fix(JComponent c, int width, int height) {
@@ -152,18 +244,176 @@ public class MainMenuPanel extends JPanel {
         return exitButton;
     }
 
-    private static Color[] playerColours() {
-        return new Color[]{UiTheme.toAwt(PlayerColor.RED), UiTheme.toAwt(PlayerColor.GREEN),
-            UiTheme.toAwt(PlayerColor.YELLOW), UiTheme.toAwt(PlayerColor.BLUE)};
+    // ------------------------------------------------------------------ places
+
+    /** The body of the card, in the coordinates of this screen: the menu with a margin on each side. */
+    private Rectangle2D.Double card() {
+        Rectangle r = SwingUtilities.convertRectangle(column.getParent(), column.getBounds(), this);
+        return new Rectangle2D.Double(r.x - CARD_PAD, r.y + logo / 2.0, r.width + 2.0 * CARD_PAD,
+                r.height - logo / 2.0);
+    }
+
+    /** The side of the board; the dice and the pawns are sized from it too. */
+    private double side() {
+        return Math.max(120, Math.min(560, Math.min(card().x * 0.8, getHeight() * 0.5)));
+    }
+
+    /** The height of the middle of the pictures: the middle of the card with its logo. */
+    private double midY() {
+        Rectangle2D.Double c = card();
+        return c.y + c.height / 2 - logo / 4.0;
+    }
+
+    /** The middle of the side of the board. */
+    private double boardX() {
+        return card().x / 2;
+    }
+
+    /** The middle of the side of the dice and the pawns. */
+    private double diceX() {
+        Rectangle2D.Double c = card();
+        return (c.x + c.width + getWidth()) / 2;
+    }
+
+    private double dieSize() {
+        return side() * 0.3;
+    }
+
+    private double dieX(int i) {
+        return diceX() + (i == 0 ? -0.19 : 0.17) * side();
+    }
+
+    private double dieY(int i) {
+        return midY() - (i == 0 ? 0.31 : 0.19) * side();
+    }
+
+    private double logoX() {
+        Rectangle2D.Double c = card();
+        return c.x + c.width / 2;
+    }
+
+    private double logoY() {
+        return card().y;
+    }
+
+    private boolean onDice(int x, int y) {
+        double reach = dieSize() * 0.75;
+        return Math.hypot(x - dieX(0), y - dieY(0)) <= reach || Math.hypot(x - dieX(1), y - dieY(1)) <= reach;
+    }
+
+    private boolean onLogo(int x, int y) {
+        return Math.hypot(x - logoX(), y - logoY()) <= logo / 2.0;
+    }
+
+    // ------------------------------------------------------------------ moves
+
+    /** Rolls the two dice: they jump and turn for a moment, and stop on two new faces. */
+    private void roll() {
+        newFaces();
+        if (SurpriseDialog.animate) {
+            rollStart = System.currentTimeMillis();
+            lastFace = rollStart;
+            run();
+        }
+        repaint();
+    }
+
+    private void jump() {
+        if (SurpriseDialog.animate) {
+            jumpStart = System.currentTimeMillis();
+            run();
+        }
+    }
+
+    private void newFaces() {
+        faces[0] = 1 + random.nextInt(6);
+        faces[1] = 1 + random.nextInt(6);
+    }
+
+    private void run() {
+        if (timer == null) {
+            timer = new Timer(16, e -> tick());
+        }
+        if (!timer.isRunning()) {
+            timer.start();
+        }
+    }
+
+    private void tick() {
+        long now = System.currentTimeMillis();
+        if (rollStart >= 0) {
+            if (now - rollStart >= ROLL_MILLIS) {
+                rollStart = -1;
+            } else if (now - lastFace >= FACE_MILLIS) {
+                newFaces();
+                lastFace = now;
+            }
+        }
+        if (jumpStart >= 0 && now - jumpStart >= JUMP_MILLIS) {
+            jumpStart = -1;
+        }
+        if (rollStart < 0 && jumpStart < 0) {
+            timer.stop();
+        }
+        repaint();
+    }
+
+    /** @return how far an action that started at start has got, from 0 to 1; 1 when it is not running */
+    private static double progress(long start, int millis) {
+        return start < 0 ? 1 : Math.min(1, (System.currentTimeMillis() - start) / (double) millis);
+    }
+
+    /**
+     * The dark background, the board, the pawns and the body of the card do not move, so they are
+     * kept as an image, which is drawn again only when the size of the window changes. The dice and
+     * the logo are drawn on top of it, and the name and the buttons are components over all of it.
+     */
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        Rectangle2D.Double card = card();
+        double s = side();
+        // the image has the pixels of the screen itself, so it stays sharp on a dense display
+        double scale = Math.max(1, ((Graphics2D) g).getTransform().getScaleX());
+        int pw = (int) Math.ceil(w * scale);
+        int ph = (int) Math.ceil(h * scale);
+        String key = pw + "x" + ph + ":" + card.x + ":" + card.y + ":" + card.height;
+        if (cache == null || !key.equals(cacheKey)) {
+            cache = Picture.render(w, h, pw, ph, scale, s, boardX(), diceX(), midY(), card, logo);
+            cacheKey = key;
+        }
+        g.drawImage(cache, 0, 0, w, h, null);
+
+        Graphics2D g2 = (Graphics2D) g.create();
+        ZebraArt.smooth(g2);
+        double t = progress(rollStart, ROLL_MILLIS);
+        double die = dieSize();
+        for (int i = 0; i < 2; i++) {
+            // a rolling die goes up and comes down, and turns once while it slows down
+            double up = Math.sin(Math.PI * t) * die * 0.45;
+            double turn = (1 - t) * (1 - t) * 360 * (i == 0 ? 1 : -1);
+            Picture.paintDie(g2, dieX(i), dieY(i) - up, die, DIE_TURN[i] + turn,
+                    i == 0 ? UiTheme.PAPER : UiTheme.ACCENT, faces[i]);
+        }
+
+        double j = progress(jumpStart, JUMP_MILLIS);
+        g2.translate(0, -Math.sin(Math.PI * j) * logo * 0.16);
+        g2.rotate(Math.toRadians(Math.sin(2 * Math.PI * j) * 7), logoX(), logoY());
+        ZebraArt.paintLogo(g2, logoX() - logo / 2.0, logoY() - logo / 2.0, logo);
+        g2.dispose();
     }
 
     // ------------------------------------------------------------------ menu
 
     /** A line of the four player colours, under the name of the game and as wide as it. */
-    private static final class ColourStripe extends JComponent {
+    private final class ColourStripe extends JComponent {
 
         private static final long serialVersionUID = 1L;
-        private static final int GAP = 6;
         private static final int THICK = 7;
 
         ColourStripe() {
@@ -173,16 +423,9 @@ public class MainMenuPanel extends JPanel {
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
-            ZebraArt.smooth(g2);
-            Color[] colours = playerColours();
-            double part = (getWidth() - (colours.length - 1) * GAP) / (double) colours.length;
-            boolean ltr = getComponentOrientation().isLeftToRight();
-            for (int i = 0; i < colours.length; i++) {
-                // the first colour is on the side where the text starts
-                double x = ltr ? i * (part + GAP) : getWidth() - part - i * (part + GAP);
-                g2.setColor(colours[i]);
-                g2.fill(new RoundRectangle2D.Double(x, 0, part, THICK, THICK, THICK));
-            }
+            double line = Math.min(getWidth(), name.getPreferredSize().width);
+            ZebraArt.paintColourLine(g2, (getWidth() - line) / 2, 0, line, THICK,
+                    getComponentOrientation().isLeftToRight());
             g2.dispose();
         }
     }
@@ -200,6 +443,7 @@ public class MainMenuPanel extends JPanel {
         enum Glyph { PLAY, CLOCK, QUESTION, NONE }
 
         private static final int ARC = 18;
+        /** The size of the icon tile that the icons were drawn for. */
         private static final int TILE = 42;
         private static final int PAD = 12;
         private static final Color SOFT_LINE = new Color(0xD5D5CD);
@@ -274,9 +518,11 @@ public class MainMenuPanel extends JPanel {
             }
 
             boolean ltr = getComponentOrientation().isLeftToRight();
-            double tileX = ltr ? PAD : w - PAD - TILE;
-            double tileY = (h - TILE) / 2.0;
-            g2.drawString(getText(), (float) (ltr ? tileX + TILE + 16 : tileX - 16 - textWidth), baseline);
+            // the icon grows with the height of the button
+            double tile = Math.max(40, Math.min(54, h - 22));
+            double tileX = ltr ? PAD : w - PAD - tile;
+            double tileY = (h - tile) / 2.0;
+            g2.drawString(getText(), (float) (ltr ? tileX + tile + 16 : tileX - 16 - textWidth), baseline);
 
             // the arrow, on the side where the text ends, pointing to that side
             double ax = ltr ? w - 26 : 26;
@@ -290,8 +536,10 @@ public class MainMenuPanel extends JPanel {
             g2.draw(arrow);
 
             g2.setColor(kind == Kind.PRIMARY ? UiTheme.ACCENT : UiTheme.BACKGROUND);
-            g2.fill(new RoundRectangle2D.Double(tileX, tileY, TILE, TILE, 22, 22));
-            g2.translate(tileX + (TILE - 24) / 2.0, tileY + (TILE - 24) / 2.0);
+            g2.fill(new RoundRectangle2D.Double(tileX, tileY, tile, tile, tile * 0.52, tile * 0.52));
+            double glyph = tile / TILE;
+            g2.translate(tileX + (tile - 24 * glyph) / 2.0, tileY + (tile - 24 * glyph) / 2.0);
+            g2.scale(glyph, glyph);
             paintGlyph(g2);
             g2.dispose();
         }
@@ -334,222 +582,72 @@ public class MainMenuPanel extends JPanel {
 
     // ------------------------------------------------------------------ picture
 
-    /**
-     * The dark side of the screen: faint zebra stripes, a small Ludo board turned a little, two dice
-     * and the team logo. The stripes and the board are kept as an image, which is drawn again only
-     * when the size of the window changes. The dice and the logo are drawn on top of it: a click on
-     * the dice rolls them, and a click on the logo makes it jump.
-     */
-    private static final class BoardHero extends JPanel {
+    /** The drawings of the screen. */
+    private static final class Picture {
 
-        private static final long serialVersionUID = 1L;
-        private static final int ROLL_MILLIS = 650;
-        private static final int JUMP_MILLIS = 450;
-        /** While the dice roll, their faces change this often. */
-        private static final int FACE_MILLIS = 70;
-        private static final double[] DIE_TURN = {12, -10};
-
-        private final Random random = new Random();
-        private final int[] faces = {5, 3};
-        private transient BufferedImage cache;
-        private transient Timer timer;
-        private long rollStart = -1;
-        private long jumpStart = -1;
-        private long lastFace;
-
-        BoardHero() {
-            setOpaque(true);
-            setBackground(UiTheme.INK);
-            setPreferredSize(new Dimension(520, 600));
-            MouseAdapter mouse = new MouseAdapter() {
-                @Override
-                public void mousePressed(MouseEvent e) {
-                    if (onDice(e.getX(), e.getY())) {
-                        roll();
-                    } else if (onLogo(e.getX(), e.getY())) {
-                        jump();
-                    }
-                }
-
-                @Override
-                public void mouseMoved(MouseEvent e) {
-                    boolean hot = onDice(e.getX(), e.getY()) || onLogo(e.getX(), e.getY());
-                    setCursor(Cursor.getPredefinedCursor(hot ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
-                }
-            };
-            addMouseListener(mouse);
-            addMouseMotionListener(mouse);
+        private Picture() {
         }
 
-        // s is the side of the board card; the dice and the logo are placed and sized from it
-
-        private double side() {
-            return Math.min(620, Math.min(getWidth(), getHeight()) * 0.6);
-        }
-
-        private double midX() {
-            return getWidth() / 2.0;
-        }
-
-        private double midY() {
-            return getHeight() / 2.0 - getHeight() * 0.015;
-        }
-
-        private double dieX(int i) {
-            return midX() + (i == 0 ? 0.43 : 0.616) * side();
-        }
-
-        private double dieY(int i) {
-            return midY() - (i == 0 ? 0.70 : 0.597) * side();
-        }
-
-        private double logoX() {
-            return midX() - 0.463 * side();
-        }
-
-        private double logoY() {
-            return midY() + 0.44 * side();
-        }
-
-        private boolean onDice(int x, int y) {
-            double reach = side() * 0.165 * 0.8;
-            return Math.hypot(x - dieX(0), y - dieY(0)) <= reach || Math.hypot(x - dieX(1), y - dieY(1)) <= reach;
-        }
-
-        private boolean onLogo(int x, int y) {
-            return Math.hypot(x - logoX(), y - logoY()) <= side() * 0.395 / 2;
-        }
-
-        /** Rolls the two dice: they jump and turn for a moment, and stop on two new faces. */
-        private void roll() {
-            newFaces();
-            if (SurpriseDialog.animate) {
-                rollStart = System.currentTimeMillis();
-                lastFace = rollStart;
-                run();
-            }
-            repaint();
-        }
-
-        private void jump() {
-            if (SurpriseDialog.animate) {
-                jumpStart = System.currentTimeMillis();
-                run();
-            }
-        }
-
-        private void newFaces() {
-            faces[0] = 1 + random.nextInt(6);
-            faces[1] = 1 + random.nextInt(6);
-        }
-
-        private void run() {
-            if (timer == null) {
-                timer = new Timer(16, e -> tick());
-            }
-            if (!timer.isRunning()) {
-                timer.start();
-            }
-        }
-
-        private void tick() {
-            long now = System.currentTimeMillis();
-            if (rollStart >= 0) {
-                if (now - rollStart >= ROLL_MILLIS) {
-                    rollStart = -1;
-                } else if (now - lastFace >= FACE_MILLIS) {
-                    newFaces();
-                    lastFace = now;
-                }
-            }
-            if (jumpStart >= 0 && now - jumpStart >= JUMP_MILLIS) {
-                jumpStart = -1;
-            }
-            if (rollStart < 0 && jumpStart < 0) {
-                timer.stop();
-            }
-            repaint();
-        }
-
-        /** @return how far an action that started at start has got, from 0 to 1; 1 when it is not running */
-        private static double progress(long start, int millis) {
-            return start < 0 ? 1 : Math.min(1, (System.currentTimeMillis() - start) / (double) millis);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            int w = getWidth();
-            int h = getHeight();
-            if (w <= 0 || h <= 0) {
-                return;
-            }
-            // the image has the pixels of the screen itself, so it stays sharp on a dense display
-            double scale = Math.max(1, ((Graphics2D) g).getTransform().getScaleX());
-            int pw = (int) Math.ceil(w * scale);
-            int ph = (int) Math.ceil(h * scale);
-            if (cache == null || cache.getWidth() != pw || cache.getHeight() != ph) {
-                cache = render(w, h, pw, ph, scale, side(), midX(), midY());
-            }
-            g.drawImage(cache, 0, 0, w, h, null);
-
-            Graphics2D g2 = (Graphics2D) g.create();
-            ZebraArt.smooth(g2);
-            double s = side();
-
-            double t = progress(rollStart, ROLL_MILLIS);
-            double die = s * 0.165;
-            for (int i = 0; i < 2; i++) {
-                // a rolling die goes up and comes down, and turns once while it slows down
-                double up = Math.sin(Math.PI * t) * die * 0.45;
-                double turn = (1 - t) * (1 - t) * 360 * (i == 0 ? 1 : -1);
-                paintDie(g2, dieX(i), dieY(i) - up, die, DIE_TURN[i] + turn, i == 0 ? UiTheme.PAPER : UiTheme.ACCENT,
-                        faces[i]);
-            }
-
-            double j = progress(jumpStart, JUMP_MILLIS);
-            double logo = s * 0.395;
-            double lx = logoX() - logo / 2;
-            double ly = logoY() - logo / 2;
-            for (int i = 10; i >= 1; i--) {
-                g2.setColor(new Color(0, 0, 0, 12));
-                g2.fill(new Ellipse2D.Double(lx - i * 1.5, ly - i * 1.5 + logo * 0.08, logo + 3 * i, logo + 3 * i));
-            }
-            g2.translate(0, -Math.sin(Math.PI * j) * logo * 0.16);
-            g2.rotate(Math.toRadians(Math.sin(2 * Math.PI * j) * 7), logoX(), logoY());
-            // a dark ring keeps the logo apart from the board under it
-            double ring = logo * 0.055;
-            g2.setColor(UiTheme.INK);
-            g2.fill(new Ellipse2D.Double(lx - ring, ly - ring, logo + 2 * ring, logo + 2 * ring));
-            ZebraArt.paintLogo(g2, lx, ly, logo);
-            g2.dispose();
-        }
-
-        /** The stripes and the board, which do not move. */
-        private static BufferedImage render(int w, int h, int pw, int ph, double scale, double s, double cx,
-                                            double cy) {
+        /**
+         * The part of the screen that does not move: the dark background, the board, the four
+         * pawns and the body of the card.
+         *
+         * @param s      the side of the board
+         * @param boardX the middle of the board
+         * @param diceX  the middle of the side of the dice, where the pawns stand under them
+         * @param cy     the height of the middle of the pictures
+         * @param logo   the size of the logo, which sits on the upper edge of the card
+         */
+        static BufferedImage render(int w, int h, int pw, int ph, double scale, double s, double boardX,
+                                    double diceX, double cy, Rectangle2D.Double card, int logo) {
             BufferedImage img = new BufferedImage(pw, ph, BufferedImage.TYPE_INT_RGB);
             Graphics2D g = img.createGraphics();
             ZebraArt.smooth(g);
             g.scale(scale, scale);
-            g.setColor(UiTheme.INK);
-            g.fillRect(0, 0, w, h);
-            ZebraArt.paintStripes(g, w, h, Math.max(54, Math.min(w, h) / 8.0), -32, 2027L, new Color(255, 255, 255, 16));
+            ZebraArt.paintDarkSide(g, w, h);
 
-            g.translate(cx, cy);
-            g.rotate(Math.toRadians(-8));
+            Graphics2D b = (Graphics2D) g.create();
+            b.translate(boardX, cy);
+            b.rotate(Math.toRadians(-8));
             for (int i = 10; i >= 1; i--) {
                 double grow = i * s * 0.008;
-                g.setColor(new Color(0, 0, 0, 14));
-                g.fill(new RoundRectangle2D.Double(-s / 2 - grow, -s / 2 - grow + s * 0.07, s + 2 * grow,
+                b.setColor(new Color(0, 0, 0, 14));
+                b.fill(new RoundRectangle2D.Double(-s / 2 - grow, -s / 2 - grow + s * 0.07, s + 2 * grow,
                         s + 2 * grow, s * 0.15 + 2 * grow, s * 0.15 + 2 * grow));
             }
-            g.setColor(UiTheme.BOARD_BG);
-            g.fill(new RoundRectangle2D.Double(-s / 2, -s / 2, s, s, s * 0.15, s * 0.15));
+            b.setColor(UiTheme.BOARD_BG);
+            b.fill(new RoundRectangle2D.Double(-s / 2, -s / 2, s, s, s * 0.15, s * 0.15));
             double pad = s * 0.037;
-            g.translate(-s / 2 + pad, -s / 2 + pad);
-            g.scale((s - 2 * pad) / 300.0, (s - 2 * pad) / 300.0);
-            paintBoard(g);
+            b.translate(-s / 2 + pad, -s / 2 + pad);
+            b.scale((s - 2 * pad) / 300.0, (s - 2 * pad) / 300.0);
+            paintBoard(b);
+            b.dispose();
+
+            // one pawn of each colour, standing in a row under the dice, each turned a little
+            PlayerColor[] colours = {PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE};
+            double[] turns = {-7, 4, -3, 8};
+            double pawn = s * 0.3;
+            for (int i = 0; i < colours.length; i++) {
+                double mid = diceX + (i - 1.5) * 0.25 * s;
+                double foot = cy + 0.45 * s;
+                Graphics2D p = (Graphics2D) g.create();
+                p.rotate(Math.toRadians(turns[i]), mid, foot);
+                Shape shape = ZebraArt.pawn(mid - 0.39 * pawn, foot - pawn, pawn);
+                Color colour = UiTheme.toAwt(colours[i]);
+                p.setColor(colour);
+                p.fill(shape);
+                p.setColor(UiTheme.mix(colour, Color.BLACK, 0.55));
+                p.setStroke(new BasicStroke((float) Math.max(1.2, pawn * 0.03), BasicStroke.CAP_ROUND,
+                        BasicStroke.JOIN_ROUND));
+                p.draw(shape);
+                p.dispose();
+            }
+
+            // the card, with a round place for the logo on its upper edge
+            g.setColor(UiTheme.BACKGROUND);
+            g.fill(new RoundRectangle2D.Double(card.x, card.y, card.width, card.height, 40, 40));
+            double tab = logo + 16;
+            g.fill(new Ellipse2D.Double(card.x + card.width / 2 - tab / 2, card.y - tab / 2, tab, tab));
             g.dispose();
             return img;
         }
@@ -627,7 +725,7 @@ public class MainMenuPanel extends JPanel {
         }
 
         /** A die that shows 1 to 6 points, turned by some degrees around its middle. */
-        private static void paintDie(Graphics2D g, double cx, double cy, double size, double degrees,
+        static void paintDie(Graphics2D g, double cx, double cy, double size, double degrees,
                                      Color colour, int points) {
             AffineTransform old = g.getTransform();
             g.translate(cx, cy);
