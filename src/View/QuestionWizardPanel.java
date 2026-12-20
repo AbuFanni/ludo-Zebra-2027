@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,8 +15,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import Model.Question;
@@ -29,10 +26,12 @@ import Model.QuestionLevel;
  * <p>
  * The screen only shows. It gets the list from the controller and keeps it to filter the rows;
  * the controller does the changes and tells the screen what to show after each one.
+ * <p>
+ * Everything is in one wide card in the middle of the dark screen, like the other admin screens.
  *
  * @author Waseem Abu Fanna (Zebra) – Iteration 3, US-11 (FR-68–FR-70)
  */
-public class QuestionWizardPanel extends JPanel {
+public class QuestionWizardPanel extends WideCardPanel {
 
     private static final long serialVersionUID = 1L;
     private static final String ALL_LEVELS = "כל הרמות";
@@ -47,7 +46,7 @@ public class QuestionWizardPanel extends JPanel {
             return false;
         }
     };
-    private final JTable table = new JTable(model);
+    private final JTable table = new FormStyle.Table(model);
     private final JComboBox<String> levelFilter = new JComboBox<String>();
     private final JLabel counts = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
     private final JLabel message = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
@@ -61,58 +60,57 @@ public class QuestionWizardPanel extends JPanel {
     private final List<Question> shown = new ArrayList<Question>();
 
     public QuestionWizardPanel() {
-        setLayout(new BorderLayout(0, 12));
-        setBackground(UiTheme.BACKGROUND);
-        setBorder(new EmptyBorder(24, 40, 24, 40));
-
         levelFilter.addItem(ALL_LEVELS);
         for (QuestionLevel level : QuestionLevel.values()) {
             levelFilter.addItem(level.getHebrewName());
         }
         levelFilter.setFont(UiTheme.BODY);
-        levelFilter.setPreferredSize(new Dimension(150, 34));
+        levelFilter.setPreferredSize(new Dimension(170, 40));
+        FormStyle.combo(levelFilter);
         levelFilter.addActionListener(e -> fill());
 
-        JPanel filter = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        JPanel filter = new JPanel(new BorderLayout(8, 0));
         filter.setOpaque(false);
-        filter.add(UiTheme.label("רמה:", UiTheme.BODY, UiTheme.TEXT));
-        filter.add(levelFilter);
+        filter.add(UiTheme.label("רמה:", UiTheme.BODY, UiTheme.TEXT), BorderLayout.LINE_START);
+        filter.add(levelFilter, BorderLayout.CENTER);
+        // the filter stands at the bottom of the title row, next to the table
+        JPanel filterRow = new JPanel(new BorderLayout());
+        filterRow.setOpaque(false);
+        filterRow.add(filter, BorderLayout.SOUTH);
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(UiTheme.label("ניהול שאלות", UiTheme.HEADING, UiTheme.PRIMARY), BorderLayout.LINE_START);
-        top.add(filter, BorderLayout.LINE_END);
-        add(top, BorderLayout.NORTH);
+        top.add(title("ניהול שאלות", false), BorderLayout.LINE_START);
+        top.add(filterRow, BorderLayout.LINE_END);
+        content.add(top, BorderLayout.NORTH);
 
-        table.setFont(UiTheme.BODY);
-        table.setRowHeight(30);
-        table.getTableHeader().setFont(UiTheme.BODY.deriveFont(java.awt.Font.BOLD));
-        table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         table.setDefaultRenderer(Object.class, new CellRenderer());
-        table.getColumnModel().getColumn(0).setPreferredWidth(50);
-        table.getColumnModel().getColumn(1).setPreferredWidth(80);
+        table.getColumnModel().getColumn(0).setPreferredWidth(56);
+        table.getColumnModel().getColumn(1).setPreferredWidth(96);
         table.getColumnModel().getColumn(TEXT_COLUMN).setPreferredWidth(560);
         table.getColumnModel().getColumn(3).setPreferredWidth(300);
         JScrollPane scroll = new JScrollPane(table);
         scroll.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        add(scroll, BorderLayout.CENTER);
+        FormStyle.scroll(scroll);
+        content.add(scroll, BorderLayout.CENTER);
 
         // edit and delete work on the chosen row, so they wait for a choice
         table.getSelectionModel().addListSelectionListener(e -> updateRowButtons());
         updateRowButtons();
 
-        JPanel changes = new JPanel(new FlowLayout(FlowLayout.LEADING, 10, 0));
+        // the two groups stand on the two edges of the table; a grid has no space on its own edges
+        JPanel changes = new JPanel(new GridLayout(1, 3, 10, 0));
         changes.setOpaque(false);
         for (JButton b : new JButton[]{addButton, editButton, deleteButton}) {
-            b.setPreferredSize(new Dimension(120, 44));
+            b.setPreferredSize(new Dimension(116, 46));
             changes.add(b);
         }
-        JPanel account = new JPanel(new FlowLayout(FlowLayout.LEADING, 10, 0));
+        JPanel account = new JPanel(new GridLayout(1, 2, 10, 0));
         account.setOpaque(false);
         for (JButton b : new JButton[]{passwordButton, exitButton}) {
-            b.setPreferredSize(new Dimension(170, 44));
+            b.setPreferredSize(new Dimension(160, 46));
             account.add(b);
         }
         JPanel buttons = new JPanel(new BorderLayout());
@@ -129,7 +127,7 @@ public class QuestionWizardPanel extends JPanel {
         bottom.setOpaque(false);
         bottom.add(status);
         bottom.add(buttons);
-        add(bottom, BorderLayout.SOUTH);
+        content.add(bottom, BorderLayout.SOUTH);
 
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
     }
@@ -290,13 +288,15 @@ public class QuestionWizardPanel extends JPanel {
     }
 
     /**
-     * Number and level in the middle. A text cell starts on the side its language starts from, so
-     * an English question reads from the left and a Hebrew one from the right. Text with no
-     * letters, like the answer "3", starts from the left.
+     * Number and level in the middle, and the level on a small patch in the colour of its question
+     * squares on the board. A text cell starts on the side its language starts from, so an English
+     * question reads from the left and a Hebrew one from the right. Text with no letters, like the
+     * answer "3", starts from the left.
      */
-    private static final class CellRenderer extends DefaultTableCellRenderer {
+    private static final class CellRenderer extends FormStyle.Cell {
 
         private static final long serialVersionUID = 1L;
+        private static final int LEVEL_COLUMN = 1;
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
@@ -309,6 +309,14 @@ public class QuestionWizardPanel extends JPanel {
                 setHorizontalAlignment(TextDirection.startsLeftToRight(text, true) ? LEFT : RIGHT);
             }
             setToolTipText(column >= TEXT_COLUMN ? text : null);
+            patch = null;
+            if (column == LEVEL_COLUMN) {
+                for (QuestionLevel level : QuestionLevel.values()) {
+                    if (level.getHebrewName().equals(text)) {
+                        patch = UiTheme.question(level);
+                    }
+                }
+            }
             return this;
         }
     }

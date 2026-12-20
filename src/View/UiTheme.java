@@ -16,6 +16,7 @@ import javax.swing.ButtonModel;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 
+import Model.Difficulty;
 import Model.PlayerColor;
 import Model.QuestionLevel;
 
@@ -107,6 +108,19 @@ public final class UiTheme {
     public static Color light(PlayerColor c) {
         Color base = toAwt(c);
         return mix(base, Color.WHITE, 0.35);
+    }
+
+    /** @return the colour of a game level: the colour of the question squares of the same level */
+    public static Color level(Difficulty level) {
+        switch (level) {
+            case EASY:
+                return question(QuestionLevel.EASY);
+            case MEDIUM:
+                return question(QuestionLevel.MEDIUM);
+            case HARD:
+            default:
+                return question(QuestionLevel.HARD);
+        }
     }
 
     /** @return צבע משבצת שאלה לפי הרמה: ירוק, צהוב, אדום */
