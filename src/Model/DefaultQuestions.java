@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * המאגר ההתחלתי: 50 שאלות באנגלית שכתבו חברי הצוות, לפחות 10 בכל רמה, מחומר הקורס – Agile/Scrum, MVC, תבניות עיצוב, QA ותכן
+ * המאגר ההתחלתי: 52 שאלות באנגלית שכתבו חברי הצוות, לפחות 10 בכל רמה, מחומר הקורס – Agile/Scrum, MVC, תבניות עיצוב, QA ותכן
  * תוכנה (FR-74). נכתב לקובץ השאלות בהפעלה הראשונה, ומשם המנהל עורך אותו (איטרציה 3).
  *
  * @author Mohamed Shini (Zebra) – Iteration 2, US-7 (FR-74)
@@ -26,7 +26,7 @@ public final class DefaultQuestions {
         // ==== שאלות חברי הצוות (FR-74, SDP R4), באנגלית: כל אחד כתב שאלות משלו, וה-PO בדק את התשובות.
         // כל קבוצה מסומנת בשם הכותב.
 
-        // ---- נימר זיאד: 3 קלות, 3 בינוניות, 2 קשות
+        // ---- נימר זיאד: 3 קלות, 4 בינוניות, 3 קשות (51 ו-52 נוספו באיטרציה 3)
         add(list, 1, e, "According to the Agile Manifesto, what is valued over comprehensive documentation?", 2,
                 "A detailed project plan", "Working software", "Contract negotiation", "Tools and processes");
         add(list, 2, e, "What is the purpose of the Daily Scrum?", 3,
@@ -55,6 +55,15 @@ public final class DefaultQuestions {
                 "Template Method defines a skeleton in a base class and varies steps through inheritance; Strategy swaps a whole algorithm through composition",
                 "Strategy uses only inheritance and Template Method uses only interfaces",
                 "Template Method creates objects and Strategy notifies about changes");
+        add(list, 51, m, "In Scrum, what is the Definition of Done?", 4,
+                "The date on which the current Sprint ends", "The list of Backlog items the team chose for the current Sprint",
+                "The Product Owner's approval of the whole product at the end of the project",
+                "A shared checklist that every Backlog item must meet before it counts as finished, for example reviewed, tested and merged");
+        add(list, 52, h, "To check whether new tests really protect a rule, a reviewer changes one line of the code on purpose and runs the tests again. Five tests now fail. What is this technique, and what does the result show?", 1,
+                "Mutation testing; the tests catch this fault, so they really check the rule",
+                "Regression testing; the change broke features that worked before, so it must be reverted",
+                "Mutation testing; the tests are wrong, because they should still pass after a one-line change",
+                "Smoke testing; the build is unstable, so the code cannot be tested further");
 
         // ---- מוחמד שיני: 2 קלות, 3 בינוניות, 3 קשות
         add(list, 9, e, "What is the main role of the Scrum Master?", 4,
