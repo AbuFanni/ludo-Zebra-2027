@@ -30,6 +30,8 @@ public final class SurpriseHandler {
     private boolean specialSix;
     /** מספר הצעדים בהטלת ה-UltraBoost בזמן שבוחרים כלי, אחרת -1. */
     private int specialSteps = -1;
+    /** The step die of the UltraBoost roll while a piece is chosen, otherwise -1. */
+    private int specialStep = -1;
 
     /**
      * @param game המשחק
@@ -55,6 +57,11 @@ public final class SurpriseHandler {
     /** @return מספר הצעדים בהטלת UltraBoost בזמן שבוחרים כלי אחריה; אחרת -1 */
     public int getSpecialSteps() {
         return specialSteps;
+    }
+
+    /** @return the step die of the UltraBoost roll while a piece is chosen after it, otherwise -1 */
+    public int getSpecialStep() {
+        return specialStep;
     }
 
     /** @return true אם השחקן הפסיד את התור הבא שלו, ועוד לא דילגו עליו (FR-50) */
@@ -91,6 +98,7 @@ public final class SurpriseHandler {
     void onRoll() {
         specialSix = false;
         specialSteps = -1;
+        specialStep = -1;
     }
 
     /**
@@ -110,6 +118,7 @@ public final class SurpriseHandler {
     boolean skipsTurn(Player next) {
         specialSix = false;
         specialSteps = -1;
+        specialStep = -1;
         if (!skipNextTurn.remove(next)) {
             return false;
         }
@@ -239,6 +248,7 @@ public final class SurpriseHandler {
             game.setLegalMoves(moves);
             game.setPhase(GamePhase.MOVE);
             specialSteps = steps;
+            specialStep = step;
             SurpriseResult result = new SurpriseResult(SurpriseEvent.ULTRA_BOOST, p, null, Pawn.IN_BASE,
                     Pawn.IN_BASE, step, ultra, false, AnswerResult.Limit.NONE, none, false, false, true,
                     false, false, true);
@@ -257,11 +267,10 @@ public final class SurpriseHandler {
      */
     private List<Move> ultraBoostMoves(Player owner, int step, int steps) {
         List<Move> board = new ArrayList<Move>();
-        if (steps > 0) {
-            for (Move m : game.computeLegalMoves(owner, steps)) {
-                if (m.getFrom() != Pawn.IN_BASE) {
-                    board.add(m);
-                }
+        // a piece on its home path moves by the step die only, also with multiplier 0
+        for (Move m : game.computeLegalMoves(owner, steps, false, step)) {
+            if (m.getFrom() != Pawn.IN_BASE) {
+                board.add(m);
             }
         }
         Move leave = null;
