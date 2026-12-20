@@ -56,7 +56,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` | `DiceSet`, `PlainDice`, `DiceDecorator`, `BoostDecorator`, `UltraBoostDecorator`, `DiceRoll`, `BoostDie`, `UltraBoostDie` | FR-14 עד FR-18 (US-5) | וסים |
 | `Controller` | `GameController` | חיבור מסך המשחק למודל | מוחמד, וסים |
 | `Model` / `View` / `Controller` | `Question`, `AnswerCheck`, `AnswerResult`, `QuestionFactory`, `QuestionDeck`, `QuestionRepository`, `QuestionFileException`, `DefaultQuestions`, `QuestionDialog`, שלב השאלה ב-`Game` וב-`GameController` | FR-38 עד FR-43, FR-74 (US-7) | מוחמד |
-| `Model` | השאלות של המאגר ההתחלתי ב-`DefaultQuestions`, לפי הכותבים: נימר 1–8, מוחמד 9–16, נור 17–23 ו-31–40, וסים 24–30 ו-41–50 | FR-74; מטלה 6 סעיף 5 | כל אחד לשאלות שלו |
+| `Model` | השאלות של המאגר ההתחלתי ב-`DefaultQuestions`, לפי הכותבים: נימר 1–8 ו-51–52, מוחמד 9–16, נור 17–23 ו-31–40, וסים 24–30 ו-41–50 | FR-74; מטלה 6 סעיף 5 | כל אחד לשאלות שלו |
 | `Model` / `View` / `Controller` | `SurpriseHandler` (כל לוגיקת ההפתעות), `SurpriseEvent`, `SurpriseDeck`, `SurpriseResult`, `SurpriseDialog`, `SurpriseArt`, `GameOverPanel`, נקודות חיבור קטנות ב-`Game` ושלב ההפתעה ב-`GameController`, מסך הסיום ב-`MainController` | FR-44 עד FR-54, NFR-11 חלק 2 (US-8, US-9) | נור |
 | `Model` | `AdminAccount`, `AdminFileException`, הקובץ `admin.dat` | FR-61 עד FR-65, FR-67, NFR-13 (US-11, הלוגיקה) | נור |
 | `Model` | בסיס הנתונים המוצפן ב-`QuestionRepository`, `lib/h2-2.3.232.jar` | NFR-14, FR-73 (US-11) | נור |
