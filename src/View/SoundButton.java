@@ -15,8 +15,9 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 
 /**
- * The small speaker next to the clock: a click turns the sounds of the game off or on. The speaker
- * has two waves when the sounds are on, and a cross when they are off.
+ * The speaker: a click turns all the sounds off or on. It has two waves when the sounds are on, and a
+ * cross when they are off. In the game it is next to the clock, and on the other pages it is a round
+ * button in the same corner of the window.
  *
  * @author Waseem Abu Fanna (Zebra) – Exercise 7
  */
@@ -25,28 +26,16 @@ public final class SoundButton extends JButton {
     private static final long serialVersionUID = 1L;
     private static final int WIDTH = 34;
     private static final int HEIGHT = 28;
-    private final double scale;
-    private final Color on;
-    private final Color off;
-    private final Color over;
+    private static final Color OVER = new Color(0xE6E6E0);
+    /** The size of the round button that the speaker was drawn for. */
+    private static final double ROUND = 32;
+    private static final Color EDGE = new Color(255, 255, 255, 90);
+    private final boolean round;
     private boolean soundOn = true;
 
-    /** The button of the game screen. */
-    SoundButton() {
-        this(1, UiTheme.INK, UiTheme.MUTED, new Color(0xE6E6E0));
-    }
-
-    /**
-     * @param scale the size, where 1 is the button of the game screen
-     * @param on    the colour when the sounds are on
-     * @param off   the colour when they are off
-     * @param over  the background when the mouse is over the button
-     */
-    SoundButton(double scale, Color on, Color off, Color over) {
-        this.scale = scale;
-        this.on = on;
-        this.off = off;
-        this.over = over;
+    /** @param round true for the light speaker on a dark circle, which is seen on every background */
+    SoundButton(boolean round) {
+        this.round = round;
         setFocusPainted(false);
         setContentAreaFilled(false);
         setBorderPainted(false);
@@ -54,7 +43,7 @@ public final class SoundButton extends JButton {
         setRolloverEnabled(true);
         setBorder(BorderFactory.createEmptyBorder());
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        setPreferredSize(new Dimension((int) (WIDTH * scale), (int) (HEIGHT * scale)));
+        setPreferredSize(new Dimension(WIDTH, HEIGHT));
         setMaximumSize(getPreferredSize());
         setSoundOn(true);
     }
@@ -76,16 +65,25 @@ public final class SoundButton extends JButton {
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         ZebraArt.smooth(g2);
+        double scale = round ? getHeight() / ROUND : 1;
         g2.scale(scale, scale);
         double w = getWidth() / scale;
         double h = getHeight() / scale;
-        if (getModel().isRollover() || getModel().isPressed()) {
-            g2.setColor(over);
-            g2.fill(new RoundRectangle2D.Double(1, 1, w - 2, h - 2, 8, 8));
+        double arc = round ? h : 8;
+        RoundRectangle2D.Double shape = new RoundRectangle2D.Double(1, 1, w - 2, h - 2, arc, arc);
+        boolean over = getModel().isRollover() || getModel().isPressed();
+        if (round) {
+            g2.setColor(over ? UiTheme.mix(UiTheme.PAPER, UiTheme.INK, 0.25) : UiTheme.INK);
+            g2.fill(shape);
+            g2.setColor(EDGE);
+            g2.draw(shape);
+        } else if (over) {
+            g2.setColor(OVER);
+            g2.fill(shape);
         }
         double x = w / 2 - 10;
         double y = h / 2;
-        g2.setColor(soundOn ? on : off);
+        g2.setColor(round ? soundOn ? UiTheme.PAPER : UiTheme.ACCENT : soundOn ? UiTheme.INK : UiTheme.MUTED);
         Path2D.Double speaker = new Path2D.Double();
         speaker.moveTo(x, y - 3);
         speaker.lineTo(x + 4, y - 3);
@@ -106,7 +104,7 @@ public final class SoundButton extends JButton {
         if (isFocusOwner()) {
             g2.setColor(UiTheme.ACCENT);
             g2.setStroke(new BasicStroke(2f));
-            g2.draw(new RoundRectangle2D.Double(1, 1, w - 2, h - 2, 8, 8));
+            g2.draw(shape);
         }
         g2.dispose();
     }

@@ -38,7 +38,7 @@ public class GameScreenPanel extends JPanel {
     private final BoardPanel boardPanel = new BoardPanel();
     private final JLabel levelLabel = UiTheme.label(" ", UiTheme.HEADING, UiTheme.PRIMARY);
     private final JLabel clockLabel = UiTheme.label("00:00:00", UiTheme.SUBTITLE, UiTheme.TEXT);
-    private final SoundButton soundButton = new SoundButton();
+    private final SoundButton soundButton = new SoundButton(false);
     private final JLabel turnLabel = new JLabel(" ", SwingConstants.CENTER);
     private final JLabel diceLabel = dieLabel();
     private final JLabel multiplierLabel = dieLabel();

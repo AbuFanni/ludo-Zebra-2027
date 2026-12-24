@@ -63,6 +63,18 @@ public final class SoundController implements GameListener {
         return !player.isMuted();
     }
 
+    /** A click on any of the speakers turns the sounds off or on, and all of them show it. */
+    public void bindSpeakers(SoundButton... speakers) {
+        for (SoundButton speaker : speakers) {
+            speaker.addActionListener(e -> {
+                boolean on = toggle();
+                for (SoundButton s : speakers) {
+                    s.setSoundOn(on);
+                }
+            });
+        }
+    }
+
     // ------------------------------------------------------------ the menu
 
     /**

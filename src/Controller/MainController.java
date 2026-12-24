@@ -13,7 +13,6 @@ import Model.QuestionRepository;
 import View.Dialogs;
 import View.MainFrame;
 import View.MainMenuPanel;
-import View.SoundButton;
 import View.SoundPlayer;
 
 /**
@@ -107,15 +106,7 @@ public class MainController {
             sounds.addHoverSound(b);
         }
         sounds.addClickSounds(frame.getContentPane(), frame.getGamePanel().getRollButton());
-        SoundButton[] speakers = {menu.getSoundButton(), frame.getGamePanel().getSoundButton()};
-        for (SoundButton speaker : speakers) {
-            speaker.addActionListener(e -> {
-                boolean on = sounds.toggle();
-                for (SoundButton s : speakers) {
-                    s.setSoundOn(on);
-                }
-            });
-        }
+        sounds.bindSpeakers(frame.getSoundButton(), frame.getGamePanel().getSoundButton());
     }
 
     public void showMenu() {

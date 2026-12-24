@@ -22,7 +22,6 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Random;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonModel;
@@ -83,8 +82,6 @@ public class MainMenuPanel extends JPanel {
     private final transient MenuCard.Logo pawn = new MenuCard.Logo(this);
     private long rollStart = -1;
     private long lastFace;
-    private final SoundButton soundButton = new SoundButton(1.4, new Color(255, 255, 255, 220),
-            new Color(255, 255, 255, 120), new Color(255, 255, 255, 40));
     private transient Runnable diceListener = () -> { };
     private transient Runnable logoListener = () -> { };
 
@@ -117,7 +114,7 @@ public class MainMenuPanel extends JPanel {
         holder.add(column);
 
         add(holder, BorderLayout.CENTER);
-        add(bottomLine(), BorderLayout.SOUTH);
+        add(MenuCard.credits(), BorderLayout.SOUTH);
 
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -139,21 +136,6 @@ public class MainMenuPanel extends JPanel {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
-    }
-
-    /** The two lines about the team in the middle, and the speaker in the corner. */
-    private JPanel bottomLine() {
-        JPanel line = new JPanel(new BorderLayout());
-        line.setOpaque(false);
-        JPanel corner = new JPanel(new GridBagLayout());
-        corner.setOpaque(false);
-        corner.setBorder(BorderFactory.createEmptyBorder(0, 16, 12, 16));
-        corner.add(soundButton);
-        line.add(MenuCard.credits(), BorderLayout.CENTER);
-        line.add(corner, BorderLayout.LINE_END);
-        // the same width on the other side, so the text stays in the middle
-        line.add(Box.createHorizontalStrut(corner.getPreferredSize().width), BorderLayout.LINE_START);
-        return line;
     }
 
     private static void stack(JPanel column, JComponent c, int gapAfter) {
@@ -237,10 +219,6 @@ public class MainMenuPanel extends JPanel {
 
     public JButton getExitButton() {
         return exitButton;
-    }
-
-    public SoundButton getSoundButton() {
-        return soundButton;
     }
 
     /** @param listener is called when the player rolls the dice of the menu */
