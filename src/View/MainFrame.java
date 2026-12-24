@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.util.Locale;
+import java.util.function.Consumer;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
@@ -45,6 +46,7 @@ public class MainFrame extends JFrame {
     private final QuestionFormPanel questionFormPanel = new QuestionFormPanel();
     private String currentCard = MENU;
     private boolean opened;
+    private transient Consumer<String> cardListener = name -> { };
 
     public MainFrame() {
         super("Ludo Zebra");
@@ -106,6 +108,12 @@ public class MainFrame extends JFrame {
     public void showCard(String name) {
         currentCard = name;
         cards.show(root, name);
+        cardListener.accept(name);
+    }
+
+    /** @param listener gets the name of every screen that is shown (for the music) */
+    public void setCardListener(Consumer<String> listener) {
+        cardListener = listener;
     }
 
     /** @return שם המסך שמוצג עכשיו */

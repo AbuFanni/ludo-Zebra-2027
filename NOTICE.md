@@ -27,6 +27,7 @@ https://github.com/AlexandrosPlessias/Ludo-Griniaris-Game
 - בדיקת מסך ההגדרה עם הודעה ליד כל שדה (`GameSetupValidator`).
 - שמירת ההיסטוריה בקובץ ה-CSV של הקורס ומסך ההיסטוריה.
 - בדיקות היחידה (`test/Model/ModelTests.java`).
+- צלילי המשחק (`src/View/sounds/`): נוצרו בקוד בשביל הפרויקט, בלי הקלטות ובלי קבצים של אחרים.
 
 ## ספריות חיצוניות
 
