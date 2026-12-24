@@ -82,6 +82,8 @@ public class MainMenuPanel extends JPanel {
     private final transient MenuCard.Logo pawn = new MenuCard.Logo(this);
     private long rollStart = -1;
     private long lastFace;
+    private transient Runnable diceListener = () -> { };
+    private transient Runnable logoListener = () -> { };
 
     public MainMenuPanel() {
         super(new BorderLayout());
@@ -119,8 +121,10 @@ public class MainMenuPanel extends JPanel {
             public void mousePressed(MouseEvent e) {
                 if (onDice(e.getX(), e.getY())) {
                     roll();
+                    diceListener.run();
                 } else if (onLogo(e.getX(), e.getY())) {
                     pawn.jump();
+                    logoListener.run();
                 }
             }
 
@@ -215,6 +219,16 @@ public class MainMenuPanel extends JPanel {
 
     public JButton getExitButton() {
         return exitButton;
+    }
+
+    /** @param listener is called when the player rolls the dice of the menu */
+    public void setDiceListener(Runnable listener) {
+        diceListener = listener;
+    }
+
+    /** @param listener is called when the player makes the logo jump */
+    public void setLogoListener(Runnable listener) {
+        logoListener = listener;
     }
 
     // ------------------------------------------------------------------ places

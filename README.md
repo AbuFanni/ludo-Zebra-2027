@@ -65,11 +65,13 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` / `View` / `Controller` | `HistoryQuery`, `HistoryColumn`, `HistoryLoadResult`; סינון, מיון, שורות פגומות, כתיבה בטוחה ו"נסה שוב" ב-`HistoryRepository`, `HistoryPanel` ו-`HistoryController` | FR-57 עד FR-60, NFR-12 (US-10) | נימר |
 | `Model` / `Controller` | כלל מסלול הבית ב-`Game.computeLegalMoves`, אותו כלל אחרי הפתעת UltraBoost ב-`SurpriseHandler`, וההסבר ב-`GameController` | FR-16, FR-24 | וסים |
 | `View` / `Controller` | `MenuCard`, `WideCardPanel`, `FormStyle`, `ColourSlider`, ושינויים בשאר המסכים: עיצוב אחד לכל המסכים, מסך מלא, הודעות שגיאה בזמן ההקלדה ופודיום מלא במסך הסיום | FR-01, FR-03 עד FR-06, FR-54 | וסים |
+| `View` / `Controller` | `Sound`, `SoundPlayer`, `SoundMixer`, `SoundButton`, `SoundController`, הקבצים ב-`View/sounds`: צלילי המשחק וכפתור ההשתקה | בונוס, מטלה 7 | וסים |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
 | `test` | `AdminAccountTest` (JUnit 5, JU-N01 עד JU-N12) | FR-61 עד FR-65, FR-67, NFR-13; מטלה 6 סעיף 2c | נור |
 | `test` | `DiceDecoratorTest` (JUnit 5, JU-W01 עד JU-W12) | FR-15 עד FR-17, FR-20 (US-5, תבנית Decorator); מטלה 6 סעיף 2c | וסים |
 | `test` | `GameOverLayoutTest` (JUnit 5, JU-W13 עד JU-W15): הפודיום והכפתורים במסך הסיום נשארים בגודל מלא עם שורת השמירה | FR-54, FR-57 | וסים |
+| `test` | `SoundEventsTest`, `SoundMixerTest`, `SoundButtonTest` (JUnit 5, JU-W16 עד JU-W35) | צלילי המשחק: בונוס, מטלה 7 | וסים |
 | `test` | `HistoryQueryTest` (JUnit 5, JU-H01 עד JU-H17), `HistorySaveTest` (JUnit 5, JU-S01 עד JU-S08) | FR-57 עד FR-60, NFR-12 (US-10); מטלה 6 סעיף 2c | נימר |
 | `test` | `SystemChecksTest` (JUnit 5, JU-P01 עד JU-P05), `Perf.SystemChecks`, `system-checks.sh`, `system-checks.bat` | NFR-02, NFR-03, NFR-04 | נימר (Scrum master) |
 | — | הרצת JUnit ב-`build.sh` וב-`build.bat`, `lib/junit-platform-console-standalone-1.11.4.jar` | מטלה 6 סעיף 2c | נור |
@@ -140,7 +142,13 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - כלל מסלול הבית: כלי שכבר נמצא במסלול הבית זז לפי קוביית הצעדים בלבד.
 - עיצוב חדש לכל המסכים: כרטיס אחד במרכז מסך כהה, מסך מלא, שגיאות בזמן ההקלדה במסך ההגדרה, ופודיום מלא
   במסך הסיום.
-- 74 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
+- 94 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
+
+### מטלה 7 (בונוסים)
+
+- צלילים במשחק: הטלת קוביות, צעד של כלי, יציאה מהטירה, אכילה, שאלה, תשובה נכונה ושגויה, הפתעה והגעה לבית. מנגינת רקע
+  בכל המסכים, חלשה יותר בזמן משחק. בתפריט: צלילים לכפתורים, לקוביות וללוגו. כפתור הרמקול
+  בפינה השמאלית העליונה של כל מסך משתיק ומפעיל הכול. במחשב בלי רמקולים המשחק עובד כרגיל, בלי צלילים.
 
 ## מצב הפרויקט
 

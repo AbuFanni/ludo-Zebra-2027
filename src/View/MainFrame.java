@@ -5,8 +5,12 @@ import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.Window;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.Locale;
+import java.util.function.Consumer;
 import javax.swing.JFrame;
+import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
@@ -43,8 +47,11 @@ public class MainFrame extends JFrame {
     private final ChangePasswordPanel adminPasswordPanel = new ChangePasswordPanel();
     private final QuestionWizardPanel questionsPanel = new QuestionWizardPanel();
     private final QuestionFormPanel questionFormPanel = new QuestionFormPanel();
+    /** The speaker in the corner of all the pages. The game has its own, in the same corner next to the clock. */
+    private final SoundButton soundButton = new SoundButton(true);
     private String currentCard = MENU;
     private boolean opened;
+    private transient Consumer<String> cardListener = name -> { };
 
     public MainFrame() {
         super("Ludo Zebra");
@@ -59,6 +66,15 @@ public class MainFrame extends JFrame {
         root.add(questionFormPanel, ADMIN_QUESTION);
         root.add(gameOverPanel, GAME_OVER);
         setContentPane(root);
+        soundButton.setFocusable(false); // the keyboard starts at the first field of the page, and not here
+        getLayeredPane().add(soundButton, JLayeredPane.PALETTE_LAYER);
+        getLayeredPane().addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                placeSoundButton();
+            }
+        });
+        placeSoundButton();
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         setIconImages(ZebraArt.windowIcons());
         root.setBackground(UiTheme.BACKGROUND);
@@ -102,10 +118,30 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /** Top left on every page: outside the cards, also in the smallest window, where it is smaller. */
+    void placeSoundButton() {
+        boolean low = getLayeredPane().getHeight() < WideCardPanel.LOGO_FROM;
+        int size = low ? 30 : 42;
+        int gap = low ? 3 : 14;
+        soundButton.setBounds(gap, gap, size, size);
+    }
+
+    /** @return the speaker of all the pages except the game */
+    public SoundButton getSoundButton() {
+        return soundButton;
+    }
+
     /** עובר למסך. */
     public void showCard(String name) {
         currentCard = name;
         cards.show(root, name);
+        soundButton.setVisible(!GAME.equals(name));
+        cardListener.accept(name);
+    }
+
+    /** @param listener gets the name of every screen that is shown (for the music) */
+    public void setCardListener(Consumer<String> listener) {
+        cardListener = listener;
     }
 
     /** @return שם המסך שמוצג עכשיו */
