@@ -47,6 +47,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | חבילה | קבצים | דרישות | אחראי |
 | --- | --- | --- | --- |
 | `View` | `MainFrame`, `MainMenuPanel`, `GameSetupPanel`, `PlaceholderPanel`, `Dialogs`, `UiTheme` | FR-01 עד FR-06 | נור |
+| `View` / `test` | `PageTransition`: מעבר חלק בין המסכים, `PageTransitionTest` (JUnit 5, JU-W36 עד JU-W42) | בונוס, מטלה 7 | וסים |
 | `Controller` | `Main`, `MainController`, `SetupController` | FR-01, FR-02 | נור |
 | `Model` | `Player`, `PlayerColor`, `GameSettings`, `GameSetupValidator`, `SetupValidationResult` | FR-04 עד FR-08 | נימר |
 | `Model` | `Difficulty`, `Position`, `Board`, `BoardBuilder`, `Square` והיורשים, `SquareKind`, `SquareFactory`, `QuestionLevel` | FR-09 | נימר |

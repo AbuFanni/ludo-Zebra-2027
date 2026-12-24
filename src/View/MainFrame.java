@@ -34,6 +34,7 @@ public class MainFrame extends JFrame {
 
     private final CardLayout cards = new CardLayout();
     private final JPanel root = new JPanel(cards);
+    private final PageTransition transition = new PageTransition(root);
     private final MainMenuPanel menuPanel = new MainMenuPanel();
     private final GameSetupPanel setupPanel = new GameSetupPanel();
     private final GameScreenPanel gamePanel = new GameScreenPanel();
@@ -104,6 +105,7 @@ public class MainFrame extends JFrame {
 
     /** עובר למסך. */
     public void showCard(String name) {
+        transition.start(currentCard, name);
         currentCard = name;
         cards.show(root, name);
     }
