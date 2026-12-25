@@ -2,6 +2,8 @@ package Controller;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import javax.swing.Timer;
@@ -12,10 +14,12 @@ import Model.Question;
 import Model.QuestionBank;
 import Model.QuestionFileException;
 import Model.QuestionRepository;
+import Model.QuestionStat;
 import View.AdminLoginPanel;
 import View.ChangePasswordPanel;
 import View.MainFrame;
 import View.QuestionFormPanel;
+import View.QuestionStatsPanel;
 import View.QuestionWizardPanel;
 
 /**
@@ -47,11 +51,16 @@ public class AdminController {
     static final String MSG_DELETED = "השאלה נמחקה.";
     static final String MSG_CHOOSE_ROW = "בחרו שאלה בטבלה.";
     static final String MSG_BANK_NOT_SAVED = "לא הצלחנו לשמור את המאגר, ולכן שום דבר לא השתנה.";
+    /** Bonus, Exercise 7 (Nour): the statistics screen. */
+    static final String MSG_STATS_RESET = "הנתונים אופסו. הספירה מתחילה מחדש מהמשחק הבא.";
+    static final String MSG_STATS_NOT_RESET = "לא הצלחנו לאפס את הנתונים, ולכן שום דבר לא השתנה.";
 
     private final AdminLoginPanel loginView;
     private final ChangePasswordPanel passwordView;
     private final QuestionWizardPanel wizardView;
     private final QuestionFormPanel formView;
+    /** Bonus, Exercise 7 (Nour); null when the window has no statistics screen. */
+    private final QuestionStatsPanel statsView;
     private final AdminAccount auth;
     private final QuestionRepository questions;
     private final QuestionBank bank;
@@ -72,10 +81,23 @@ public class AdminController {
             QuestionWizardPanel wizardView, QuestionFormPanel formView, AdminAccount auth,
             QuestionRepository questions,
             Consumer<String> showCard, Runnable backToMenu) {
+        this(loginView, passwordView, wizardView, formView, null, auth, questions, showCard, backToMenu);
+    }
+
+    /**
+     * The same, with the statistics screen of the answers (bonus, Exercise 7).
+     *
+     * @param statsView the statistics screen; null for none
+     */
+    public AdminController(AdminLoginPanel loginView, ChangePasswordPanel passwordView,
+            QuestionWizardPanel wizardView, QuestionFormPanel formView, QuestionStatsPanel statsView,
+            AdminAccount auth, QuestionRepository questions,
+            Consumer<String> showCard, Runnable backToMenu) {
         this.loginView = loginView;
         this.passwordView = passwordView;
         this.wizardView = wizardView;
         this.formView = formView;
+        this.statsView = statsView;
         this.auth = auth;
         this.questions = questions;
         this.bank = new QuestionBank(questions);
@@ -96,6 +118,13 @@ public class AdminController {
         wizardView.getDeleteButton().addActionListener(e -> deleteQuestion());
         formView.getSaveButton().addActionListener(e -> saveQuestion());
         formView.getCancelButton().addActionListener(e -> backToWizard());
+        if (statsView != null) {
+            wizardView.getStatsButton().addActionListener(e -> openStats());
+            statsView.getBackButton().addActionListener(e -> backToWizard());
+            statsView.getResetButton().addActionListener(e -> resetStats());
+        } else {
+            wizardView.getStatsButton().setVisible(false);
+        }
     }
 
     /**
@@ -378,5 +407,44 @@ public class AdminController {
         loginView.reset();
         passwordView.reset(false);
         backToMenu.run();
+    }
+
+    // ---------------------------------------------------------------- bonus, Exercise 7 (Nour)
+
+    /**
+     * Opens the statistics of the answers: how often each question was asked in a game, how often
+     * it was answered right, and whether that fits its level. Only after a login, like the wizard.
+     */
+    void openStats() {
+        if (!mayEdit()) {
+            open();
+            return;
+        }
+        try {
+            List<Question> all = bank.load();
+            Map<Integer, QuestionStat> stats = questions.loadStats();
+            statsView.showStats(all, stats);
+        } catch (QuestionFileException e) {
+            statsView.showError("לא הצלחנו לקרוא את " + questions.getFile().getName() + ": " + e.getMessage());
+        }
+        showCard.accept(MainFrame.QUESTION_STATS);
+    }
+
+    /** Deletes the counts after the admin confirms. The questions do not change. */
+    void resetStats() {
+        if (!mayEdit()) {
+            open();
+            return;
+        }
+        if (!statsView.confirmReset()) {
+            return;
+        }
+        try {
+            questions.resetStats();
+            statsView.showStats(bank.load(), questions.loadStats());
+            statsView.showMessage(MSG_STATS_RESET);
+        } catch (IOException e) { // also a QuestionFileException, which is an IOException
+            statsView.showRefusal(MSG_STATS_NOT_RESET);
+        }
     }
 }
