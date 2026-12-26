@@ -27,6 +27,10 @@ https://github.com/AlexandrosPlessias/Ludo-Griniaris-Game
 - בדיקת מסך ההגדרה עם הודעה ליד כל שדה (`GameSetupValidator`).
 - שמירת ההיסטוריה בקובץ ה-CSV של הקורס ומסך ההיסטוריה.
 - בדיקות היחידה (`test/Model/ModelTests.java`).
+- צלילי המשחק (`src/View/sounds/`): נוצרו בקוד בשביל הפרויקט, בלי הקלטות ובלי קבצים של אחרים, חוץ משיר אחד:
+  `song_plum.wav` הוא "P. I. Tchaikovsky: Dance of the Sugar Plum Fairy" בביצוע Kevin MacLeod (incompetech.com),
+  ברישיון Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). מה שונה בקובץ: הומר ל-WAV בערוץ
+  אחד, נחתך השקט בהתחלה ובסוף, ועוצמת הקול אוזנה.
 
 ## ספריות חיצוניות
 

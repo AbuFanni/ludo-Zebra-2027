@@ -3,14 +3,18 @@ package Controller;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
+import javax.swing.JButton;
 
 import Model.AdminAccount;
 import Model.GameSettings;
 import Model.HistoryRepository;
 import Model.Player;
 import Model.QuestionRepository;
+import Model.Settings;
 import View.Dialogs;
 import View.MainFrame;
+import View.MainMenuPanel;
+import View.SoundPlayer;
 
 /**
  * הניווט בין המסכים ואישור היציאה (FR-01, FR-02).
@@ -27,12 +31,27 @@ public class MainController {
     private final GameController gameController;
     private final HistoryController historyController;
     private final AdminController adminController;
+    private final SoundController sounds;
+    private final SettingsController settingsController;
 
+    /** The program without sounds, for the tests. */
     public MainController(MainFrame frame, HistoryRepository history, QuestionRepository questions,
             AdminAccount admin) {
+        this(frame, history, questions, admin, SoundPlayer.silent(), new Settings(null));
+    }
+
+    /**
+     * @param player   plays the sounds of the game
+     * @param settings what the player chose on the settings page
+     */
+    public MainController(MainFrame frame, HistoryRepository history, QuestionRepository questions,
+            AdminAccount admin, SoundPlayer player, Settings settings) {
         this.frame = frame;
+        this.sounds = new SoundController(player);
+        this.settingsController = new SettingsController(settings, frame, sounds);
         this.setupController = new SetupController(frame.getSetupPanel(), this);
-        this.gameController = new GameController(frame, frame.getGamePanel(), history, questions, this);
+        this.gameController = new GameController(frame, frame.getGamePanel(), history, questions, this,
+                sounds);
         this.historyController = new HistoryController(frame.getHistoryPanel(), history);
         this.adminController = new AdminController(frame.getAdminLoginPanel(), frame.getAdminPasswordPanel(),
                 frame.getQuestionsPanel(), frame.getQuestionFormPanel(), admin, questions, frame::showCard,
@@ -44,7 +63,9 @@ public class MainController {
         frame.getMenuPanel().getNewGameButton().addActionListener(e -> showSetup());
         frame.getMenuPanel().getHistoryButton().addActionListener(e -> showHistory());
         frame.getMenuPanel().getQuestionsButton().addActionListener(e -> adminController.open());
+        frame.getMenuPanel().getSettingsButton().addActionListener(e -> settingsController.open());
         frame.getMenuPanel().getExitButton().addActionListener(e -> requestQuit());
+        frame.getSettingsPanel().getBackButton().addActionListener(e -> showMenu());
         frame.getHistoryPanel().getBackButton().addActionListener(e -> showMenu());
         frame.getGamePanel().getExitButton().addActionListener(e -> requestLeaveGame());
         frame.getGameOverPanel().getNewGameButton().addActionListener(e -> {
@@ -61,14 +82,40 @@ public class MainController {
         setupController.bind();
         gameController.bind();
         adminController.bind();
+        settingsController.bind();
         frame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
                 requestCloseWindow();
             }
+
+            @Override
+            public void windowIconified(WindowEvent e) {
+                sounds.windowHidden();
+            }
+
+            @Override
+            public void windowDeiconified(WindowEvent e) {
+                sounds.screenShown(frame.getCurrentCard());
+            }
         });
+        bindSounds();
         showMenu();
         frame.setVisible(true);
+    }
+
+    /** Last of all the listeners: Swing calls the newest one first, so a click is heard before its window opens. */
+    private void bindSounds() {
+        MainMenuPanel menu = frame.getMenuPanel();
+        frame.setCardListener(sounds::screenShown);
+        menu.setDiceListener(sounds::menuDiceRolled);
+        menu.setLogoListener(sounds::logoJumped);
+        for (JButton b : new JButton[]{menu.getNewGameButton(), menu.getHistoryButton(), menu.getQuestionsButton(),
+                menu.getSettingsButton(), menu.getExitButton()}) {
+            sounds.addHoverSound(b);
+        }
+        sounds.addClickSounds(frame.getContentPane(), frame.getGamePanel().getRollButton());
+        sounds.bindSpeakers(frame.getSoundButton(), frame.getGamePanel().getSoundButton());
     }
 
     public void showMenu() {
