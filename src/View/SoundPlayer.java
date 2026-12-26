@@ -22,6 +22,12 @@ public interface SoundPlayer {
      */
     void setMusic(double volume);
 
+    /** Changes the song in the background: the old one goes out softly, and the new one comes in from its start. */
+    void setSong(Song song);
+
+    /** @param volume of all the sounds except the music, 0 to 1 */
+    void setVolume(double volume);
+
     /** Turns all the sounds off, also the ones that are playing now, or on again. */
     void setMuted(boolean muted);
 
@@ -39,6 +45,16 @@ public interface SoundPlayer {
 
             @Override
             public void setMusic(double volume) {
+                // quiet on purpose
+            }
+
+            @Override
+            public void setSong(Song song) {
+                // quiet on purpose
+            }
+
+            @Override
+            public void setVolume(double volume) {
                 // quiet on purpose
             }
 

@@ -10,6 +10,7 @@ import Model.DefaultQuestions;
 import Model.HistoryRepository;
 import Model.AdminAccount;
 import Model.QuestionRepository;
+import Model.Settings;
 import View.Dialogs;
 import View.MainFrame;
 import View.SoundMixer;
@@ -41,7 +42,8 @@ public final class Main {
             QuestionRepository questions = new QuestionRepository(new File(appDirectory(), QuestionRepository.DEFAULT_FILE));
             createQuestionsFile(questions);
             AdminAccount admin = new AdminAccount(new File(appDirectory(), AdminAccount.DEFAULT_FILE));
-            new MainController(frame, history, questions, admin, SoundMixer.start()).start();
+            Settings settings = new Settings(new File(appDirectory(), Settings.DEFAULT_FILE));
+            new MainController(frame, history, questions, admin, SoundMixer.start(), settings).start();
         });
     }
 

@@ -38,7 +38,7 @@ import Model.PlayerColor;
  * מסך הפתיחה: משחק חדש, היסטוריית משחקים, ניהול שאלות ויציאה (FR-01).
  * <p>
  * The menu is a card in the middle of the screen: the team logo, the name of the game and the
- * four buttons. The screen around it is dark, with a small Ludo board on one side, and two dice
+ * five buttons. The screen around it is dark, with a small Ludo board on one side, and two dice
  * and four pawns on the other. Everything is drawn in code, with no image files. A click on the
  * dice rolls them, and a click on the logo makes it jump.
  *
@@ -61,6 +61,8 @@ public class MainMenuPanel extends JPanel {
             new MenuButton("היסטוריית משחקים", MenuButton.Kind.SECONDARY, MenuButton.Glyph.CLOCK);
     private final JButton questionsButton =
             new MenuButton("ניהול שאלות", MenuButton.Kind.SECONDARY, MenuButton.Glyph.QUESTION);
+    private final JButton settingsButton =
+            new MenuButton("הגדרות", MenuButton.Kind.SECONDARY, MenuButton.Glyph.SLIDERS);
     private final JButton exitButton = new MenuButton("יציאה", MenuButton.Kind.EXIT, MenuButton.Glyph.NONE);
     private final JLabel name = UiTheme.label(NAME, nameFont(), UiTheme.INK);
     private final JPanel column = new JPanel();
@@ -68,7 +70,7 @@ public class MainMenuPanel extends JPanel {
     private final Box.Filler nameGap = MenuCard.gap(8);
     private final Box.Filler stripeGap = MenuCard.gap(14);
     private final Box.Filler taglineGap = MenuCard.gap(22);
-    private final Box.Filler[] buttonGaps = {MenuCard.gap(10), MenuCard.gap(10), MenuCard.gap(10)};
+    private final Box.Filler[] buttonGaps = {MenuCard.gap(8), MenuCard.gap(8), MenuCard.gap(8), MenuCard.gap(8)};
     private final Box.Filler bottomGap = MenuCard.gap(20);
     /** How much of the way from the smallest sizes to the largest the menu has now, in percent. */
     private int room = -1;
@@ -99,7 +101,7 @@ public class MainMenuPanel extends JPanel {
         column.add(stripeGap);
         stack(column, UiTheme.label("לודו עם שאלות בהנדסת תוכנה", UiTheme.SUBTITLE.deriveFont(18f), UiTheme.LINE), 0);
         column.add(taglineGap);
-        JButton[] wide = {newGameButton, historyButton, questionsButton};
+        JButton[] wide = {newGameButton, historyButton, questionsButton, settingsButton};
         for (int i = 0; i < wide.length; i++) {
             stack(column, wide[i], 0);
             column.add(buttonGaps[i]);
@@ -162,16 +164,16 @@ public class MainMenuPanel extends JPanel {
         MenuCard.resize(topGap, MenuCard.top(room));
         MenuCard.resize(nameGap, 8 + 6 * k);
         MenuCard.resize(stripeGap, 14 + 8 * k);
-        MenuCard.resize(taglineGap, 22 + 18 * k);
-        for (JButton b : new JButton[]{newGameButton, historyButton, questionsButton}) {
-            fix(b, COLUMN, (int) Math.round(60 + 20 * k));
+        MenuCard.resize(taglineGap, 14 + 20 * k);
+        for (JButton b : new JButton[]{newGameButton, historyButton, questionsButton, settingsButton}) {
+            fix(b, COLUMN, (int) Math.round(50 + 12 * k));
             b.setFont(UiTheme.BUTTON.deriveFont((float) (19 + 3 * k)));
         }
         for (Box.Filler g : buttonGaps) {
-            MenuCard.resize(g, 10 + 8 * k);
+            MenuCard.resize(g, 8 + 5 * k);
         }
         fix(exitButton, COLUMN, (int) Math.round(40 + 10 * k));
-        MenuCard.resize(bottomGap, 20 + 16 * k);
+        MenuCard.resize(bottomGap, 14 + 16 * k);
         // the card has the same height on every screen that uses it
         column.setPreferredSize(new Dimension(COLUMN, MenuCard.height(room)));
         column.invalidate();
@@ -215,6 +217,10 @@ public class MainMenuPanel extends JPanel {
 
     public JButton getQuestionsButton() {
         return questionsButton;
+    }
+
+    public JButton getSettingsButton() {
+        return settingsButton;
     }
 
     public JButton getExitButton() {
@@ -412,7 +418,7 @@ public class MainMenuPanel extends JPanel {
 
         enum Kind { PRIMARY, SECONDARY, EXIT }
 
-        enum Glyph { PLAY, CLOCK, QUESTION, NONE }
+        enum Glyph { PLAY, CLOCK, QUESTION, SLIDERS, NONE }
 
         private static final int ARC = 18;
         /** The size of the icon tile that the icons were drawn for. */
@@ -544,6 +550,14 @@ public class MainMenuPanel extends JPanel {
                     FontMetrics fm = g.getFontMetrics();
                     g.drawString("?", (float) (12 - fm.stringWidth("?") / 2.0),
                             (float) (12 - fm.getHeight() / 2.0 + fm.getAscent()));
+                    break;
+                case SLIDERS:
+                    double[] knobs = {15.5, 8.5, 13};
+                    for (int i = 0; i < knobs.length; i++) {
+                        double y = 5.5 + 6.5 * i;
+                        g.draw(new Line2D.Double(4, y, 20, y));
+                        g.fill(new Ellipse2D.Double(knobs[i] - 2.8, y - 2.8, 5.6, 5.6));
+                    }
                     break;
                 case NONE:
                 default:

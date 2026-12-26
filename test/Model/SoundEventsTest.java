@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import Controller.SoundController;
 import View.MainFrame;
+import View.Song;
 import View.Sound;
 import View.SoundPlayer;
 
@@ -45,6 +46,16 @@ class SoundEventsTest {
         @Override
         public void setMusic(double volume) {
             played.add("music " + volume);
+        }
+
+        @Override
+        public void setSong(Song song) {
+            played.add("song " + song.name());
+        }
+
+        @Override
+        public void setVolume(double volume) {
+            played.add("volume " + volume);
         }
 
         @Override

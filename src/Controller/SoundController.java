@@ -18,6 +18,7 @@ import Model.RollResult;
 import Model.SurpriseResult;
 import View.MainFrame;
 import View.Sound;
+import View.Song;
 import View.SoundButton;
 import View.SoundPlayer;
 
@@ -42,6 +43,10 @@ public final class SoundController implements GameListener {
     /** From this time on, a new event is heard at once. */
     private long freeAt = Long.MIN_VALUE;
     private long nextStepAt = Long.MIN_VALUE;
+    private SoundButton[] speakers = {};
+    /** How loud the music is on this page, before the volume that the player chose. */
+    private double musicHere;
+    private double musicVolume = 1;
 
     public SoundController(SoundPlayer player) {
         this(player, () -> System.nanoTime() / 1_000_000L);
@@ -56,7 +61,32 @@ public final class SoundController implements GameListener {
     /** Turns the sounds off or on. @return true if they are on now */
     public boolean toggle() {
         player.setMuted(!player.isMuted());
+        for (SoundButton s : speakers) {
+            s.setSoundOn(isOn());
+        }
         return isOn();
+    }
+
+    public void turnOn() {
+        if (!isOn()) {
+            toggle();
+        }
+    }
+
+    /** The volumes that the player chose, 0 to 100. */
+    public void setVolumes(int sounds, int music) {
+        player.setVolume(gain(sounds));
+        musicVolume = gain(music);
+        player.setMusic(musicHere * musicVolume);
+    }
+
+    /** The ear hears half of the strength as only a little lower, so 50% on the page is a quarter of the strength. */
+    static double gain(int percent) {
+        return percent / 100.0 * percent / 100.0;
+    }
+
+    public void setSong(Song song) {
+        player.setSong(song);
     }
 
     public boolean isOn() {
@@ -65,13 +95,9 @@ public final class SoundController implements GameListener {
 
     /** A click on any of the speakers turns the sounds off or on, and all of them show it. */
     public void bindSpeakers(SoundButton... speakers) {
+        this.speakers = speakers;
         for (SoundButton speaker : speakers) {
-            speaker.addActionListener(e -> {
-                boolean on = toggle();
-                for (SoundButton s : speakers) {
-                    s.setSoundOn(on);
-                }
-            });
+            speaker.addActionListener(e -> toggle());
         }
     }
 
@@ -82,11 +108,13 @@ public final class SoundController implements GameListener {
      * so the sounds of the game are heard over it.
      */
     public void screenShown(String card) {
-        player.setMusic(MainFrame.GAME.equals(card) ? MUSIC_IN_GAME : 1);
+        musicHere = MainFrame.GAME.equals(card) ? MUSIC_IN_GAME : 1;
+        player.setMusic(musicHere * musicVolume);
     }
 
     /** No music while the window is hidden. */
     public void windowHidden() {
+        musicHere = 0;
         player.setMusic(0);
     }
 
