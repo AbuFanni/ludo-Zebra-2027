@@ -1,14 +1,10 @@
 package View;
 
-import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RadialGradientPaint;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.HierarchyEvent;
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import javax.swing.JButton;
@@ -162,12 +158,7 @@ public class GameScreenPanel extends JPanel {
     }
 
     private void paintTable(Graphics2D g) {
-        int w = getWidth();
-        int h = getHeight();
-        ZebraArt.paintDarkSide(g, w, h);
-        g.setPaint(new RadialGradientPaint(new Point2D.Double(w * .5, h * .35), Math.max(1f, w * .75f), new float[]{0, 1},
-                new Color[]{new Color(255, 236, 205, 13), new Color(0, 0, 0, 110)}));
-        g.fill(new Rectangle2D.Double(0, 0, w, h));
+        ZebraArt.paintDarkSide(g, getWidth(), getHeight()); // the same background as the other pages
         BoardArt.paintShadow(g, boardPanel.getX(), boardPanel.getY(), boardPanel.getWidth());
     }
 
