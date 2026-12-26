@@ -25,6 +25,8 @@ rem Relative paths on purpose: a full path with Hebrew folder names breaks in cm
 rem If you add a package, add it to these lists.
 "%BIN%javac" --release 17 -encoding UTF-8 -cp "%H2%" -d build\classes src\Model\*.java src\View\*.java src\Controller\*.java || exit /b 1
 xcopy /e /i /q src\View\images build\classes\View\images >nul
+xcopy /e /i /q src\View\sounds build\classes\View\sounds >nul
+xcopy /e /i /q src\View\fonts build\classes\View\fonts >nul
 
 "%BIN%javac" --release 17 -encoding UTF-8 -cp "build\classes;%H2%;%JUNIT%" -d build\test test\Model\*.java test\View\*.java || exit /b 1
 "%BIN%java" -cp "build\classes;build\test;%H2%" Model.ModelTests || exit /b 1

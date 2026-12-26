@@ -26,7 +26,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.AbstractButton;
 import javax.swing.JDialog;
-import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.DisplayName;
@@ -138,7 +137,7 @@ class PawnAnimationTest {
     private static void click(BoardPanel b, Pawn p) throws Exception {
         onEdt(() -> {
             Rectangle r = pawnBounds(b).get(p);
-            b.dispatchEvent(new MouseEvent(b, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0,
+            b.dispatchEvent(new MouseEvent(b, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0,
                     (int) r.getCenterX(), (int) r.getCenterY(), 1, false, MouseEvent.BUTTON1));
             return null;
         });
@@ -169,10 +168,6 @@ class PawnAnimationTest {
                 doLayoutTree(k);
             }
         }
-    }
-
-    private static Container side(GameScreenPanel screen) {
-        return (Container) screen.getComponent(1);
     }
 
     // ---------------------------------------------------------------- זמן הצעד
@@ -385,7 +380,7 @@ class PawnAnimationTest {
 
     /** הבאג שנמצא בבדיקה: ברמה קשה עם 4 שחקנים, בחלון נמוך, כל השורות מתחת לקוביות קפצו. */
     @Test
-    @DisplayName("JU-M13 in a low window the status rows stay in place when dice appear")
+    @DisplayName("JU-M13 in a low window every part of the screen stays in place when dice appear")
     void rowsStayWhenDiceAppear(TestReporter report) throws Exception {
         Game g = game(Difficulty.HARD, 4, 6);
         List<Rectangle> before = new ArrayList<Rectangle>();
@@ -395,59 +390,54 @@ class PawnAnimationTest {
             screen.showGame(g);
             screen.setSize(876, 560); // החלון הכי קטן (900 × 640) בלי המסגרת
             layoutTree(screen);
-            for (Component c : side(screen).getComponents()) {
+            for (Component c : screen.getComponents()) {
                 before.add(c.getBounds());
             }
-            screen.showRoll(DiceRoll.withMultiplier(5, 4), "UltraBoost");
+            screen.showRoll(DiceRoll.withMultiplier(5, 4));
             screen.setHint("P1: בחרו כלי מסומן (15 צעדים)");
-            screen.updatePlayers(g);
+            screen.appendLog("P1 הטיל 5");
             layoutTree(screen);
-            for (Component c : side(screen).getComponents()) {
+            for (Component c : screen.getComponents()) {
                 after.add(c.getBounds());
             }
             return null;
         });
-        assertEquals(before.size(), after.size(), "number of rows");
+        assertEquals(before.size(), after.size(), "number of parts");
         for (int i = 0; i < before.size(); i++) {
-            assertEquals(before.get(i), after.get(i), "row " + i + " of the status panel");
+            assertEquals(before.get(i), after.get(i), "part " + i + " of the screen");
         }
-        report.publishEntry("actual", "dice row " + before.get(4).height + " -> " + after.get(4).height
-                + " px, all " + before.size() + " rows in place");
+        report.publishEntry("actual", "all " + before.size() + " parts of the screen in place");
     }
 
     @Test
-    @DisplayName("JU-M14 in a lower window only the action log gets shorter")
-    void onlyLogShrinks(TestReporter report) throws Exception {
+    @DisplayName("JU-M14 a long list of events never makes the action log higher than its place")
+    void longLogStaysInPlace(TestReporter report) throws Exception {
         Game g = game(Difficulty.HARD, 4, 6);
-        List<Rectangle> tall = new ArrayList<Rectangle>();
-        List<Rectangle> low = new ArrayList<Rectangle>();
-        List<Boolean> isLog = new ArrayList<Boolean>();
+        int[] room = new int[1];
+        int[] used = new int[1];
         onEdt(() -> {
             GameScreenPanel screen = new GameScreenPanel();
             screen.showGame(g);
-            screen.showRoll(DiceRoll.withMultiplier(5, 4), "UltraBoost");
-            for (int h : Arrays.asList(800, 560)) {
-                screen.setSize(1256, h);
-                layoutTree(screen);
-                for (Component c : side(screen).getComponents()) {
-                    (h == 800 ? tall : low).add(c.getBounds());
-                    if (h == 800) {
-                        isLog.add(c instanceof JScrollPane);
+            for (int i = 0; i < 40; i++) {
+                screen.appendLog("P1 אכל כלי של P2, והוא חזר לטירה.");
+            }
+            screen.setSize(876, 560);
+            layoutTree(screen);
+            for (Component c : screen.getComponents()) {
+                if (c instanceof MovesPanel) {
+                    BufferedImage img = new BufferedImage(c.getWidth(), c.getHeight() + 200, BufferedImage.TYPE_INT_ARGB);
+                    c.paint(img.createGraphics());
+                    room[0] = c.getHeight();
+                    for (int y = 0; y < img.getHeight(); y++) {
+                        used[0] = img.getRGB(c.getWidth() / 2, y) != 0 ? y + 1 : used[0];
                     }
+                    assertTrue(c.getY() + c.getHeight() <= 560, "the log is inside the window");
                 }
             }
             return null;
         });
-        String log = "";
-        for (int i = 0; i < tall.size(); i++) {
-            if (isLog.get(i)) {
-                assertTrue(low.get(i).height < tall.get(i).height, "the log is shorter in the low window");
-                log = tall.get(i).height + " -> " + low.get(i).height + " px";
-            } else {
-                assertEquals(tall.get(i).height, low.get(i).height, "height of row " + i);
-            }
-        }
-        report.publishEntry("actual", "log " + log + ", other rows unchanged");
+        assertTrue(used[0] > 60 && used[0] <= room[0] + 1, "the log uses " + used[0] + " of " + room[0] + " px");
+        report.publishEntry("actual", "40 events, the log uses " + used[0] + " of " + room[0] + " px");
     }
 
     // ---------------------------------------------------------------- יציאה בזמן שכלי זז

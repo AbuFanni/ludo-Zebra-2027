@@ -2,4 +2,5 @@
 *.sh text eol=lf
 *.java text
 *.png binary
+*.wav binary
 *.jar binary

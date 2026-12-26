@@ -27,6 +27,19 @@ https://github.com/AlexandrosPlessias/Ludo-Griniaris-Game
 - בדיקת מסך ההגדרה עם הודעה ליד כל שדה (`GameSetupValidator`).
 - שמירת ההיסטוריה בקובץ ה-CSV של הקורס ומסך ההיסטוריה.
 - בדיקות היחידה (`test/Model/ModelTests.java`).
+- מסך המשחק: הלוח והקוביות מצוירים בקוד (`BoardArt`, `DieArt`). הכלים והמגש (`src/View/images/pieces/`) הם מודלים תלת-ממדיים
+  שבנינו ב-Blender בשביל הפרויקט.
+- צלילי המשחק (`src/View/sounds/`): נוצרו בקוד בשביל הפרויקט, בלי הקלטות ובלי קבצים של אחרים, חוץ משיר אחד:
+  `song_plum.wav` הוא "P. I. Tchaikovsky: Dance of the Sugar Plum Fairy" בביצוע Kevin MacLeod (incompetech.com),
+  ברישיון Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). מה שונה בקובץ: הומר ל-WAV בערוץ
+  אחד, נחתך השקט בהתחלה ובסוף, ועוצמת הקול אוזנה.
+
+## גופנים במסך המשחק
+
+| גופן | של מי | רישיון |
+| --- | --- | --- |
+| Suez One (`src/View/fonts/SuezOne-Regular.ttf`) | Michal Sahar | SIL Open Font License 1.1, הקובץ `SuezOne-OFL.txt` לידו |
+| Alef (`src/View/fonts/Alef-Regular.ttf`, `Alef-Bold.ttf`) | HaGilda, Mushon Zer-Aviv | SIL Open Font License 1.1, הקובץ `Alef-OFL.txt` לידו |
 
 ## ספריות חיצוניות
 

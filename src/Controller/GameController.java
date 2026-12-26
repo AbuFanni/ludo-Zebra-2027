@@ -52,11 +52,14 @@ import View.SurpriseDialog;
  */
 public class GameController implements GameListener {
 
+    private static final String ROLL_HINT = "לחצו כאן כדי להטיל";
+
     private final MainFrame frame;
     private final GameScreenPanel view;
     private final HistoryRepository history;
     private final QuestionRepository questions;
     private final MainController main;
+    private final SoundController sounds;
     private final Random random = new Random();
     private final Timer clock;
     private Game game;
@@ -65,22 +68,26 @@ public class GameController implements GameListener {
     private Runnable gameOverAfterQuestion;
     /** משחק שנגמר והשמירה שלו בהיסטוריה נכשלה; נשמר כאן עד "נסה שוב" (FR-57). */
     private Game unsaved;
+    /** שורת ההטלה, עד שהמהלך שלה מתווסף אליה. */
+    private String rolled;
     private String saveNote = "";
     private boolean saveFailed;
 
     public GameController(MainFrame frame, GameScreenPanel view, HistoryRepository history,
-                          QuestionRepository questions, MainController main) {
+                          QuestionRepository questions, MainController main, SoundController sounds) {
         this.frame = frame;
         this.view = view;
         this.history = history;
         this.questions = questions;
         this.main = main;
+        this.sounds = sounds;
         this.clock = new Timer(1000, e -> updateClock());
     }
 
     void bind() {
         view.getRollButton().addActionListener(e -> onRoll());
         view.getBoardPanel().setPawnClickListener(this::onPawnClicked);
+        view.getBoardPanel().setStepListener(sounds::pawnStepped);
     }
 
     /**
@@ -119,6 +126,7 @@ public class GameController implements GameListener {
         // FR-15: the step die, and on the medium and hard levels also Boost or UltraBoost
         game = new Game(board, players, DiceSet.forLevel(settings.getDifficulty(), random),
                 System::currentTimeMillis, deck, new SurpriseDeck(random));
+        game.addListener(sounds);
         game.addListener(this);
         view.showGame(game);
         view.appendLog("המשחק התחיל ברמה " + settings.getDifficulty().getHebrewName()
@@ -127,7 +135,7 @@ public class GameController implements GameListener {
             view.appendLog("מספר הצעדים: קוביית הצעדים כפול המקדם (" + multiplierName() + " פחות 1).");
         }
         view.setRollEnabled(true);
-        view.setHint("לחצו על \"הטל קובייה\"");
+        view.setHint(ROLL_HINT);
         updateClock();
         clock.start();
         return true;
@@ -138,6 +146,7 @@ public class GameController implements GameListener {
         clock.stop();
         if (game != null) {
             game.removeListener(this);
+            game.removeListener(sounds);
         }
         game = null;
     }
@@ -160,11 +169,12 @@ public class GameController implements GameListener {
         }
         final Move move = game.legalMoveFor(pawn);
         if (move == null) {
-            view.setHint(reasonCannotMove(pawn));
+            view.explain(pawn, reasonCannotMove(pawn));
             return;
         }
         final Game current = game;
         view.setHint("הכלי זז...");
+        sounds.moveStarts(move);
         view.getBoardPanel().animateMove(move, () -> {
             // המשחק יכול להיגמר באמצע (יציאה לתפריט); אז לא מבצעים את המהלך
             if (game == current && current.getPhase() == GamePhase.MOVE) {
@@ -219,19 +229,19 @@ public class GameController implements GameListener {
     @Override
     public void onRolled(RollResult r) {
         DiceRoll dice = r.getDice();
-        view.showRoll(dice, multiplierName());
+        view.showRoll(dice);
         String who = r.getPlayer().getName();
-        String rolled = who + " הטיל " + r.getValue();
+        rolled = who + " הטיל " + r.getValue();
         String steps = "";
         if (dice.hasMultiplierDie()) {
             steps = " (" + stepsText(dice.getSteps()) + ")";
-            rolled += " וב-" + multiplierName() + " יצא " + dice.getMultiplierDie()
-                    + ", סך הכול " + stepsText(dice.getSteps());
+            rolled = who + " הטיל " + GameScreenPanel.leftToRight(
+                    dice.getStep() + " × (" + dice.getMultiplierDie() + " − 1) = " + dice.getSteps());
         }
         if (r.isCancelledThirdSix()) {
             view.appendLog(who + " הטיל 6 בפעם השלישית ברצף – ההטלה בוטלה והתור עובר.");
         } else if (r.hasMoves()) {
-            view.appendLog(rolled + ".");
+            view.appendLog(rolled);
             view.setRollEnabled(false);
             if (game.hasExitAndBoardChoice()) {
                 // FR-20: ב-6 השחקן בוחר בין הוצאת כלי מהטירה לבין הזזת כלי שכבר על הלוח
@@ -242,12 +252,12 @@ public class GameController implements GameListener {
                         ? "המקדם 0: רק כלי במסלול הבית זז, לפי קוביית הצעדים"
                         : "המקדם 0: אפשר רק להוציא כלי מהטירה"); // FR-16, FR-20
             } else {
-                view.setHint("בחרו כלי מסומן בצהוב" + steps);
+                view.setHint("בחרו כלי מסומן" + steps);
             }
         } else if (r.isRollAgain()) {
             view.appendLog(rolled + " ואין מהלך חוקי – מטילים שוב.");
             view.setRollEnabled(true);
-            view.setHint("יצא 6: הטילו שוב");
+            view.setHint("יצא 6: מטילים שוב");
         } else {
             view.appendLog(rolled + " ואין מהלך חוקי – התור עובר.");
         }
@@ -258,13 +268,18 @@ public class GameController implements GameListener {
     public void onMoved(MoveResult r) {
         Move m = r.getMove();
         Player p = m.getPawn().getOwner();
+        String moved = " זז " + stepsText(m.getTo() - m.getFrom());
         if (m.getFrom() == Pawn.IN_BASE) {
-            view.appendLog(p.getName() + " הוציא כלי מהטירה.");
+            moved = " הוציא כלי מהטירה";
         } else if (m.isStoppedByBlock()) {
-            view.appendLog(p.getName() + " זז " + (m.getTo() - m.getFrom()) + " צעדים ונעצר לפני Double Block.");
-        } else {
-            view.appendLog(p.getName() + " זז " + (m.getTo() - m.getFrom()) + " צעדים.");
+            moved += " ונעצר לפני Double Block";
         }
+        if (rolled == null) { // המהלך של UltraBoost מהפתעה
+            view.appendLog(p.getName() + moved + ".");
+        } else {
+            view.replaceLastLog(rolled + " ו" + moved.trim() + ".");
+        }
+        rolled = null;
         for (Pawn eaten : r.getCaptured()) {
             view.appendLog(p.getName() + " אכל כלי של " + eaten.getOwner().getName() + ", והוא חזר לטירה.");
         }
@@ -277,12 +292,11 @@ public class GameController implements GameListener {
         if (r.isExtraTurn()) {
             view.appendLog("יצא 6: " + p.getName() + " מטיל שוב.");
             view.setRollEnabled(true);
-            view.setHint("יצא 6: הטילו שוב");
+            view.setHint("יצא 6: מטילים שוב");
         }
         if (r.getQuestion() != null) {
             announceQuestion(p, r.getQuestion());
         }
-        view.updatePlayers(game);
         view.getBoardPanel().repaint();
     }
 
@@ -352,9 +366,8 @@ public class GameController implements GameListener {
             announceQuestion(game.getQuestionPawn().getOwner(), game.getPendingQuestion());
         } else if (r.isExtraTurn()) {
             view.setRollEnabled(true);
-            view.setHint("יצא 6: הטילו שוב");
+            view.setHint("יצא 6: מטילים שוב");
         }
-        view.updatePlayers(game);
         view.getBoardPanel().repaint();
     }
 
@@ -375,12 +388,14 @@ public class GameController implements GameListener {
         try {
             while (game != null && (game.getPhase() == GamePhase.QUESTION || game.getPhase() == GamePhase.SURPRISE)) {
                 if (game.getPhase() == GamePhase.SURPRISE) {
+                    sounds.surpriseOpens();
                     showSurprise(); // FR-27: גם הפתעה אחרי שאלה, או שאלה אחרי הפתעה, באותו תור
                     continue;
                 }
                 Question q = game.getPendingQuestion();
                 Player answerer = game.getQuestionPawn().getOwner();
                 final Game current = game;
+                sounds.questionOpens();
                 try {
                     QuestionDialog.ask(frame, q, answerer, current::answer);
                 } catch (RuntimeException e) {
@@ -447,9 +462,8 @@ public class GameController implements GameListener {
         } else if (r.isExtraTurn()) {
             view.appendLog("יצא 6: " + p.getName() + " מטיל שוב.");
             view.setRollEnabled(true);
-            view.setHint("יצא 6: הטילו שוב");
+            view.setHint("יצא 6: מטילים שוב");
         }
-        view.updatePlayers(game);
         view.getBoardPanel().repaint();
     }
 
@@ -457,7 +471,7 @@ public class GameController implements GameListener {
     public void onTurnChanged(Player current) {
         view.showTurn(current);
         view.setRollEnabled(true);
-        view.setHint("לחצו על \"הטל קובייה\"");
+        view.setHint(ROLL_HINT);
         view.getBoardPanel().repaint();
     }
 
@@ -466,7 +480,6 @@ public class GameController implements GameListener {
         clock.stop();
         updateClock();
         view.setRollEnabled(false);
-        view.updatePlayers(game);
         view.appendLog("המשחק נגמר: " + ranking.get(ranking.size() - 1).getName() + " נשאר אחרון.");
         final List<Player> places = ranking;
         final String duration = HistoryRepository.formatDuration(game.getElapsedMillis());

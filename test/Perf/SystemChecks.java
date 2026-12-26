@@ -14,9 +14,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryPoolMXBean;
 import java.lang.management.MemoryType;
+import java.lang.management.MemoryUsage;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,13 +28,19 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
+import javax.management.NotificationEmitter;
+import javax.management.openmbean.CompositeData;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.SwingUtilities;
+
+import com.sun.management.GarbageCollectionNotificationInfo;
+import com.sun.management.GcInfo;
 
 import Controller.Main;
 import Controller.MainController;
@@ -146,6 +154,7 @@ public final class SystemChecks {
     private void runAll() throws Exception {
         File jar = new File(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         File appDir = jar.isFile() ? jar.getParentFile() : new File(System.getProperty("user.dir"));
+        watchMemory();
         System.out.println("Ludo Zebra – system checks (NFR-02 to NFR-04)");
         System.out.println(machine());
         System.out.println("folder: " + appDir.getAbsolutePath());
@@ -209,15 +218,10 @@ public final class SystemChecks {
 
         // NFR-04 זיכרון ודיסק
         long max = Runtime.getRuntime().maxMemory() / (1024 * 1024);
-        long peak = 0;
-        for (MemoryPoolMXBean pool : ManagementFactory.getMemoryPoolMXBeans()) {
-            if (pool.getType() == MemoryType.HEAP) {
-                peak += pool.getPeakUsage().getUsed();
-            }
-        }
-        peak /= 1024 * 1024;
+        long peak = Math.max(peakHeap.get(), ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed()) / (1024 * 1024);
         rowMb("NFR-04", "Java memory limit for this run (-Xmx)", max, MEMORY_LIMIT_MB);
         rowMb("NFR-04", "peak heap during all of the above (includes garbage not yet collected)", peak, MEMORY_LIMIT_MB);
+        rowMb("NFR-04", "highest memory still in use right after a garbage collection", peakAfter.get() / (1024 * 1024), MEMORY_LIMIT_MB);
         System.gc();
         long live = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024 * 1024);
         rowMb("NFR-04", "memory still in use after garbage collection, game screen open", live, MEMORY_LIMIT_MB);
@@ -239,6 +243,34 @@ public final class SystemChecks {
         }
         SwingUtilities.invokeAndWait(() -> frame[0].dispose());
         System.exit(allPassed ? 0 : 1);
+    }
+
+    // ------------------------------------------------------------------ NFR-04: זיכרון
+
+    private final AtomicLong peakHeap = new AtomicLong();
+    private final AtomicLong peakAfter = new AtomicLong();
+
+    /** רושם את כל הזיכרון ברגע אחד, לפני כל ניקוי ואחריו. השיא של כל אזור לבד הוא ברגע אחר, ולכן לא מחברים אותם. */
+    private void watchMemory() {
+        for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+            ((NotificationEmitter) gc).addNotificationListener((n, o) -> {
+                if (GarbageCollectionNotificationInfo.GARBAGE_COLLECTION_NOTIFICATION.equals(n.getType())) {
+                    GcInfo info = GarbageCollectionNotificationInfo.from((CompositeData) n.getUserData()).getGcInfo();
+                    peakHeap.accumulateAndGet(heap(info.getMemoryUsageBeforeGc()), Math::max);
+                    peakAfter.accumulateAndGet(heap(info.getMemoryUsageAfterGc()), Math::max);
+                }
+            }, null, null);
+        }
+    }
+
+    private static long heap(Map<String, MemoryUsage> pools) {
+        long sum = 0;
+        for (MemoryPoolMXBean pool : ManagementFactory.getMemoryPoolMXBeans()) {
+            if (pool.getType() == MemoryType.HEAP && pools.containsKey(pool.getName())) {
+                sum += pools.get(pool.getName()).getUsed();
+            }
+        }
+        return sum;
     }
 
     // ------------------------------------------------------------------ NFR-02: לוח חדש
@@ -439,8 +471,12 @@ public final class SystemChecks {
         c.validate();
         int w = Math.max(1, c.getWidth());
         int h = Math.max(1, c.getHeight());
-        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        // the same sharpness as the real screen: 2 on a Retina display
+        double scale = c.getGraphicsConfiguration() == null ? 1
+                : c.getGraphicsConfiguration().getDefaultTransform().getScaleX();
+        BufferedImage img = new BufferedImage((int) Math.ceil(w * scale), (int) Math.ceil(h * scale), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
+        g.scale(scale, scale);
         c.paint(g);
         g.dispose();
     }
