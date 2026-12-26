@@ -1,23 +1,22 @@
 package View;
 
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
-import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Image;
 import java.awt.Point;
-import java.awt.Polygon;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.font.TextLayout;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,24 +25,24 @@ import java.util.function.IntConsumer;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.ToolTipManager;
 
-import Model.Board;
 import Model.Game;
 import Model.GamePhase;
 import Model.Move;
 import Model.Pawn;
 import Model.Player;
 import Model.PlayerColor;
-import Model.Position;
+import Model.QuestionLevel;
 import Model.QuestionSquare;
 import Model.Square;
-import Model.SquareKind;
 
 /**
- * מצייר את הלוח של הרמה, את הטירות ואת הכלים (FR-12), ומסמן אילו כלים יכולים לזוז (FR-23).
+ * מצייר את הלוח של הרמה ({@link BoardArt}) ועליו את הכלים (FR-12), ומסמן אילו כלים יכולים לזוז (FR-23):
+ * טבעת זהב סביב הכלי, וקפיצה קטנה כל שנייה וחצי.
  * <p>
  * "המדריך" של העכבר לקוח מ-{@code Gameplay.MouseOverAndClickListener} בפרויקט Ludo-Griniaris-Game
- * (MIT): כשהעכבר עומד על כלי שיכול לזוז, משבצת היעד מקבלת מסגרת שחורה עבה. במקור כל תא היה
+ * (MIT): כשהעכבר עומד על כלי שיכול לזוז, משבצת היעד מקבלת מסגרת. במקור כל תא היה
  * JButton שהחזיק את הכלים; כאן הלוח מצויר בפאנל אחד מתוך המודל, והלחיצה רק מדווחת ל-Controller.
  * <p>
  * FR-28 (US-12): {@link #animateMove} מראה את הכלי זז משבצת אחרי משבצת לפני שהמהלך מבוצע במודל.
@@ -60,9 +59,32 @@ public class BoardPanel extends JPanel {
     private PawnClickListener listener;
     private Pawn hovered;
     private final Map<Pawn, Rectangle> pawnBounds = new LinkedHashMap<Pawn, Rectangle>();
-    private int cell;
-    private int originX;
-    private int originY;
+    private final GameArt.Print print = new GameArt.Print();
+    private BoardArt art;
+    private Game artOf;
+    /** השחקן שהתור שלו מוצג; בזמן שהקובייה מתגלגלת המודל כבר יכול להיות אצל השחקן הבא. */
+    private PlayerColor turn;
+    /** true בזמן שהקובייה מתגלגלת: עוד לא מסמנים כלים ולא מקבלים לחיצות. */
+    private boolean held;
+    private boolean moving;
+    private boolean rough;
+    private long choiceSince;
+
+    /** הסבר קצר ליד כלי שאי אפשר להזיז. */
+    private String note;
+    private Pawn noteFor;
+    private final Timer noteTimer = new Timer(NOTE_MILLIS, e -> showNote(null, null));
+
+    private static final int NOTE_MILLIS = 2600;
+    private static final double HOP_EVERY = 1.5;
+    private static final double HOP_SECONDS = .42;
+    /** גובה הקפיצה של כלי, בחלקי משבצת: כשהוא מחכה לבחירה, וכשהוא זז. */
+    private static final double HOP = .42;
+    private static final double STEP_HOP = .34;
+    /** התמונה של כלי: כמה משבצות היא מכסה, ואיפה בתוכה אמצע הבסיס שלו. */
+    private static final double PICTURE = .76 / 1.49 * 3.4;
+    private static final double FOOT_X = .5 - .18 / 3.4;
+    private static final double FOOT_Y = .5 + .36 * Math.cos(Math.toRadians(50)) / 3.4;
 
     /** FR-28: הכי הרבה זמן לצעד אחד. */
     static final int MAX_STEP_MILLIS = 300;
@@ -87,8 +109,10 @@ public class BoardPanel extends JPanel {
     private boolean fastPawns;
 
     public BoardPanel() {
-        setBackground(UiTheme.BACKGROUND);
+        setOpaque(false);
         setPreferredSize(new Dimension(640, 640));
+        noteTimer.setRepeats(false);
+        ToolTipManager.sharedInstance().registerComponent(this);
         MouseAdapter mouse = new MouseAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
@@ -124,9 +148,67 @@ public class BoardPanel extends JPanel {
     /** מחבר את הלוח למשחק שמוצג. */
     public void setGame(Game game) {
         cancelAnimation();
+        showNote(null, null);
         this.game = game;
         this.hovered = null;
+        this.held = false;
+        this.turn = game == null ? null : game.getCurrentPlayer().getColor();
         repaint();
+    }
+
+    /** מסמן את הטירה של השחקן שתורו. */
+    void setTurn(PlayerColor turn) {
+        this.turn = turn;
+        repaint();
+    }
+
+    /** @param held true כל עוד הקובייה מתגלגלת, כדי שהלוח לא יגלה את התוצאה לפניה */
+    void setHeld(boolean held) {
+        this.held = held;
+        this.hovered = null;
+        this.choiceSince = System.nanoTime();
+        repaint();
+    }
+
+    /** מראה הסבר ליד הכלי לכמה שניות. */
+    void showNote(Pawn pawn, String text) {
+        noteFor = pawn;
+        note = text;
+        noteTimer.stop();
+        if (pawn != null) {
+            noteTimer.start();
+        }
+        repaint();
+    }
+
+    String getNote() {
+        return note;
+    }
+
+    /** הציור הבא של הקפיצות הקטנות. @param moving false כשהאנימציות כבויות */
+    void tick(boolean moving) {
+        boolean changed = this.moving != moving;
+        this.moving = moving;
+        if (changed) {
+            repaint();
+        } else if (moving && canChoose() && art != null) {
+            int up = (int) Math.ceil(art.cell * (HOP + .1));
+            for (Map.Entry<Pawn, Rectangle> e : pawnBounds.entrySet()) {
+                if (game.legalMoveFor(e.getKey()) != null) {
+                    Rectangle r = ring(e.getValue());
+                    repaint(r.x - up / 2, r.y - up, r.width + up, r.height + up + up / 2);
+                }
+            }
+        }
+    }
+
+    /** @param rough true בזמן שמשנים את גודל החלון: הלוח נמתח, ומצויר מחדש כשהחלון עומד */
+    void setRough(boolean rough) {
+        this.rough = rough;
+    }
+
+    private boolean canChoose() {
+        return game != null && game.getPhase() == GamePhase.MOVE && !held && !isAnimating();
     }
 
     public void setPawnClickListener(PawnClickListener listener) {
@@ -178,6 +260,7 @@ public class BoardPanel extends JPanel {
         animDone = done;
         animLanded = 0;
         hovered = null;
+        showNote(null, null);
         setCursor(Cursor.getDefaultCursor());
         animStartNanos = System.nanoTime();
         animTimer.start();
@@ -224,40 +307,16 @@ public class BoardPanel extends JPanel {
         animPawn = null;
         animPath = null;
         animDone = null;
+        choiceSince = System.nanoTime();
     }
 
     private long elapsedMillis() {
         return (System.nanoTime() - animStartNanos) / 1_000_000L;
     }
 
-    /** מרכז המשבצת במקום {@code index} במסלול של הכלי, או מקום הכלי בטירה. */
-    private Point pathCenter(Board board, Pawn pawn, int index) {
-        if (index == Pawn.IN_BASE) {
-            return baseSlotCenter(board, pawn.getColor(), pawn.getNumber());
-        }
-        Rectangle r = cellRect(board.getPath(pawn.getColor()).get(index).getPosition());
-        return new Point((int) r.getCenterX(), (int) r.getCenterY());
-    }
-
-    /** מצייר את הכלי שזז: בין שתי משבצות, עם קפיצה קטנה בכל צעד. */
-    private void paintAnimatedPawn(Graphics2D g, Board board) {
-        int steps = animPath.length - 1;
-        long elapsed = Math.min(elapsedMillis(), (long) animStepMillis * steps);
-        int k = (int) Math.min(steps - 1, elapsed / animStepMillis);
-        double f = Math.min(1.0, (elapsed - (long) k * animStepMillis) / (double) animStepMillis);
-        double eased = f * f * (3 - 2 * f);
-        Point a = pathCenter(board, animPawn, animPath[k]);
-        Point b = pathCenter(board, animPawn, animPath[k + 1]);
-        double x = a.x + (b.x - a.x) * eased;
-        double y = a.y + (b.y - a.y) * eased - Math.sin(Math.PI * f) * cell * 0.3;
-        int size = (int) (cell * 0.92);
-        paintPawnShape(g, UiTheme.toAwt(animPawn.getColor()),
-                new Rectangle((int) x - size / 2, (int) y - size / 2, size, size));
-    }
-
     /** @return הכלי של השחקן הנוכחי בנקודה, או null */
     private Pawn pawnAt(Point point, boolean movableOnly) {
-        if (game == null || game.getPhase() != GamePhase.MOVE || isAnimating()) {
+        if (!canChoose()) {
             return null;
         }
         Player current = game.getCurrentPlayer();
@@ -276,10 +335,113 @@ public class BoardPanel extends JPanel {
         return found;
     }
 
-    /** The place of the yellow circle around a pawn, which is also the place where a press counts. */
-    private static Rectangle ring(Rectangle pawn) {
-        int pad = Math.max(2, pawn.width / 8);
+    /** The pawn with the gold ring around it: the place where a press counts. */
+    static Rectangle ring(Rectangle pawn) {
+        int pad = (int) Math.ceil(pawn.width * .22);
         return new Rectangle(pawn.x - pad, pawn.y - pad, pawn.width + 2 * pad, pawn.height + 2 * pad);
+    }
+
+    // ------------------------------------------------------------------ המקום של כל כלי
+
+    /** איפה כלי עומד: אמצע הבסיס שלו, וכמה הוא גדול ביחס לכלי שלבד במשבצת. */
+    private static final class Place {
+        final double x;
+        final double y;
+        final double size;
+
+        Place(double x, double y, double size) {
+            this.x = x;
+            this.y = y;
+            this.size = size;
+        }
+    }
+
+    private BoardArt art() {
+        double size = Math.max(60, Math.min(getWidth(), getHeight()));
+        if (art == null || artOf != game || art.size != size) {
+            art = new BoardArt(game.getBoard(), game.getPlayers(), (getWidth() - size) / 2, (getHeight() - size) / 2, size);
+            artOf = game;
+        }
+        return art;
+    }
+
+    /** @return אמצע המקום של כלי בתוך הטירה */
+    Point baseSlotCenter(PlayerColor color, int slot) {
+        Point2D p = art().slot(color, slot);
+        return new Point((int) Math.round(p.getX()), (int) Math.round(p.getY()));
+    }
+
+    /** מקום אחד במסלול של הכלי, כשהוא לבד שם. */
+    private Place placeOnPath(Pawn pawn, int index) {
+        if (index == Pawn.IN_BASE) {
+            Point2D p = art.slot(pawn.getColor(), pawn.getNumber());
+            return new Place(p.getX(), p.getY() + art.cell * .10, 1.22);
+        }
+        if (index >= game.getBoard().getFinishIndex()) {
+            List<Pawn> home = new ArrayList<Pawn>();
+            for (Pawn p : pawn.getOwner().getPawns()) {
+                if (p == pawn || game.isFinished(p)) {
+                    home.add(p);
+                }
+            }
+            return placeAtHome(pawn.getColor(), home.indexOf(pawn), home.size());
+        }
+        Rectangle2D r = art.square(game.getBoard().getPath(pawn.getColor()).get(index).getPosition());
+        return new Place(r.getCenterX(), r.getCenterY() + art.cell * .18, 1);
+    }
+
+    /** הכלים שהגיעו הביתה עומדים בשורה במשולש של הצבע שלהם. */
+    private Place placeAtHome(PlayerColor color, int i, int count) {
+        double size = count > 2 ? .62 : .80;
+        double along = (i - (count - 1) / 2.0) * (count > 2 ? .46 : .66);
+        double deep = count > 2 ? 1.08 : 1.02;
+        double dx = color == PlayerColor.GREEN ? -deep : color == PlayerColor.BLUE ? deep : along;
+        double dy = color == PlayerColor.RED ? deep : color == PlayerColor.YELLOW ? .15 - deep : along;
+        Point2D mid = art.home();
+        return new Place(mid.getX() + dx * art.cell, mid.getY() + (dy + .12) * art.cell, size);
+    }
+
+    /** כמה כלים במשבצת אחת: זה ליד זה, וארבעה ויותר בכמה שורות. */
+    private Place placeInCrowd(Square square, int i, int count) {
+        Rectangle2D r = art.square(square.getPosition());
+        int columns = (int) Math.ceil(Math.sqrt(count));
+        int rows = (count + columns - 1) / columns;
+        double size = rows == 1 ? .74 : 1.12 / columns;
+        double dx = (i % columns - (columns - 1) / 2.0) * .92 / columns;
+        double dy = rows == 1 ? .18 : -.48 + .74 * size + i / columns * (.96 - 1.03 * size) / (rows - 1);
+        return new Place(r.getCenterX() + dx * art.cell, r.getCenterY() + dy * art.cell, size);
+    }
+
+    private Map<Square, List<Pawn>> pawnsBySquare() {
+        Map<Square, List<Pawn>> out = new LinkedHashMap<Square, List<Pawn>>();
+        for (Player player : game.getPlayers()) {
+            for (Pawn pawn : player.getPawns()) {
+                if (pawn != animPawn && !pawn.isInBase() && !game.isFinished(pawn)) {
+                    out.computeIfAbsent(game.squareOf(pawn), s -> new ArrayList<Pawn>()).add(pawn);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** @return המקום של כל כלי, חוץ מהכלי שזז עכשיו */
+    private Map<Pawn, Place> places(Map<Square, List<Pawn>> bySquare) {
+        Map<Pawn, Place> out = new IdentityHashMap<Pawn, Place>();
+        for (Player player : game.getPlayers()) {
+            for (Pawn pawn : player.getPawns()) {
+                if (pawn != animPawn && (pawn.isInBase() || game.isFinished(pawn))) {
+                    out.put(pawn, placeOnPath(pawn, pawn.getPathIndex()));
+                }
+            }
+        }
+        for (Map.Entry<Square, List<Pawn>> e : bySquare.entrySet()) {
+            List<Pawn> list = e.getValue();
+            for (int i = 0; i < list.size(); i++) {
+                out.put(list.get(i), list.size() == 1 ? placeOnPath(list.get(i), list.get(i).getPathIndex())
+                        : placeInCrowd(e.getKey(), i, list.size()));
+            }
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ ציור
@@ -290,322 +452,199 @@ public class BoardPanel extends JPanel {
         if (game == null) {
             return;
         }
-        Graphics2D g = (Graphics2D) g0.create();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-
-        Board board = game.getBoard();
-        int n = board.getSize();
-        cell = Math.max(8, Math.min(getWidth(), getHeight()) / n);
-        originX = (getWidth() - cell * n) / 2;
-        originY = (getHeight() - cell * n) / 2;
-
-        g.setColor(UiTheme.BOARD_BG);
-        g.fillRect(originX, originY, cell * n, cell * n);
-
-        for (PlayerColor c : PlayerColor.values()) {
-            paintBase(g, board, c);
+        Graphics2D g = GameArt.smooth(g0);
+        BoardArt board = art();
+        if (rough && print.isReady()) {
+            print.stretch(g, getWidth(), getHeight());
+        } else {
+            print.draw(g, getWidth(), getHeight(), GameArt.scale(g), game, board::paint);
         }
-        paintCenter(g, board);
-        for (Square s : board.getSquares()) {
-            if (s.getKind() != SquareKind.FINISH) {
-                paintSquare(g, board, s);
+        if (turn != null) {
+            Point2D mid = board.yard(turn);
+            GameArt.active(g, GameArt.circle(mid.getX(), mid.getY(), BoardArt.YARD * board.cell), board.cell);
+        }
+        for (Player p : game.getPlayers()) {
+            if (p.getPlace() > 0) {
+                paintWinner(g, p);
             }
         }
-        g.setColor(UiTheme.LINE);
-        g.setStroke(new BasicStroke(2f));
-        g.drawRect(originX, originY, cell * n, cell * n);
-
-        paintHoverTarget(g, board);
-        paintPawns(g, board);
-        if (isAnimating()) {
-            paintAnimatedPawn(g, board);
+        Map<Square, List<Pawn>> bySquare = pawnsBySquare();
+        for (Map.Entry<Square, List<Pawn>> e : bySquare.entrySet()) {
+            if (isBlock(e.getValue())) {
+                paintBlock(g, e.getKey(), e.getValue());
+            }
         }
+        paintHoverTarget(g);
+        paintPawns(g, places(bySquare));
+        if (isAnimating()) {
+            paintAnimatedPawn(g);
+        }
+        paintNote(g);
         g.dispose();
     }
 
-    private Rectangle cellRect(Position p) {
-        return new Rectangle(originX + p.getCol() * cell, originY + p.getRow() * cell, cell, cell);
+    /** המקום של שחקן שסיים, בטירה שלו שכבר ריקה. */
+    private void paintWinner(Graphics2D g, Player player) {
+        Point2D mid = art.yard(player.getColor());
+        double c = art.cell;
+        g.setColor(GameArt.PAPER);
+        g.fill(GameArt.circle(mid.getX(), mid.getY(), c * 1.985));
+        GameArt.centered(g, "מקום", GameArt.TITLE, c * .72, GameArt.INK, mid.getX(), mid.getY() - c * .55, c * 3);
+        GameArt.centered(g, String.valueOf(player.getPlace()), GameArt.TITLE, c * 1.9, GameArt.of(player.getColor()),
+                mid.getX(), mid.getY() + c * 1.05, c * 3);
     }
 
-    private void paintBase(Graphics2D g, Board board, PlayerColor color) {
-        Position o = board.getBaseOrigin(color);
-        int size = Board.BASE_SIZE * cell;
-        int x = originX + o.getCol() * cell;
-        int y = originY + o.getRow() * cell;
-        g.setColor(UiTheme.toAwt(color));
-        g.fillRect(x, y, size, size);
-        int inset = (int) (cell * 0.8);
-        g.setColor(Color.WHITE);
-        g.fillRoundRect(x + inset, y + inset, size - 2 * inset, size - 2 * inset, cell / 2, cell / 2);
-        g.setColor(UiTheme.LINE);
-        g.setStroke(new BasicStroke(1.5f));
-        g.drawRect(x, y, size, size);
-        for (int i = 0; i < 4; i++) {
-            Point c = baseSlotCenter(board, color, i);
-            int r = (int) (cell * 0.62);
-            g.setColor(UiTheme.light(color));
-            g.fill(new Ellipse2D.Double(c.x - r, c.y - r, 2 * r, 2 * r));
-            g.setColor(UiTheme.toAwt(color).darker());
-            g.draw(new Ellipse2D.Double(c.x - r, c.y - r, 2 * r, 2 * r));
-        }
+    /** Double Block: משבצת בצבע השחקן עם מסגרת כהה. */
+    private void paintBlock(Graphics2D g, Square square, List<Pawn> pawns) {
+        Rectangle2D r = art.square(square.getPosition());
+        double c = art.cell;
+        g.setColor(UiTheme.mix(GameArt.of(blockOwner(pawns).getColor()), GameArt.TILE, .35));
+        g.fill(GameArt.box(r.getX() + c * .04, r.getY() + c * .04, c * .92, c * .92, c * .15));
+        g.setColor(GameArt.INK);
+        g.setStroke(GameArt.pen(c * .08));
+        g.draw(GameArt.box(r.getX() + c * .05, r.getY() + c * .05, c * .90, c * .90, c * .15));
     }
 
-    Point baseSlotCenter(Board board, PlayerColor color, int slot) {
-        Position o = board.getBaseOrigin(color);
-        int dr = (slot / 2) * 2 + 2;
-        int dc = (slot % 2) * 2 + 2;
-        return new Point(originX + (o.getCol() + dc) * cell, originY + (o.getRow() + dr) * cell);
-    }
-
-    private void paintCenter(Graphics2D g, Board board) {
-        int o = board.getDifficulty().getOuterRings();
-        int x = originX + (o + 6) * cell;
-        int y = originY + (o + 6) * cell;
-        int s = 3 * cell;
-        int cx = x + s / 2;
-        int cy = y + s / 2;
-        fillTriangle(g, UiTheme.toAwt(PlayerColor.GREEN), x, y, x, y + s, cx, cy);
-        fillTriangle(g, UiTheme.toAwt(PlayerColor.YELLOW), x, y, x + s, y, cx, cy);
-        fillTriangle(g, UiTheme.toAwt(PlayerColor.BLUE), x + s, y, x + s, y + s, cx, cy);
-        fillTriangle(g, UiTheme.toAwt(PlayerColor.RED), x, y + s, x + s, y + s, cx, cy);
-        g.setColor(UiTheme.LINE);
-        g.setStroke(new BasicStroke(1.2f));
-        g.drawRect(x, y, s, s);
-    }
-
-    private static void fillTriangle(Graphics2D g, Color color, int x1, int y1, int x2, int y2, int x3, int y3) {
-        Polygon p = new Polygon(new int[]{x1, x2, x3}, new int[]{y1, y2, y3}, 3);
-        g.setColor(color);
-        g.fillPolygon(p);
-        g.setColor(UiTheme.LINE);
-        g.drawPolygon(p);
-    }
-
-    private void paintSquare(Graphics2D g, Board board, Square s) {
-        Rectangle r = cellRect(s.getPosition());
-        Color fill = Color.WHITE;
-        switch (s.getKind()) {
-            case START:
-            case HOME_PATH:
-                fill = UiTheme.toAwt(s.getOwner());
-                break;
-            case QUESTION:
-                fill = UiTheme.question(((QuestionSquare) s).getLevel());
-                break;
-            case SURPRISE:
-                fill = new Color(0xE9DCF3);
-                break;
-            default:
-                break;
-        }
-        g.setColor(fill);
-        g.fillRect(r.x, r.y, r.width, r.height);
-        g.setColor(UiTheme.LINE);
-        g.setStroke(new BasicStroke(1f));
-        g.drawRect(r.x, r.y, r.width, r.height);
-
-        switch (s.getKind()) {
-            case START:
-                drawCenteredText(g, "#", r, Color.WHITE, Font.BOLD, 0.62);
-                break;
-            case SAFE:
-                drawStar(g, r);
-                break;
-            case ARROW:
-                drawArrow(g, board, s, r);
-                break;
-            case QUESTION:
-                drawCenteredText(g, "?", r, UiTheme.mix(UiTheme.question(((QuestionSquare) s).getLevel()),
-                        Color.BLACK, 0.35), Font.BOLD, 0.62);
-                break;
-            case SURPRISE:
-                drawCenteredText(g, "!", r, UiTheme.SURPRISE, Font.BOLD, 0.62);
-                break;
-            default:
-                break;
-        }
-    }
-
-    private void drawStar(Graphics2D g, Rectangle r) {
-        Image star = Images.star();
-        int pad = r.width / 7;
-        if (star != null) {
-            g.drawImage(star, r.x + pad, r.y + pad, r.width - 2 * pad, r.height - 2 * pad, null);
+    /** מסגרת על משבצת היעד של הכלי שהעכבר עליו. */
+    private void paintHoverTarget(Graphics2D g) {
+        Move m = isAnimating() ? null : hovered == null || !canChoose() ? null : game.legalMoveFor(hovered);
+        Pawn pawn = isAnimating() ? animPawn : hovered;
+        int to = isAnimating() ? animPath[animPath.length - 1] : m == null ? Pawn.IN_BASE : m.getTo();
+        if (to == Pawn.IN_BASE) {
             return;
         }
-        drawCenteredText(g, "★", r, UiTheme.MUTED, Font.PLAIN, 0.7);
+        Rectangle2D r = art.square(game.getBoard().getPath(pawn.getColor()).get(to).getPosition());
+        double in = art.cell * .05;
+        GameArt.active(g, GameArt.box(r.getX() + in, r.getY() + in, r.getWidth() - 2 * in, r.getHeight() - 2 * in, art.cell * .16),
+                art.cell);
     }
 
-    private void drawArrow(Graphics2D g, Board board, Square s, Rectangle r) {
-        List<Square> path = board.getPath(s.getOwner());
-        int i = path.indexOf(s);
-        Position a = s.getPosition();
-        Position b = path.get(Math.min(i + 1, path.size() - 1)).getPosition();
-        int dx = Integer.signum(b.getCol() - a.getCol());
-        int dy = Integer.signum(b.getRow() - a.getRow());
-        double cx = r.getCenterX();
-        double cy = r.getCenterY();
-        double len = r.width * 0.34;
-        double w = r.width * 0.22;
-        // חץ בכיוון (dx,dy)
-        double tipX = cx + dx * len;
-        double tipY = cy + dy * len;
-        double backX = cx - dx * len;
-        double backY = cy - dy * len;
-        double px = -dy;
-        double py = dx;
-        double headBaseX = cx + dx * (len * 0.1);
-        double headBaseY = cy + dy * (len * 0.1);
-        g.setColor(UiTheme.toAwt(s.getOwner()));
-        g.setStroke(new BasicStroke(Math.max(2f, r.width * 0.1f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.drawLine((int) backX, (int) backY, (int) headBaseX, (int) headBaseY);
-        Polygon head = new Polygon();
-        head.addPoint((int) tipX, (int) tipY);
-        head.addPoint((int) (headBaseX + px * w), (int) (headBaseY + py * w));
-        head.addPoint((int) (headBaseX - px * w), (int) (headBaseY - py * w));
-        g.fillPolygon(head);
-    }
-
-    private static void drawCenteredText(Graphics2D g, String text, Rectangle r, Color color, int style, double scale) {
-        Font f = UiTheme.BODY.deriveFont(style, (float) (r.height * scale));
-        g.setFont(f);
-        FontMetrics fm = g.getFontMetrics();
-        int x = r.x + (r.width - fm.stringWidth(text)) / 2;
-        int y = r.y + (r.height - fm.getHeight()) / 2 + fm.getAscent();
-        g.setColor(color);
-        g.drawString(text, x, y);
-    }
-
-    /** מסגרת שחורה עבה על משבצת היעד של הכלי שהעכבר עליו. */
-    private void paintHoverTarget(Graphics2D g, Board board) {
-        if (hovered == null || game.getPhase() != GamePhase.MOVE || isAnimating()) {
-            return;
-        }
-        Move m = game.legalMoveFor(hovered);
-        if (m == null) {
-            return;
-        }
-        Square target = board.getPath(hovered.getColor()).get(m.getTo());
-        Rectangle r = targetRect(board, target);
-        g.setColor(Color.BLACK);
-        g.setStroke(new BasicStroke(Math.max(3f, cell * 0.14f)));
-        g.drawRect(r.x + 1, r.y + 1, r.width - 2, r.height - 2);
-    }
-
-    private Rectangle targetRect(Board board, Square target) {
-        return cellRect(target.getPosition());
-    }
-
-    private void paintPawns(Graphics2D g, Board board) {
+    private void paintPawns(Graphics2D g, Map<Pawn, Place> places) {
         pawnBounds.clear();
-        Set<Pawn> movable = new HashSet<Pawn>();
-        if (game.getPhase() == GamePhase.MOVE && !isAnimating()) {
+        List<Pawn> movable = new ArrayList<Pawn>();
+        if (canChoose()) {
             for (Pawn p : game.getCurrentPlayer().getPawns()) {
                 if (game.legalMoveFor(p) != null) {
                     movable.add(p);
                 }
             }
         }
+        List<Pawn> fromBack = new ArrayList<Pawn>(places.keySet());
+        fromBack.sort((a, b) -> Double.compare(places.get(a).y, places.get(b).y));
+        for (Pawn p : fromBack) {
+            Place at = places.get(p);
+            double size = art.cell * at.size;
+            // כל הכלי, מהראש עד הבסיס
+            pawnBounds.put(p, new Rectangle((int) (at.x - size * .38), (int) (at.y - size * .74), (int) (size * .76),
+                    (int) (size * 1.03)));
+            if (movable.contains(p)) {
+                double wide = p == hovered ? 1.14 : 1;
+                GameArt.active(g, new Ellipse2D.Double(at.x - size * .46 * wide, at.y - size * .37 * wide,
+                        size * .92 * wide, size * .74 * wide), size);
+            }
+            paintPawn(g, p.getColor(), at, movable.contains(p) ? hop(movable.indexOf(p), movable.size()) : 0);
+        }
+    }
 
-        Map<Square, List<Pawn>> bySquare = new LinkedHashMap<Square, List<Pawn>>();
-        for (Player player : game.getPlayers()) {
-            for (Pawn pawn : player.getPawns()) {
-                if (pawn == animPawn) {
-                    continue; // מצויר בנפרד, מעל כולם
-                }
-                if (pawn.isInBase()) {
-                    Point c = baseSlotCenter(board, pawn.getColor(), pawn.getNumber());
-                    int size = (int) (cell * 1.05);
-                    drawPawn(g, pawn, new Rectangle(c.x - size / 2, c.y - size / 2, size, size), movable.contains(pawn));
-                } else {
-                    Square s = game.squareOf(pawn);
-                    List<Pawn> list = bySquare.get(s);
-                    if (list == null) {
-                        list = new ArrayList<Pawn>();
-                        bySquare.put(s, list);
-                    }
-                    list.add(pawn);
-                }
-            }
+    /** @return כמה הכלי באוויר עכשיו; הכלים שאפשר להזיז קופצים אחד אחרי השני */
+    private double hop(int i, int count) {
+        if (!moving) {
+            return 0;
         }
-        for (Map.Entry<Square, List<Pawn>> e : bySquare.entrySet()) {
-            Rectangle r = cellRect(e.getKey().getPosition());
-            List<Pawn> list = e.getValue();
-            int k = list.size();
-            if (k == 1) {
-                int size = (int) (cell * 0.92);
-                drawPawn(g, list.get(0), centered(r, size, 0, 0), movable.contains(list.get(0)));
-            } else {
-                int size = (int) (cell * 0.62);
-                int off = (int) (cell * 0.2);
-                int[][] offsets = {{-off, -off}, {off, off}, {off, -off}, {-off, off}};
-                for (int i = 0; i < k; i++) {
-                    int[] o = offsets[i % 4];
-                    drawPawn(g, list.get(i), centered(r, size, o[0], o[1]), movable.contains(list.get(i)));
-                }
-                if (isBlock(list)) {
-                    g.setColor(new Color(0, 0, 0, 160));
-                    g.setStroke(new BasicStroke(Math.max(2f, cell * 0.08f)));
-                    g.drawRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
-                }
-            }
+        double t = ((System.nanoTime() - choiceSince) / 1e9) % HOP_EVERY - .1 - i * Math.min(.3, .9 / count);
+        return t > 0 && t < HOP_SECONDS ? HOP * Math.sin(Math.PI * t / HOP_SECONDS) : 0;
+    }
+
+    /** @param up הגובה מעל הלוח, בחלקי משבצת. הצל נשאר על הלוח, מתרחק ומתבהר */
+    private void paintPawn(Graphics2D g, PlayerColor color, Place at, double up) {
+        double size = art.cell * at.size * PICTURE;
+        int pixels = (int) Math.round(size * GameArt.scale(g));
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (1 - up * .8)));
+        GameArt.draw(g, GameArt.pawnShadow(pixels), at.x + up * art.cell * .35, at.y + up * art.cell * .25,
+                FOOT_X, FOOT_Y, size);
+        g.setComposite(AlphaComposite.SrcOver);
+        GameArt.draw(g, GameArt.pawn(color, pixels), at.x,
+                at.y - up * art.cell, FOOT_X, FOOT_Y, size);
+    }
+
+    /** מצייר את הכלי שזז: בין שתי משבצות, עם קפיצה קטנה בכל צעד. */
+    private void paintAnimatedPawn(Graphics2D g) {
+        int steps = animPath.length - 1;
+        long elapsed = Math.min(elapsedMillis(), (long) animStepMillis * steps);
+        int k = (int) Math.min(steps - 1, elapsed / animStepMillis);
+        double f = Math.min(1.0, (elapsed - (long) k * animStepMillis) / (double) animStepMillis);
+        double eased = f * f * (3 - 2 * f);
+        Place a = placeOnPath(animPawn, animPath[k]);
+        Place b = placeOnPath(animPawn, animPath[k + 1]);
+        paintPawn(g, animPawn.getColor(), new Place(a.x + (b.x - a.x) * eased, a.y + (b.y - a.y) * eased,
+                a.size + (b.size - a.size) * eased), STEP_HOP * Math.sin(Math.PI * f));
+    }
+
+    private void paintNote(Graphics2D g) {
+        Rectangle r = noteFor == null ? null : pawnBounds.get(noteFor);
+        if (r == null) {
+            return;
         }
+        double size = Math.max(14, art.cell * .36);
+        TextLayout text = GameArt.line(note, GameArt.TEXT, size);
+        double w = text.getAdvance() + size * 1.6;
+        double h = size * 2.1;
+        double x = Math.max(art.x + 4, Math.min(art.x + art.size - w - 4, r.getCenterX() - w / 2));
+        double y = r.y - h - size * .5 > art.y ? r.y - h - size * .5 : r.getMaxY() + size * .5;
+        g.setColor(GameArt.alpha(GameArt.NIGHT, 240));
+        g.fill(GameArt.box(x, y, w, h, 10));
+        g.setColor(GameArt.BRASS);
+        g.setStroke(new BasicStroke(1.2f));
+        g.draw(GameArt.box(x, y, w, h, 10));
+        g.setColor(GameArt.IVORY);
+        text.draw(g, (float) (x + size * .8), (float) (y + h / 2 + size * .36));
     }
 
     /** Double Block: לפחות שני כלים של אותו שחקן במשבצת משותפת. */
     private static boolean isBlock(List<Pawn> pawns) {
+        Player owner = blockOwner(pawns);
+        return owner != null && !owner.isDone();
+    }
+
+    private static Player blockOwner(List<Pawn> pawns) {
         Set<Player> seen = new HashSet<Player>();
         for (Pawn p : pawns) {
             if (!seen.add(p.getOwner())) {
-                return !p.getOwner().isDone();
+                return p.getOwner();
             }
         }
-        return false;
+        return null;
     }
 
-    private static Rectangle centered(Rectangle r, int size, int dx, int dy) {
-        return new Rectangle((int) r.getCenterX() - size / 2 + dx, (int) r.getCenterY() - size / 2 + dy, size, size);
-    }
+    // ------------------------------------------------------------------ הסבר על כל משבצת
 
-    private void drawPawn(Graphics2D g, Pawn pawn, Rectangle r, boolean movable) {
-        if (movable) {
-            Rectangle c = ring(r);
-            g.setColor(new Color(255, 214, 0, 200));
-            g.fill(new Ellipse2D.Double(c.x, c.y, c.width, c.height));
-            g.setColor(Color.BLACK);
-            g.setStroke(new BasicStroke(pawn == hovered ? 3f : 1.5f));
-            g.draw(new Ellipse2D.Double(c.x, c.y, c.width, c.height));
+    /** @return מה המשבצת שמתחת לעכבר עושה, או null למשבצת רגילה */
+    @Override
+    public String getToolTipText(MouseEvent e) {
+        if (game == null) {
+            return null;
         }
-        paintPawnShape(g, UiTheme.toAwt(pawn.getColor()), r);
-        pawnBounds.put(pawn, r);
-    }
-
-    /** כלי וקטורי: בסיס, גוף וראש בצבע השחקן, כך שהוא חד בכל גודל לוח. */
-    static void paintPawnShape(Graphics2D g, Color color, Rectangle r) {
-        double w = r.width;
-        double h = r.height;
-        double x = r.x;
-        double y = r.y;
-        Color dark = color.darker().darker();
-        g.setColor(new Color(0, 0, 0, 60));
-        g.fill(new Ellipse2D.Double(x + w * 0.16, y + h * 0.80, w * 0.68, h * 0.16));
-        java.awt.geom.Path2D body = new java.awt.geom.Path2D.Double();
-        body.moveTo(x + w * 0.22, y + h * 0.88);
-        body.curveTo(x + w * 0.24, y + h * 0.62, x + w * 0.36, y + h * 0.50, x + w * 0.42, y + h * 0.44);
-        body.lineTo(x + w * 0.58, y + h * 0.44);
-        body.curveTo(x + w * 0.64, y + h * 0.50, x + w * 0.76, y + h * 0.62, x + w * 0.78, y + h * 0.88);
-        body.closePath();
-        g.setColor(color);
-        g.fill(body);
-        Ellipse2D head = new Ellipse2D.Double(x + w * 0.30, y + h * 0.10, w * 0.40, h * 0.40);
-        g.fill(head);
-        g.setColor(dark);
-        g.setStroke(new BasicStroke((float) Math.max(1.2, w * 0.05)));
-        g.draw(body);
-        g.draw(head);
-        g.setColor(new Color(255, 255, 255, 150));
-        g.fill(new Ellipse2D.Double(x + w * 0.38, y + h * 0.17, w * 0.12, h * 0.12));
+        Square s = game.getBoard().getSquare(art().positionAt(e.getPoint()));
+        if (s == null) {
+            return null;
+        }
+        switch (s.getKind()) {
+            case START:
+                return "משבצת התחלה: לכאן הכלי יוצא מהטירה. אי אפשר לאכול בה כלי";
+            case SAFE:
+                return "כוכב: משבצת מוגנת, אי אפשר לאכול בה כלי";
+            case ARROW:
+                return "חץ: כלי בצבע הזה ממשיך מכאן למסלול הבא. לשאר הכלים זו משבצת רגילה";
+            case HOME_PATH:
+                return "מסלול הבית: רק כלי בצבע הזה נכנס לכאן";
+            case QUESTION:
+                QuestionLevel level = ((QuestionSquare) s).getLevel();
+                String steps = level.getSteps() == 1 ? "צעד אחד" : level.getSteps() + " צעדים";
+                return "שאלה " + level.getHebrewName() + ": תשובה נכונה מקדמת " + steps + ", ותשובה שגויה מחזירה " + steps;
+            case SURPRISE:
+                return "הפתעה: מגרילים אירוע מיוחד. אי אפשר לאכול כאן כלי";
+            default:
+                return null;
+        }
     }
 }

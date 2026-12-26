@@ -50,8 +50,8 @@ public class MainFrame extends JFrame {
     private final ChangePasswordPanel adminPasswordPanel = new ChangePasswordPanel();
     private final QuestionWizardPanel questionsPanel = new QuestionWizardPanel();
     private final QuestionFormPanel questionFormPanel = new QuestionFormPanel();
-    /** The speaker in the corner of all the pages. The game has its own, in the same corner next to the clock. */
-    private final SoundButton soundButton = new SoundButton(true);
+    /** The speaker in the corner of all the pages. The game has its own in the same place. */
+    private final SoundButton soundButton = new SoundButton();
     private String currentCard = MENU;
     private boolean opened;
     private transient Consumer<String> cardListener = name -> { };

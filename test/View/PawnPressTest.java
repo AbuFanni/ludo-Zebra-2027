@@ -54,7 +54,7 @@ class PawnPressTest {
     }
 
     private Point middle(Pawn pawn) {
-        return board.baseSlotCenter(BoardBuilder.build(Difficulty.EASY, new Random(7)), pawn.getColor(), pawn.getNumber());
+        return board.baseSlotCenter(pawn.getColor(), pawn.getNumber());
     }
 
     private void send(int id, int button, int x, int y) throws Exception {
@@ -79,15 +79,16 @@ class PawnPressTest {
     }
 
     @Test
-    @DisplayName("JU-W54: the yellow circle around each pawn belongs to that pawn, and a press outside it does nothing")
+    @DisplayName("JU-W54: a pawn with the ring around it can be pressed, and a press outside it does nothing")
     void circle() throws Exception {
-        int half = (int) (640 / BoardBuilder.build(Difficulty.EASY, new Random(7)).getSize() * 1.05) / 2;
+        double square = 640.0 / BoardBuilder.build(Difficulty.EASY, new Random(7)).getSize();
         for (Pawn pawn : red.getPawns()) {
             Point p = middle(pawn);
-            for (int side : new int[] {-1, 1}) {
+            // the two sides of the ring, the head and the foot
+            for (double[] at : new double[][] {{-.60, .09}, {.60, .09}, {0, -.75}, {0, .60}}) {
                 pressed.clear();
-                send(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, p.x + side * (half + 2), p.y);
-                assertEquals(Arrays.asList(pawn), pressed, "pawn " + pawn.getNumber() + " side " + side);
+                send(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, (int) (p.x + at[0] * square), (int) (p.y + at[1] * square));
+                assertEquals(Arrays.asList(pawn), pressed, "pawn " + pawn.getNumber() + " at " + at[0] + " " + at[1]);
             }
         }
         pressed.clear();

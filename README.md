@@ -36,7 +36,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
   הבנייה. כדי להוסיף מחלקה פשוט יוצרים אותה שם. ב-Eclipse: קליק ימני על המחלקה → Run As → JUnit Test.
   הספרייה `lib/junit-platform-console-standalone-1.11.4.jar` משמשת רק לבדיקות ולא נכנסת ל-`Ludo-Zebra.jar`.
 - **בדיקות מערכת (NFR-02 עד NFR-04):** אחרי הבנייה, `./system-checks.sh` (או `system-checks.bat`) מריץ את
-  `Ludo-Zebra.jar` בתיקייה נקייה עם 512MB זיכרון, משחק לבד כדקה (לא ללחוץ בינתיים, והמחשב צריך להישאר ער: אם הוא נרדם באמצע, הבדיקה נכשלת עם "a window stayed open for 20 seconds"; ב-Mac אפשר `caffeinate -i ./system-checks.sh`), ומודד: הפעלה עד מסך הפתיחה,
+  `Ludo-Zebra.jar` בתיקייה נקייה עם 512MB זיכרון, משחק לבד שתיים-שלוש דקות (לא ללחוץ בינתיים, והמחשב צריך להישאר ער: אם הוא נרדם באמצע, הבדיקה נכשלת עם "a window stayed open for 20 seconds"; ב-Mac אפשר `caffeinate -i ./system-checks.sh`), ומודד: הפעלה עד מסך הפתיחה,
   לוח חדש, תוצאת הטלה, פתיחת חלון שאלה או הפתעה, מסך היסטוריה עם 5,000 משחקים, זיכרון ודיסק. התוצאה נשמרת
   ב-`build/syscheck/app/system-checks-result.txt`. בדיקות הזמן של הלוגיקה (`SystemChecksTest`) רצות בכל build.
 
@@ -49,6 +49,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `View` | `MainFrame`, `MainMenuPanel`, `GameSetupPanel`, `PlaceholderPanel`, `Dialogs`, `UiTheme` | FR-01 עד FR-06 | נור |
 | `Model` / `View` / `Controller` / `test` | `Settings`, `SettingsPanel`, `VolumeSlider`, `Song`, `SettingsController`: מסך ההגדרות, `SettingsTest`, `SettingsPageTest` (JUnit 5, JU-W43 עד JU-W52) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `PageTransition`: מעבר חלק בין המסכים, `PageTransitionTest` (JUnit 5, JU-W36 עד JU-W42) | בונוס, מטלה 7 | וסים |
+| `View` / `test` | `BoardArt`, `DieArt`, `DiceTray`, `ClockFace`, `Plaque`, `MovesPanel`, `GameArt`: מסך המשחק החדש, `GameScreenTest` (JUnit 5, JU-W56 עד JU-W63) | בונוס, מטלה 7 | וסים |
 | `test` | `PawnPressTest`: לחיצה על כלי (JUnit 5, JU-W53 עד JU-W55) | מטלה 7 | וסים |
 | `Controller` | `Main`, `MainController`, `SetupController` | FR-01, FR-02 | נור |
 | `Model` | `Player`, `PlayerColor`, `GameSettings`, `GameSetupValidator`, `SetupValidationResult` | FR-04 עד FR-08 | נימר |
@@ -145,7 +146,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - כלל מסלול הבית: כלי שכבר נמצא במסלול הבית זז לפי קוביית הצעדים בלבד.
 - עיצוב חדש לכל המסכים: כרטיס אחד במרכז מסך כהה, מסך מלא, שגיאות בזמן ההקלדה במסך ההגדרה, ופודיום מלא
   במסך הסיום.
-- 114 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
+- 122 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
 
 ### מטלה 7 (בונוסים)
 
@@ -153,6 +154,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
   בכל המסכים, חלשה יותר בזמן משחק. בתפריט: צלילים לכפתורים, לקוביות וללוגו. כפתור הרמקול
   בפינה השמאלית העליונה של כל מסך משתיק ומפעיל הכול. במחשב בלי רמקולים המשחק עובד כרגיל, בלי צלילים.
 - מעבר חלק בין המסכים.
+- מסך משחק חדש: לוח מודפס, כלי זברה וקוביות תלת-ממד שמתגלגלות, ותנועה קטנה שמראה מה עושים עכשיו. העכבר על משבצת מיוחדת מסביר אותה.
 - מסך הגדרות: עוצמת הצלילים והמוזיקה, שיר הרקע (שני שירים), מהירות הכלים ואנימציות. ההגדרות נשמרות בקובץ
   `settings.properties` ליד המשחק.
 
