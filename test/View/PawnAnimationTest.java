@@ -138,7 +138,7 @@ class PawnAnimationTest {
     private static void click(BoardPanel b, Pawn p) throws Exception {
         onEdt(() -> {
             Rectangle r = pawnBounds(b).get(p);
-            b.dispatchEvent(new MouseEvent(b, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0,
+            b.dispatchEvent(new MouseEvent(b, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0,
                     (int) r.getCenterX(), (int) r.getCenterY(), 1, false, MouseEvent.BUTTON1));
             return null;
         });

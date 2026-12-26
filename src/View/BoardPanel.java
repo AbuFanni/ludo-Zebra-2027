@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.IntConsumer;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 import Model.Board;
@@ -107,9 +108,10 @@ public class BoardPanel extends JPanel {
                 }
             }
 
+            /** On the press and not on "clicked": Java sends no click when the mouse moves a little before the release. */
             @Override
-            public void mouseClicked(MouseEvent e) {
-                Pawn p = pawnAt(e.getPoint(), false);
+            public void mousePressed(MouseEvent e) {
+                Pawn p = SwingUtilities.isLeftMouseButton(e) ? pawnAt(e.getPoint(), false) : null;
                 if (p != null && listener != null) {
                     listener.pawnClicked(p);
                 }
@@ -260,15 +262,24 @@ public class BoardPanel extends JPanel {
         }
         Player current = game.getCurrentPlayer();
         Pawn found = null;
+        double nearest = Double.MAX_VALUE;
         for (Map.Entry<Pawn, Rectangle> e : pawnBounds.entrySet()) {
             Pawn p = e.getKey();
-            if (p.getOwner() == current && e.getValue().contains(point)) {
-                if (!movableOnly || game.legalMoveFor(p) != null) {
-                    found = p; // הכלי העליון בציור
-                }
+            Rectangle r = ring(e.getValue());
+            double distance = point.distance(r.getCenterX(), r.getCenterY());
+            if (p.getOwner() == current && r.contains(point) && distance < nearest
+                    && (!movableOnly || game.legalMoveFor(p) != null)) {
+                found = p; // כששני כלים קרובים, זה שהעכבר קרוב יותר למרכז שלו
+                nearest = distance;
             }
         }
         return found;
+    }
+
+    /** The place of the yellow circle around a pawn, which is also the place where a press counts. */
+    private static Rectangle ring(Rectangle pawn) {
+        int pad = Math.max(2, pawn.width / 8);
+        return new Rectangle(pawn.x - pad, pawn.y - pad, pawn.width + 2 * pad, pawn.height + 2 * pad);
     }
 
     // ------------------------------------------------------------------ ציור
@@ -341,7 +352,7 @@ public class BoardPanel extends JPanel {
         }
     }
 
-    private Point baseSlotCenter(Board board, PlayerColor color, int slot) {
+    Point baseSlotCenter(Board board, PlayerColor color, int slot) {
         Position o = board.getBaseOrigin(color);
         int dr = (slot / 2) * 2 + 2;
         int dc = (slot % 2) * 2 + 2;
@@ -560,12 +571,12 @@ public class BoardPanel extends JPanel {
 
     private void drawPawn(Graphics2D g, Pawn pawn, Rectangle r, boolean movable) {
         if (movable) {
-            int pad = Math.max(2, r.width / 8);
+            Rectangle c = ring(r);
             g.setColor(new Color(255, 214, 0, 200));
-            g.fill(new Ellipse2D.Double(r.x - pad, r.y - pad, r.width + 2 * pad, r.height + 2 * pad));
+            g.fill(new Ellipse2D.Double(c.x, c.y, c.width, c.height));
             g.setColor(Color.BLACK);
             g.setStroke(new BasicStroke(pawn == hovered ? 3f : 1.5f));
-            g.draw(new Ellipse2D.Double(r.x - pad, r.y - pad, r.width + 2 * pad, r.height + 2 * pad));
+            g.draw(new Ellipse2D.Double(c.x, c.y, c.width, c.height));
         }
         paintPawnShape(g, UiTheme.toAwt(pawn.getColor()), r);
         pawnBounds.put(pawn, r);
