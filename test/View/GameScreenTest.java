@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -23,6 +24,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.JButton;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
@@ -50,8 +52,8 @@ import Model.Square;
 import Model.SquareKind;
 
 /**
- * JUnit 5 tests of the game screen (Exercise 7): JU-W56 to JU-W63. No window is shown; where the
- * animations matter, the screen only says that it is showing.
+ * JUnit 5 tests of the game screen (Exercise 7): JU-W56 to JU-W64. No window is shown; where the
+ * animations or the keyboard matter, the screen only says that it is showing.
  *
  * @author Waseem Abu Fanna (Zebra) – Exercise 7
  */
@@ -264,6 +266,38 @@ class GameScreenTest {
             screen.appendLog("new");
             assertEquals(Arrays.asList("new"), part(screen, MovesPanel.class, 0).getEvents());
             assertFalse(part(screen, DiceTray.class, 0).isRolling());
+            return null;
+        });
+    }
+
+    @Test
+    @DisplayName("JU-W64: while the dice are off, Java has no other button to give the keyboard to, so Space never opens the exit")
+    void keyboardStaysOnTheDice() throws Exception {
+        onEdt(() -> {
+            SurpriseDialog.animate = false;
+            MainFrame frame = new MainFrame() {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public boolean isVisible() {
+                    return isDisplayable();
+                }
+
+                @Override
+                public boolean isShowing() {
+                    return isDisplayable();
+                }
+            };
+            frame.addNotify(); // the window is made but not shown, and Java looks for the next button as in a real one
+            GameScreenPanel screen = frame.getGamePanel();
+            screen.showGame(game(Difficulty.HARD, 3));
+            frame.showCard(MainFrame.GAME);
+            JButton dice = screen.getRollButton();
+            screen.setRollEnabled(true);
+            assertSame(dice, frame.getFocusTraversalPolicy().getComponentAfter(frame, dice), "only the dice take the keyboard");
+            screen.setRollEnabled(false);
+            assertNull(frame.getFocusTraversalPolicy().getComponentAfter(frame, dice), "in the middle of a roll");
+            frame.dispose();
             return null;
         });
     }

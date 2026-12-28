@@ -354,7 +354,7 @@ public class GameController implements GameListener {
     @Override
     public void onSurpriseResolved(SurpriseResult r) {
         if (r.getStepRoll() > 0) {
-            view.showDice(r.getStepRoll());
+            view.showDice(r.getStepRoll(), r.getUltraBoostRoll());
         }
         view.appendLog(SurpriseDialog.describe(r));
         Player owner = r.getPawn().getOwner();
