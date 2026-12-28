@@ -36,6 +36,8 @@ public final class SoundMixer implements SoundPlayer {
     private static final int FADE_FRAMES = 441;
     /** Quiet blocks after the last sound, so no old sound is left in the audio line. */
     private static final int QUIET_BLOCKS = 12;
+    /** When the speakers disappear (headphones that were pulled out), the next try is after this time. */
+    private static final int RETRY_MILLIS = 100;
     /** The music comes in and goes out in about 700 milliseconds, and mute stops it in 10. */
     private static final double MUSIC_FADE = 1.0 / 30000;
     private static final double MUTE_FADE = 1.0 / FADE_FRAMES;
@@ -167,21 +169,10 @@ public final class SoundMixer implements SoundPlayer {
     private void run() {
         try {
             load();
-            byte[] block = new byte[BLOCK_FRAMES * FORMAT.getFrameSize()];
             try (SourceDataLine line = AudioSystem.getSourceDataLine(FORMAT)) {
-                line.open(FORMAT, block.length * 6);
+                line.open(FORMAT, 6 * BLOCK_FRAMES * FORMAT.getFrameSize());
                 line.start();
-                int quiet = 0;
-                while (true) {
-                    synchronized (this) {
-                        while (isQuiet() && quiet >= QUIET_BLOCKS) {
-                            wait();
-                        }
-                        quiet = isQuiet() ? quiet + 1 : 0;
-                        mix(block);
-                    }
-                    line.write(block, 0, block.length);
-                }
+                playOn(line);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -190,6 +181,25 @@ public final class SoundMixer implements SoundPlayer {
             synchronized (this) {
                 broken = true;
                 voices.clear();
+            }
+        }
+    }
+
+    /** Sends the sounds to the speakers, block after block, for as long as the game is open. */
+    void playOn(SourceDataLine line) throws InterruptedException {
+        byte[] block = new byte[BLOCK_FRAMES * FORMAT.getFrameSize()];
+        int quiet = 0;
+        while (true) {
+            synchronized (this) {
+                while (isQuiet() && quiet >= QUIET_BLOCKS) {
+                    wait();
+                }
+                quiet = isQuiet() ? quiet + 1 : 0;
+                mix(block);
+            }
+            // write waits until there is place in the line, but it returns at once when there are no speakers
+            if (line.write(block, 0, block.length) < block.length) {
+                Thread.sleep(RETRY_MILLIS);
             }
         }
     }

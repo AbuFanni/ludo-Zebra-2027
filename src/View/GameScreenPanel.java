@@ -56,7 +56,7 @@ public class GameScreenPanel extends JPanel {
     private boolean busy;
 
     public GameScreenPanel() {
-        GameArt.warmUp();
+        loadArt();
         // Java מעבירה את המקלדת מכפתור כבוי לכפתור הבא, והקוביות כבויות בזמן הטלה.
         // בלי השורות האלה לחיצה שנייה על רווח פותחת את חלון היציאה.
         soundButton.setFocusable(false);
@@ -92,6 +92,16 @@ public class GameScreenPanel extends JPanel {
                 }
             }
         });
+    }
+
+    /**
+     * קורא את הגופנים והתמונות של המשחק ברקע, בזמן שהתפריט מוצג. ה-Thread נוצר כאן ולא ב-{@link GameArt}, כי
+     * Java קוראת את הקבצים של המחלקה כבר בפנייה הראשונה אליה, ואז המסך היה מחכה להם.
+     */
+    private static void loadArt() {
+        Thread art = new Thread(() -> GameArt.warmUp(), "game-art");
+        art.setDaemon(true);
+        art.start();
     }
 
     /** בזמן שמשנים את גודל החלון, השולחן והלוח רק נמתחים. */
