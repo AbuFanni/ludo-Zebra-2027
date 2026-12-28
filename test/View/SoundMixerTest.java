@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
@@ -94,11 +95,24 @@ class SoundMixerTest {
     @Test
     @DisplayName("JU-W25: a sound with a delay of 200 ms starts after 200 ms")
     void delay() {
-        mixer.play(Sound.DICE, 200);
-        for (int i = 0; i < 20; i++) {
-            assertEquals(0, nextBlock(), "block " + i);
+        assertTrue(blocks(0, 0).get(0) > 0, "without a delay it starts at once");
+        for (int take = 0; take < Sound.DICE.getTakes(); take++) {
+            List<Double> now = blocks(take, 0);
+            List<Double> later = blocks(take, 200);
+            assertEquals(Collections.nCopies(20, 0.0), later.subList(0, 20), "200 ms of silence, take " + take);
+            assertEquals(now, later.subList(20, later.size()), "then the same sound, take " + take);
         }
-        assertTrue(Math.max(nextBlock(), nextBlock()) > 0);
+    }
+
+    /** @return the loudest value of every block of 10 ms, until this dice sound ends */
+    private List<Double> blocks(int take, int delayMillis) {
+        List<Double> blocks = new ArrayList<Double>();
+        mixer.play(Sound.DICE, take, delayMillis);
+        while (mixer.activeCount() > 0) {
+            blocks.add(nextBlock());
+        }
+        assertTrue(Collections.max(blocks) > 0.08, "heard, take " + take);
+        return blocks;
     }
 
     @Test
