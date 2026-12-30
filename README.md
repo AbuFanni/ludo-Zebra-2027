@@ -70,8 +70,8 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` / `Controller` | כלל מסלול הבית ב-`Game.computeLegalMoves`, אותו כלל אחרי הפתעת UltraBoost ב-`SurpriseHandler`, וההסבר ב-`GameController` | FR-16, FR-24 | וסים |
 | `View` / `Controller` | `MenuCard`, `WideCardPanel`, `FormStyle`, `ColourSlider`, ושינויים בשאר המסכים: עיצוב אחד לכל המסכים, מסך מלא, הודעות שגיאה בזמן ההקלדה ופודיום מלא במסך הסיום | FR-01, FR-03 עד FR-06, FR-54 | וסים |
 | `View` / `Controller` | `Sound`, `SoundPlayer`, `SoundMixer`, `SoundButton`, `SoundController`, הקבצים ב-`View/sounds`: צלילי המשחק וכפתור ההשתקה | בונוס, מטלה 7 | וסים |
-| `Model` / `View` / `Controller` | `ComputerPlayer` (הבחירות של המחשב), `Game.getPlayerToAct`, `GameSetupValidator.validateAgainstComputer`, הבחירה "נגד המחשב" ב-`GameSetupPanel`, והתור של המחשב ב-`GameController` | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד |
-| `test` | `ComputerPlayerTest` (JUnit 5, JU-M18 עד JU-M27), `ComputerGameTest` (JUnit 5, JU-M28 עד JU-M34) | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד |
+| `Model` / `View` / `Controller` | `ComputerPlayer` (הבחירות של המחשב), `Game.getPlayerToAct`, `GameSetupValidator.validateAgainstComputer`, הבחירה במחשב אחד עד שלושה ב-`GameSetupPanel`, והתור של המחשב ב-`GameController` | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד |
+| `test` | `ComputerPlayerTest` (JUnit 5, JU-M18 עד JU-M27, JU-M35 עד JU-M37), `ComputerGameTest` (JUnit 5, JU-M28 עד JU-M34, JU-M38 עד JU-M40) | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
 | `test` | `AdminAccountTest` (JUnit 5, JU-N01 עד JU-N12) | FR-61 עד FR-65, FR-67, NFR-13; מטלה 6 סעיף 2c | נור |
@@ -148,11 +148,12 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - כלל מסלול הבית: כלי שכבר נמצא במסלול הבית זז לפי קוביית הצעדים בלבד.
 - עיצוב חדש לכל המסכים: כרטיס אחד במרכז מסך כהה, מסך מלא, שגיאות בזמן ההקלדה במסך ההגדרה, ופודיום מלא
   במסך הסיום.
-- 139 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
+- 145 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
 
 ### מטלה 7 (בונוסים)
 
-- משחק של שחקן אחד נגד המחשב, בשלוש הרמות: במסך ההגדרה בוחרים "נגד המחשב", ליד מספר השחקנים. ברמה הקלה המחשב בוחר
+- משחק של שחקן אחד נגד מחשב אחד, שניים או שלושה, בשלוש הרמות: במסך ההגדרה בוחרים "נגד המחשב", "נגד 2 מחשבים" או
+  "נגד 3 מחשבים", ליד מספר השחקנים. המחשבים לא משחקים יחד: כל אחד משחק נגד כולם. ברמה הקלה המחשב בוחר
   מהלך חוקי באקראי; בבינונית הוא מעדיף לאכול, להיכנס לבית ולצאת מהטירה; ובקשה הוא משקלל גם משבצות מוגנות ואת הסיכוי
   שיאכלו אותו בהטלה הבאה. הוא עונה נכון על 60% מהשאלות בבינונית ועל 80% בקשה. החוקים והקוביות זהים לשל השחקן.
 - צלילים במשחק: הטלת קוביות, צעד של כלי, יציאה מהטירה, אכילה, שאלה, תשובה נכונה ושגויה, הפתעה והגעה לבית. מנגינת רקע

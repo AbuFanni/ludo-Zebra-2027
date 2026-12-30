@@ -5,8 +5,10 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * The choices of the computer in a game of one player against the computer (Exercise 7, bonus): which
- * piece to move, how to answer a question, and which piece of the opponent to send back.
+ * The choices of the computer in a game of one player against one to three computers (Exercise 7, bonus):
+ * which piece to move, how to answer a question, and which piece of an opponent to send back. It keeps
+ * nothing between its choices, so one object can play for all the computers of a game. The computers do
+ * not play together: each one treats all the other players the same.
  * <p>
  * It only chooses. The rules stay in {@link Game}: the computer rolls the same dice, gets the same list
  * of legal moves as a person, and never looks at a roll before it happens. How well it plays follows the
@@ -25,7 +27,9 @@ import java.util.Random;
  */
 public final class ComputerPlayer {
 
-    /** The name of the computer on the screens and in the history file. */
+    /** The most computers in one game: with the player, all the four colours. */
+    public static final int MAX_COMPUTERS = 3;
+    /** The name of a computer that plays alone, on the screens and in the history file. */
     public static final String NAME = "המחשב";
 
     /** What a piece on the board is worth above its steps: the long wait for a 6 to leave the castle. */
@@ -51,6 +55,15 @@ public final class ComputerPlayer {
     public ComputerPlayer(Difficulty level, Random random) {
         this.level = level;
         this.random = random;
+    }
+
+    /** @return the names of the computers of one game: {@link #NAME}, or numbered names when there are more */
+    public static List<String> names(int computers) {
+        List<String> names = new ArrayList<String>();
+        for (int i = 1; i <= computers; i++) {
+            names.add(computers == 1 ? NAME : "מחשב " + i);
+        }
+        return names;
     }
 
     // ---------------------------------------------------------------- the choices

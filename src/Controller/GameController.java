@@ -56,7 +56,6 @@ import View.SurpriseDialog;
 public class GameController implements GameListener {
 
     private static final String ROLL_HINT = "לחצו כאן כדי להטיל";
-    private static final String COMPUTER_HINT = "המחשב משחק...";
     /** The computer waits before every action, so the player can follow what it does. */
     private static final int COMPUTER_MILLIS = 700;
     /** A question or a surprise of the computer has no window, so its note on the board stays longer. */
@@ -73,7 +72,7 @@ public class GameController implements GameListener {
     private final Random random = new Random();
     private final Timer clock;
     private final Timer computerTimer = new Timer(COMPUTER_MILLIS, e -> computerActs());
-    /** The choices of the computer, or null in a game without it. */
+    /** The choices of all the computers of the game, or null in a game without them. */
     private ComputerPlayer computer;
     private boolean instantComputer;
     private Game game;
@@ -251,11 +250,16 @@ public class GameController implements GameListener {
         return false;
     }
 
+    private static String computerHint(Player computer) {
+        return computer.getName() + " משחק...";
+    }
+
     /** The current player may roll now; when it is the computer, the dice are locked for the player. */
     private void offerRoll(String hint) {
-        boolean person = !game.getCurrentPlayer().isComputer();
+        Player current = game.getCurrentPlayer();
+        boolean person = !current.isComputer();
         view.setRollEnabled(person);
-        view.setHint(person ? hint : COMPUTER_HINT);
+        view.setHint(person ? hint : computerHint(current));
         wakeComputer();
     }
 
@@ -351,7 +355,7 @@ public class GameController implements GameListener {
             view.appendLog(rolled);
             view.setRollEnabled(false);
             if (r.getPlayer().isComputer()) {
-                view.setHint(COMPUTER_HINT);
+                view.setHint(computerHint(r.getPlayer()));
                 wakeComputer();
             } else if (game.hasExitAndBoardChoice()) {
                 // FR-20: ב-6 השחקן בוחר בין הוצאת כלי מהטירה לבין הזזת כלי שכבר על הלוח
@@ -414,8 +418,9 @@ public class GameController implements GameListener {
         view.appendLog(p.getName() + " נחת על משבצת שאלה " + q.getLevel().getHebrewName() + ".");
         view.setRollEnabled(false);
         if (p.isComputer()) {
-            view.setHint(COMPUTER_HINT);
-            view.explain(game.getQuestionPawn(), "שאלה " + q.getLevel().getHebrewName() + ": המחשב עונה...");
+            view.setHint(computerHint(p));
+            view.explain(game.getQuestionPawn(), "שאלה " + q.getLevel().getHebrewName() + ": " + p.getName()
+                    + " עונה...");
             waitForComputer(COMPUTER_READ_MILLIS);
             return;
         }
@@ -480,7 +485,7 @@ public class GameController implements GameListener {
         if (r.hasMoves()) {
             view.setRollEnabled(false);
             wakeComputer();
-            view.setHint(owner.isComputer() ? COMPUTER_HINT : owner.getName() + ": בחרו כלי מסומן (" + r.getUltraBoostSteps() + " צעדים"
+            view.setHint(owner.isComputer() ? computerHint(owner) : owner.getName() + ": בחרו כלי מסומן (" + r.getUltraBoostSteps() + " צעדים"
                     + (r.getStepRoll() == 6 ? ", או הוצאה מהטירה" : "") + ")");
         } else if (r.isContinues() && game != null && game.getPhase() == GamePhase.QUESTION) {
             announceQuestion(game.getQuestionPawn().getOwner(), game.getPendingQuestion());
@@ -563,7 +568,7 @@ public class GameController implements GameListener {
         Player p = r.getPawn().getOwner();
         String level = check.getQuestion().getLevel().getHebrewName();
         if (p.isComputer()) {
-            view.explain(r.getPawn(), check.isCorrect() ? "המחשב ענה נכון" : "המחשב טעה");
+            view.explain(r.getPawn(), p.getName() + (check.isCorrect() ? " ענה נכון" : " טעה"));
         }
         if (check.isCorrect()) {
             view.appendLog(p.getName() + " ענה נכון על שאלה " + level + ".");

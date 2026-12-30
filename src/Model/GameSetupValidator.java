@@ -1,7 +1,6 @@
 package Model;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -78,27 +77,34 @@ public final class GameSetupValidator {
 
         if (result.getGeneralError() == null && result.getNameErrors().isEmpty()
                 && result.getColorErrors().isEmpty()) {
-            result.setSettings(new GameSettings(difficulty, clean, colors.subList(0, playerCount), false));
+            result.setSettings(new GameSettings(difficulty, clean, colors.subList(0, playerCount), 0));
         }
         return result;
     }
 
     /**
-     * A game of one player against the computer (Exercise 7, bonus). The first row is the player, by the
-     * same rules, and the second is the computer: its name is fixed, and only its colour is chosen.
+     * A game of one player against one to three computers (Exercise 7, bonus). The first row is the
+     * player, by the same rules, and the others are the computers: their names are fixed, and only
+     * their colours are chosen.
      */
-    public static SetupValidationResult validateAgainstComputer(Difficulty difficulty, String name,
+    public static SetupValidationResult validateAgainstComputer(Difficulty difficulty, String name, int computers,
                                                                 List<PlayerColor> colors) {
-        // the computer is checked as the second player, so the same colour is told on its row
-        SetupValidationResult result = validate(2, difficulty, Arrays.asList(name, ComputerPlayer.NAME), colors);
-        if (cleanName(name).equals(ComputerPlayer.NAME)) {
-            // told on the row of the player, because the name of the computer cannot be changed
+        if (computers < 1 || computers > ComputerPlayer.MAX_COMPUTERS) {
+            throw new IllegalArgumentException("Not a number of computers: " + computers);
+        }
+        // the computers are checked as players 2 to 4, so the same colour is told on their rows
+        List<String> names = ComputerPlayer.names(computers);
+        boolean taken = names.contains(cleanName(name));
+        names.add(0, name);
+        SetupValidationResult result = validate(1 + computers, difficulty, names, colors);
+        if (taken) {
+            // told on the row of the player, because the name of a computer cannot be changed
             result.clearNameErrors();
             result.addNameError(0, "השם הזה שמור למחשב");
         }
         if (result.isValid()) {
             GameSettings s = result.getSettings();
-            result.setSettings(new GameSettings(s.getDifficulty(), s.getNames(), s.getColors(), true));
+            result.setSettings(new GameSettings(s.getDifficulty(), s.getNames(), s.getColors(), computers));
         }
         return result;
     }

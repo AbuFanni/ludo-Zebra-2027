@@ -58,7 +58,8 @@ import Model.SurpriseEvent;
 
 /**
  * JUnit 5 tests of the game against the computer, the screens and the controllers (Exercise 7, bonus):
- * JU-M28 to JU-M34. The real program runs, but its main window is not shown.
+ * JU-M28 to JU-M34, and JU-M38 to JU-M40 with two and three computers. The real program
+ * runs, but its main window is not shown.
  *
  * @author Mohamed Shini (Zebra) – Exercise 7
  */
@@ -279,7 +280,7 @@ class ComputerGameTest {
                 String where = size[0] + "x" + size[1];
                 List<?> sliders = (List<?>) field(setup, "colorSliders");
                 for (Object part : new Object[]{sliders.get(0), sliders.get(1), field(setup, "levels"),
-                        field(setup, "countRow")}) {
+                        field(setup, "countRow")}) { // the row has all six choices
                     Component c = (Component) part;
                     String actual = where + ": " + c.getClass().getSimpleName() + " " + c.getSize();
                     assertTrue(c.getWidth() >= c.getPreferredSize().width, actual);
@@ -431,5 +432,122 @@ class ComputerGameTest {
             number++;
         }
         report.publishEntry("actual", number + " games ended and were saved");
+    }
+
+    // ------------------------------------------------------------------ two and three computers
+
+    @Test
+    @DisplayName("JU-M38 setup: with 2 and 3 computers their names are locked, and every typed name comes back")
+    void setupSeveral() throws Exception {
+        onEdt(() -> {
+            GameSetupPanel setup = frame.getSetupPanel();
+            setup.reset();
+            JComboBox<?> count = (JComboBox<?>) field(setup, "playerCountBox");
+            count.setSelectedItem(4);
+            String[] typed = {"Dana", "Ben", "Gil", "Noa"};
+            for (int i = 0; i < 4; i++) {
+                nameField(i).setText(typed[i]);
+            }
+            // up, down, and up again: the names of the computers are never kept as typed names
+            String[] choices = {"נגד המחשב", "נגד 3 מחשבים", "נגד 2 מחשבים", "נגד המחשב", "נגד 3 מחשבים"};
+            int[] computers = {1, 3, 2, 1, 3};
+            for (int c = 0; c < choices.length; c++) {
+                button(setup, choices[c]).doClick(0);
+                assertEquals(computers[c], setup.getComputerCount());
+                assertEquals(1 + computers[c], setup.getPlayerCount());
+                List<String> names = ComputerPlayer.names(computers[c]);
+                for (int i = 0; i < 4; i++) {
+                    boolean computer = i >= 1 && i <= computers[c];
+                    assertEquals(computer ? names.get(i - 1) : typed[i], nameField(i).getText(), choices[c]);
+                    assertEquals(!computer, nameField(i).isEnabled(), choices[c]);
+                    assertEquals(i <= computers[c], nameField(i).getParent().isVisible(), choices[c]);
+                }
+            }
+            count.setSelectedItem(4);
+            assertEquals(Arrays.asList(typed), setup.getNames());
+            assertFalse(setup.isAgainstComputer());
+            return null;
+        });
+    }
+
+    @Test
+    @DisplayName("JU-M39 on every level, with 2 and 3 computers: they all play in turn, and the turn comes back")
+    void severalPlayInTurn() throws Exception {
+        for (Difficulty d : Difficulty.values()) {
+            for (int n = 2; n <= 3; n++) {
+                final int computers = n;
+                List<Integer> rolls = new ArrayList<Integer>();
+                onEdt(() -> {
+                    GameSetupPanel setup = frame.getSetupPanel();
+                    main.showSetup();
+                    button(setup, "נגד " + computers + " מחשבים").doClick(0);
+                    nameField(0).setText("Dana");
+                    ((AbstractButton) ((java.util.Map<?, ?>) field(setup, "difficultyButtons")).get(d)).doClick(0);
+                    setup.getStartButton().doClick(0);
+                    assertEquals(MainFrame.GAME, frame.getCurrentCard());
+                    assertEquals(d, game().getBoard().getDifficulty());
+                    List<Player> players = game().getPlayers();
+                    assertEquals(1 + computers, players.size());
+                    assertFalse(players.get(0).isComputer());
+                    // the same players on dice without a 6, so nobody leaves the castle
+                    use(new Game(game().getBoard(), players, () -> 3, () -> 0L), d);
+                    game().addListener(new GameListener() {
+                        @Override
+                        public void onRolled(RollResult r) {
+                            rolls.add(r.getPlayer().getTurnOrder());
+                        }
+                    });
+                    frame.getGamePanel().getRollButton().setEnabled(true);
+                    frame.getGamePanel().getRollButton().doClick(0);
+                    assertFalse(frame.getGamePanel().getRollButton().isEnabled(), "locked");
+                    return null;
+                });
+                waitFor("the turn of the player", () -> !game().getCurrentPlayer().isComputer());
+                assertEquals(Arrays.asList(0, 1, 2, 3).subList(0, 1 + n), onEdt(() -> new ArrayList<Integer>(rolls)));
+                assertTrue(onEdt(() -> frame.getGamePanel().getRollButton().isEnabled()), "open again");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("JU-M40 when the player is home first, 2 and 3 computers finish the game alone and it is saved")
+    void severalFinishAlone() throws Exception {
+        int number = 0;
+        for (Difficulty d : Difficulty.values()) {
+            for (int n = 2; n <= 3; n++) {
+                final int computers = n;
+                Game g = onEdt(() -> {
+                    Random random = new Random(21);
+                    List<Player> players = new ArrayList<Player>();
+                    players.add(new Player("Dana", PlayerColor.values()[0], 0));
+                    for (String name : ComputerPlayer.names(computers)) {
+                        int i = players.size();
+                        players.add(new Player(name, PlayerColor.values()[i], i, true));
+                    }
+                    int[] rolls = {0};
+                    Game made = new Game(BoardBuilder.build(d, random), players,
+                            () -> rolls[0]++ == 0 ? 1 : 1 + random.nextInt(6), System::currentTimeMillis,
+                            new QuestionDeck(DefaultQuestions.all(), random), new SurpriseDeck(random));
+                    int finish = made.getBoard().getFinishIndex();
+                    for (Player p : players) {
+                        for (Pawn pawn : p.getPawns()) {
+                            int left = p.isComputer() ? 3 : 1; // near the end, so the test is short
+                            put(pawn, pawn.getNumber() == 0 ? finish - left : finish);
+                        }
+                    }
+                    use(made, d);
+                    made.roll();
+                    made.move(made.getLegalMoves().get(0));
+                    assertEquals(1, players.get(0).getPlace());
+                    return made;
+                });
+                waitFor("the end of the game, " + d, () -> MainFrame.GAME_OVER.equals(frame.getCurrentCard()));
+                assertEquals(GamePhase.OVER, g.getPhase());
+                GameRecord saved = history.load().getRecords().get(number);
+                assertEquals("Dana", saved.getPlace(1));
+                assertTrue(saved.getPlaces().containsAll(ComputerPlayer.names(n)));
+                number++;
+            }
+        }
     }
 }

@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -19,7 +21,8 @@ import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.api.Timeout;
 
 /**
- * JUnit 5 tests of the game against the computer, the model part (Exercise 7, bonus): JU-M18 to JU-M27.
+ * JUnit 5 tests of the game against the computer, the model part (Exercise 7, bonus): JU-M18 to JU-M27,
+ * and JU-M35 to JU-M37 with two and three computers.
  * All the random sources have a fixed seed, so every run checks the same games.
  *
  * @author Mohamed Shini (Zebra) – Exercise 7
@@ -70,11 +73,16 @@ class ComputerPlayerTest {
     /** Plays a whole game between two computers. @return the winner, 0 or 1 */
     private static int play(Difficulty d, Difficulty first, Difficulty second, long seed) {
         Random random = new Random(seed);
-        ComputerPlayer[] minds = {new ComputerPlayer(first, random), new ComputerPlayer(second, random)};
-        Game g = new Game(BoardBuilder.build(d, random), twoComputers(), DiceSet.forLevel(d, random), () -> 0L,
+        return play(d, twoComputers(), random, new ComputerPlayer(first, random), new ComputerPlayer(second, random))
+                .getRanking().get(0).getTurnOrder();
+    }
+
+    /** Plays a whole game. @param minds who chooses for each player, in the order of the turns */
+    private static Game play(Difficulty d, List<Player> players, Random random, ComputerPlayer... minds) {
+        Game g = new Game(BoardBuilder.build(d, random), players, DiceSet.forLevel(d, random), () -> 0L,
                 new QuestionDeck(DefaultQuestions.all(), random), new SurpriseDeck(random));
         for (int actions = 0; !g.isOver(); actions++) {
-            assertTrue(actions < 20000, "the game ends, " + d + " seed " + seed);
+            assertTrue(actions < 20000, "the game ends, " + d + ", " + players.size() + " players");
             ComputerPlayer mind = minds[g.getPlayerToAct().getTurnOrder()];
             switch (g.getPhase()) {
                 case ROLL:
@@ -99,7 +107,7 @@ class ComputerPlayerTest {
                     break;
             }
         }
-        return g.getRanking().get(0).getTurnOrder();
+        return g;
     }
 
     /** @return how many percent of the games the first one wins; each one starts half of them */
@@ -117,7 +125,7 @@ class ComputerPlayerTest {
     @DisplayName("JU-M18 on every level a game against the computer has the player first and the computer second")
     void settings() {
         for (Difficulty d : Difficulty.values()) {
-            GameSettings s = GameSetupValidator.validateAgainstComputer(d, " Dana ", COLORS).getSettings();
+            GameSettings s = GameSetupValidator.validateAgainstComputer(d, " Dana ", 1, COLORS).getSettings();
             List<Player> players = s.createPlayers();
             assertTrue(s.isAgainstComputer());
             assertEquals(d, s.getDifficulty());
@@ -134,11 +142,11 @@ class ComputerPlayerTest {
     void wrongInput() {
         String[] names = {"", "  ", "a,b", "1234567890123456", ComputerPlayer.NAME, " " + ComputerPlayer.NAME + " "};
         for (String name : names) {
-            SetupValidationResult r = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, name, COLORS);
+            SetupValidationResult r = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, name, 1, COLORS);
             assertFalse(r.isValid(), "refused: \"" + name + "\"");
             assertEquals(new HashSet<Integer>(Arrays.asList(0)), r.getNameErrors().keySet(), "\"" + name + "\"");
         }
-        SetupValidationResult same = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, "Dana",
+        SetupValidationResult same = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, "Dana", 1,
                 Arrays.asList(PlayerColor.RED, PlayerColor.RED));
         assertFalse(same.isValid());
         assertEquals(new HashSet<Integer>(Arrays.asList(1)), same.getColorErrors().keySet());
@@ -290,6 +298,68 @@ class ComputerPlayerTest {
         System.out.println(actual);
         for (String percent : actual.toString().replaceAll("[^0-9%]", "").split("%")) {
             assertTrue(Integer.parseInt(percent) >= 55, actual.toString());
+        }
+    }
+
+    // ------------------------------------------------------------------ two and three computers
+
+    @Test
+    @DisplayName("JU-M35 on every level one player can play against 1, 2 or 3 computers, each with its own name")
+    void severalComputers() {
+        List<PlayerColor> colors = Arrays.asList(PlayerColor.values());
+        for (Difficulty d : Difficulty.values()) {
+            for (int n = 1; n <= 3; n++) {
+                GameSettings s = GameSetupValidator.validateAgainstComputer(d, "Dana", n, colors).getSettings();
+                List<Player> players = s.createPlayers();
+                assertTrue(s.isAgainstComputer());
+                assertEquals(d, s.getDifficulty());
+                assertEquals(1 + n, players.size());
+                assertFalse(players.get(0).isComputer());
+                assertTrue(players.stream().skip(1).allMatch(Player::isComputer));
+                assertEquals(1 + n, new HashSet<String>(s.getNames()).size(), "different names");
+            }
+        }
+        for (int n : new int[]{0, 4}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> GameSetupValidator.validateAgainstComputer(Difficulty.EASY, "Dana", n, colors));
+        }
+    }
+
+    @Test
+    @DisplayName("JU-M36 FR-04, FR-05: the name of any computer is refused, and the same colour is told on its row")
+    void wrongInputSeveral() {
+        List<PlayerColor> colors = Arrays.asList(PlayerColor.values());
+        for (int n = 2; n <= 3; n++) {
+            for (String name : ComputerPlayer.names(n)) {
+                SetupValidationResult r = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, name, n, colors);
+                assertFalse(r.isValid(), name);
+                assertEquals(new HashSet<Integer>(Arrays.asList(0)), r.getNameErrors().keySet(), name);
+            }
+        }
+        SetupValidationResult same = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, "Dana", 3,
+                Arrays.asList(PlayerColor.RED, PlayerColor.BLUE, PlayerColor.GREEN, PlayerColor.BLUE));
+        assertFalse(same.isValid());
+        assertEquals(new HashSet<Integer>(Arrays.asList(3)), same.getColorErrors().keySet());
+    }
+
+    @Test
+    @DisplayName("JU-M37 NFR-10: 50 whole games with 3 and with 4 players on every level end with a full ranking")
+    void wholeGamesOfSeveral() {
+        for (Difficulty d : Difficulty.values()) {
+            for (int n = 3; n <= 4; n++) {
+                for (int seed = 0; seed < 50; seed++) {
+                    Random random = new Random(seed);
+                    List<Player> players = new ArrayList<Player>();
+                    ComputerPlayer[] minds = new ComputerPlayer[n];
+                    Arrays.fill(minds, new ComputerPlayer(d, random)); // one for all, as in the program
+                    for (int i = 0; i < n; i++) {
+                        players.add(new Player("P" + i, PlayerColor.values()[i], i, true));
+                    }
+                    Game g = play(d, players, random, minds);
+                    assertEquals(new HashSet<Player>(players), new HashSet<Player>(g.getRanking()));
+                    assertEquals(n, g.getRanking().size());
+                }
+            }
         }
     }
 }

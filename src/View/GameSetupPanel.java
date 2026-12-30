@@ -11,6 +11,7 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -47,16 +48,21 @@ public class GameSetupPanel extends WideCardPanel {
             PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE
     };
     /** Width of the form in the card. */
-    private static final int FORM_WIDTH = 620;
+    private static final int FORM_WIDTH = 700;
     /** From this height of the screen the form has its larger sizes. */
     private static final int ROOMY_FROM = 770;
     /** The labels on the side of the form. */
     private static final Font SIDE_LABEL = UiTheme.BUTTON.deriveFont(15f);
 
-    /** The choice of a game against the computer, next to the numbers of players (Exercise 7). */
-    private static final String AGAINST_COMPUTER = "נגד המחשב";
+    /**
+     * The choices of a game against one, two or three computers, next to the numbers of players
+     * (Exercise 7). The place in the list is the number of computers less one.
+     */
+    private static final List<String> AGAINST_COMPUTERS =
+            Arrays.asList("נגד המחשב", "נגד 2 מחשבים", "נגד 3 מחשבים");
 
-    private final JComboBox<Object> playerCountBox = new JComboBox<Object>(new Object[]{2, 3, 4, AGAINST_COMPUTER});
+    private final JComboBox<Object> playerCountBox = new JComboBox<Object>(new Object[]{2, 3, 4,
+            AGAINST_COMPUTERS.get(0), AGAINST_COMPUTERS.get(1), AGAINST_COMPUTERS.get(2)});
     private final Map<Difficulty, JRadioButton> difficultyButtons = new EnumMap<Difficulty, JRadioButton>(Difficulty.class);
     private final List<JTextField> nameFields = new ArrayList<JTextField>();
     private final List<JComboBox<PlayerColor>> colorBoxes = new ArrayList<JComboBox<PlayerColor>>();
@@ -65,8 +71,8 @@ public class GameSetupPanel extends WideCardPanel {
     private final List<JLabel> nameErrors = new ArrayList<JLabel>();
     private final List<JLabel> colorErrors = new ArrayList<JLabel>();
     private final List<List<Component>> rows = new ArrayList<List<Component>>();
-    /** What was typed as the second name, while the row belongs to the computer; otherwise null. */
-    private String secondName;
+    /** What was typed as the name of each row, while the row belongs to a computer; otherwise null. */
+    private final String[] typedNames = new String[4];
     private final JLabel generalError = UiTheme.label(" ", UiTheme.SMALL, UiTheme.ERROR);
     private final JButton startButton = UiTheme.primaryButton("התחל משחק");
     private final JButton backButton = UiTheme.secondaryButton("חזרה לתפריט");
@@ -265,7 +271,7 @@ public class GameSetupPanel extends WideCardPanel {
 
     private void updateVisibleRows() {
         int count = getPlayerCount();
-        showComputerRow(isAgainstComputer());
+        showComputerRows();
         for (int i = 0; i < rows.size(); i++) {
             for (Component part : rows.get(i)) {
                 part.setVisible(i < count);
@@ -276,29 +282,43 @@ public class GameSetupPanel extends WideCardPanel {
     }
 
     /**
-     * In a game against the computer the second row is the computer: its name is fixed and only its
-     * colour is chosen. The name that was typed there comes back with the other choices.
+     * In a game against computers the rows after the first are the computers: their names are fixed and
+     * only their colours are chosen. The names that were typed there come back with the other choices.
      */
-    private void showComputerRow(boolean computer) {
-        if (computer == (secondName != null)) {
-            return;
+    private void showComputerRows() {
+        List<String> computers = ComputerPlayer.names(getComputerCount());
+        for (int i = 1; i < typedNames.length; i++) {
+            JTextField name = nameFields.get(i);
+            boolean computer = i <= computers.size();
+            if (computer) {
+                if (typedNames[i] == null) {
+                    typedNames[i] = name.getText();
+                }
+                name.setEnabled(false);
+                name.setText(computers.get(i - 1));
+            } else if (typedNames[i] != null) {
+                String typed = typedNames[i];
+                typedNames[i] = null;
+                name.setEnabled(true);
+                name.setText(typed);
+            }
         }
-        JTextField name = nameFields.get(1);
-        String text = computer ? ComputerPlayer.NAME : secondName;
-        secondName = computer ? name.getText() : null;
-        name.setEnabled(!computer);
-        name.setText(text);
     }
 
-    /** @return true if a game of one player against the computer was chosen */
+    /** @return true if a game of one player against computers was chosen */
     public boolean isAgainstComputer() {
-        return AGAINST_COMPUTER.equals(playerCountBox.getSelectedItem());
+        return getComputerCount() > 0;
     }
 
-    /** @return how many rows are filled; a game against the computer has two, and the second is the computer */
+    /** @return how many computers play, 1 to 3, or 0 in a game between people */
+    public int getComputerCount() {
+        return AGAINST_COMPUTERS.indexOf(playerCountBox.getSelectedItem()) + 1;
+    }
+
+    /** @return how many rows are filled; in a game against computers, the player and then the computers */
     public int getPlayerCount() {
         Object v = playerCountBox.getSelectedItem();
-        return v instanceof Integer ? (Integer) v : 2;
+        return v instanceof Integer ? (Integer) v : 1 + getComputerCount();
     }
 
     /** @return הרמה שנבחרה, או null */

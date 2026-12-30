@@ -55,7 +55,7 @@ public class SetupController {
     private SetupValidationResult validate() {
         if (view.isAgainstComputer()) {
             return GameSetupValidator.validateAgainstComputer(view.getDifficulty(), view.getNames().get(0),
-                    view.getColors());
+                    view.getComputerCount(), view.getColors());
         }
         return GameSetupValidator.validate(
                 view.getPlayerCount(), view.getDifficulty(), view.getNames(), view.getColors());

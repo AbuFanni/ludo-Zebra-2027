@@ -13,22 +13,23 @@ public final class GameSettings {
     private final Difficulty difficulty;
     private final List<String> names;
     private final List<PlayerColor> colors;
-    private final boolean againstComputer;
+    private final int computers;
 
-    GameSettings(Difficulty difficulty, List<String> names, List<PlayerColor> colors, boolean againstComputer) {
+    /** @param computers how many of the players are computers; they are the last ones */
+    GameSettings(Difficulty difficulty, List<String> names, List<PlayerColor> colors, int computers) {
         this.difficulty = difficulty;
         this.names = Collections.unmodifiableList(new ArrayList<String>(names));
         this.colors = Collections.unmodifiableList(new ArrayList<PlayerColor>(colors));
-        this.againstComputer = againstComputer;
+        this.computers = computers;
     }
 
     public Difficulty getDifficulty() {
         return difficulty;
     }
 
-    /** @return true in a game of one player against the computer; the computer is the last player */
+    /** @return true in a game of one player against computers; the player is the first */
     public boolean isAgainstComputer() {
-        return againstComputer;
+        return computers > 0;
     }
 
     public int getPlayerCount() {
@@ -47,7 +48,7 @@ public final class GameSettings {
     public List<Player> createPlayers() {
         List<Player> players = new ArrayList<Player>();
         for (int i = 0; i < names.size(); i++) {
-            boolean computer = againstComputer && i == names.size() - 1;
+            boolean computer = i >= names.size() - computers;
             players.add(new Player(names.get(i), colors.get(i), i, computer));
         }
         return players;
