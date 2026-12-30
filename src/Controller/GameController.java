@@ -97,6 +97,8 @@ public class GameController implements GameListener {
         this.sounds = sounds;
         this.clock = new Timer(1000, e -> updateClock());
         computerTimer.setRepeats(false);
+        // otherwise Swing drops the next wait if it ends while this action still runs, and the computer stops
+        computerTimer.setCoalesce(false);
     }
 
     void bind() {
