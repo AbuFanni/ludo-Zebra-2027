@@ -1,5 +1,7 @@
 package Controller;
 
+import java.awt.Dialog;
+import java.awt.Window;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +16,7 @@ import Model.AnswerResult;
 
 import Model.Board;
 import Model.BoardBuilder;
+import Model.ComputerPlayer;
 import Model.DiceRoll;
 import Model.DiceSet;
 import Model.Game;
@@ -53,6 +56,13 @@ import View.SurpriseDialog;
 public class GameController implements GameListener {
 
     private static final String ROLL_HINT = "לחצו כאן כדי להטיל";
+    private static final String COMPUTER_HINT = "המחשב משחק...";
+    /** The computer waits before every action, so the player can follow what it does. */
+    private static final int COMPUTER_MILLIS = 700;
+    /** A question or a surprise of the computer has no window, so its note on the board stays longer. */
+    private static final int COMPUTER_READ_MILLIS = 1500;
+    /** How soon to look again while the dice roll, a piece moves or a window is open. */
+    private static final int COMPUTER_RETRY_MILLIS = 100;
 
     private final MainFrame frame;
     private final GameScreenPanel view;
@@ -62,6 +72,10 @@ public class GameController implements GameListener {
     private final SoundController sounds;
     private final Random random = new Random();
     private final Timer clock;
+    private final Timer computerTimer = new Timer(COMPUTER_MILLIS, e -> computerActs());
+    /** The choices of the computer, or null in a game without it. */
+    private ComputerPlayer computer;
+    private boolean instantComputer;
     private Game game;
     private boolean asking;
     /** הודעת סיום המשחק, אם המשחק נגמר בזמן שחלון שאלה פתוח; מוצגת אחרי שהוא נסגר. */
@@ -82,6 +96,7 @@ public class GameController implements GameListener {
         this.main = main;
         this.sounds = sounds;
         this.clock = new Timer(1000, e -> updateClock());
+        computerTimer.setRepeats(false);
     }
 
     void bind() {
@@ -123,6 +138,7 @@ public class GameController implements GameListener {
         stop();
         Board board = BoardBuilder.build(settings.getDifficulty(), random);
         List<Player> players = settings.createPlayers();
+        computer = settings.isAgainstComputer() ? new ComputerPlayer(settings.getDifficulty(), random) : null;
         // FR-15: the step die, and on the medium and hard levels also Boost or UltraBoost
         game = new Game(board, players, DiceSet.forLevel(settings.getDifficulty(), random),
                 System::currentTimeMillis, deck, new SurpriseDeck(random));
@@ -134,8 +150,7 @@ public class GameController implements GameListener {
         if (settings.getDifficulty().getMultiplierFaces() > 0) {
             view.appendLog("מספר הצעדים: קוביית הצעדים כפול המקדם (" + multiplierName() + " פחות 1).");
         }
-        view.setRollEnabled(true);
-        view.setHint(ROLL_HINT);
+        offerRoll(ROLL_HINT);
         updateClock();
         clock.start();
         return true;
@@ -144,6 +159,7 @@ public class GameController implements GameListener {
     /** עוצר את המשחק הנוכחי (יציאה לתפריט). */
     public void stop() {
         clock.stop();
+        computerTimer.stop();
         if (game != null) {
             game.removeListener(this);
             game.removeListener(sounds);
@@ -152,10 +168,93 @@ public class GameController implements GameListener {
     }
 
     private void onRoll() {
-        if (game == null || game.getPhase() != GamePhase.ROLL) {
+        if (game == null || game.getPhase() != GamePhase.ROLL || isComputerToAct()) {
             return;
         }
         game.roll();
+    }
+
+    // ------------------------------------------------------------ the computer (Exercise 7)
+
+    private boolean isComputerToAct() {
+        return computer != null && !game.isOver() && game.getPlayerToAct().isComputer();
+    }
+
+    /** For the tests: the computer does not wait before its actions. */
+    void setInstantComputer(boolean instant) {
+        instantComputer = instant;
+    }
+
+    /**
+     * Called after everything that happens in the game. If the computer has to act now it does so in a
+     * moment; the timer looks at the game only then, so it does not matter which message came last.
+     */
+    private void wakeComputer() {
+        if (computer != null) {
+            waitForComputer(COMPUTER_MILLIS);
+        }
+    }
+
+    private void waitForComputer(int millis) {
+        computerTimer.setInitialDelay(instantComputer ? 0 : millis);
+        computerTimer.restart();
+    }
+
+    /** One action of the computer: a roll, a move, an answer or a surprise, by the phase of the game. */
+    private void computerActs() {
+        if (game == null || !isComputerToAct()) {
+            return;
+        }
+        if (asking || view.isBusy() || isPawnMoving() || isWindowOpen()) {
+            waitForComputer(COMPUTER_RETRY_MILLIS);
+            return;
+        }
+        switch (game.getPhase()) {
+            case ROLL:
+                game.roll();
+                break;
+            case MOVE:
+                animate(computer.chooseMove(game));
+                break;
+            case QUESTION:
+                game.answer(computer.chooseAnswer(game.getPendingQuestion()));
+                break;
+            case SURPRISE:
+                resolveComputerSurprise(game.getSurprises());
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void resolveComputerSurprise(SurpriseHandler surprises) {
+        SurpriseEvent event = surprises.getPendingSurprise();
+        Pawn target = event == SurpriseEvent.MOVE_OPPONENT ? computer.chooseTarget(surprises) : null;
+        if (target != null) {
+            surprises.moveOpponent(target);
+        } else if (event == SurpriseEvent.ULTRA_BOOST) {
+            surprises.rollUltraBoost();
+        } else {
+            surprises.resolveSurprise();
+        }
+    }
+
+    /** @return true while a window waits for the player, such as "leave the game?"; the computer waits too */
+    private boolean isWindowOpen() {
+        for (Window w : frame.getOwnedWindows()) {
+            if (w instanceof Dialog && w.isVisible()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The current player may roll now; when it is the computer, the dice are locked for the player. */
+    private void offerRoll(String hint) {
+        boolean person = !game.getCurrentPlayer().isComputer();
+        view.setRollEnabled(person);
+        view.setHint(person ? hint : COMPUTER_HINT);
+        wakeComputer();
     }
 
     /**
@@ -164,7 +263,8 @@ public class GameController implements GameListener {
      * כשהכלי כבר נחת.
      */
     private void onPawnClicked(Pawn pawn) {
-        if (game == null || game.getPhase() != GamePhase.MOVE || view.getBoardPanel().isAnimating()) {
+        if (game == null || game.getPhase() != GamePhase.MOVE || view.getBoardPanel().isAnimating()
+                || isComputerToAct()) {
             return;
         }
         final Move move = game.legalMoveFor(pawn);
@@ -172,6 +272,11 @@ public class GameController implements GameListener {
             view.explain(pawn, reasonCannotMove(pawn));
             return;
         }
+        animate(move);
+    }
+
+    /** Shows the piece moving, and makes the move in the game when it lands (FR-28). */
+    private void animate(Move move) {
         final Game current = game;
         view.setHint("הכלי זז...");
         sounds.moveStarts(move);
@@ -243,7 +348,10 @@ public class GameController implements GameListener {
         } else if (r.hasMoves()) {
             view.appendLog(rolled);
             view.setRollEnabled(false);
-            if (game.hasExitAndBoardChoice()) {
+            if (r.getPlayer().isComputer()) {
+                view.setHint(COMPUTER_HINT);
+                wakeComputer();
+            } else if (game.hasExitAndBoardChoice()) {
                 // FR-20: ב-6 השחקן בוחר בין הוצאת כלי מהטירה לבין הזזת כלי שכבר על הלוח
                 view.setHint(steps.isEmpty() ? "יצא 6: הוציאו כלי מהטירה או הזיזו כלי על הלוח"
                         : "יצא 6: הוציאו כלי או הזיזו כלי" + steps);
@@ -256,8 +364,7 @@ public class GameController implements GameListener {
             }
         } else if (r.isRollAgain()) {
             view.appendLog(rolled + " ואין מהלך חוקי – מטילים שוב.");
-            view.setRollEnabled(true);
-            view.setHint("יצא 6: מטילים שוב");
+            offerRoll("יצא 6: מטילים שוב");
         } else {
             view.appendLog(rolled + " ואין מהלך חוקי – התור עובר.");
         }
@@ -291,8 +398,7 @@ public class GameController implements GameListener {
         }
         if (r.isExtraTurn()) {
             view.appendLog("יצא 6: " + p.getName() + " מטיל שוב.");
-            view.setRollEnabled(true);
-            view.setHint("יצא 6: מטילים שוב");
+            offerRoll("יצא 6: מטילים שוב");
         }
         if (r.getQuestion() != null) {
             announceQuestion(p, r.getQuestion());
@@ -305,6 +411,12 @@ public class GameController implements GameListener {
     private void announceQuestion(Player p, Question q) {
         view.appendLog(p.getName() + " נחת על משבצת שאלה " + q.getLevel().getHebrewName() + ".");
         view.setRollEnabled(false);
+        if (p.isComputer()) {
+            view.setHint(COMPUTER_HINT);
+            view.explain(game.getQuestionPawn(), "שאלה " + q.getLevel().getHebrewName() + ": המחשב עונה...");
+            waitForComputer(COMPUTER_READ_MILLIS);
+            return;
+        }
         view.setHint("ענו על השאלה");
         if (!asking) {
             // אחרי שהמסך מתעדכן, כדי שרואים איפה הכלי נחת
@@ -320,6 +432,11 @@ public class GameController implements GameListener {
         view.setRollEnabled(false);
         view.setHint("הפתעה!");
         view.getBoardPanel().repaint();
+        if (pawn.getOwner().isComputer()) {
+            view.explain(pawn, "הפתעה: " + event.getHebrewName());
+            waitForComputer(COMPUTER_READ_MILLIS);
+            return;
+        }
         if (!asking) {
             SwingUtilities.invokeLater(this::askPendingQuestions);
         }
@@ -360,13 +477,13 @@ public class GameController implements GameListener {
         Player owner = r.getPawn().getOwner();
         if (r.hasMoves()) {
             view.setRollEnabled(false);
-            view.setHint(owner.getName() + ": בחרו כלי מסומן (" + r.getUltraBoostSteps() + " צעדים"
+            wakeComputer();
+            view.setHint(owner.isComputer() ? COMPUTER_HINT : owner.getName() + ": בחרו כלי מסומן (" + r.getUltraBoostSteps() + " צעדים"
                     + (r.getStepRoll() == 6 ? ", או הוצאה מהטירה" : "") + ")");
         } else if (r.isContinues() && game != null && game.getPhase() == GamePhase.QUESTION) {
             announceQuestion(game.getQuestionPawn().getOwner(), game.getPendingQuestion());
         } else if (r.isExtraTurn()) {
-            view.setRollEnabled(true);
-            view.setHint("יצא 6: מטילים שוב");
+            offerRoll("יצא 6: מטילים שוב");
         }
         view.getBoardPanel().repaint();
     }
@@ -386,7 +503,8 @@ public class GameController implements GameListener {
         }
         asking = true;
         try {
-            while (game != null && (game.getPhase() == GamePhase.QUESTION || game.getPhase() == GamePhase.SURPRISE)) {
+            while (game != null && !isComputerToAct()
+                    && (game.getPhase() == GamePhase.QUESTION || game.getPhase() == GamePhase.SURPRISE)) {
                 if (game.getPhase() == GamePhase.SURPRISE) {
                     sounds.surpriseOpens();
                     showSurprise(); // FR-27: גם הפתעה אחרי שאלה, או שאלה אחרי הפתעה, באותו תור
@@ -442,6 +560,9 @@ public class GameController implements GameListener {
         AnswerCheck check = r.getCheck();
         Player p = r.getPawn().getOwner();
         String level = check.getQuestion().getLevel().getHebrewName();
+        if (p.isComputer()) {
+            view.explain(r.getPawn(), check.isCorrect() ? "המחשב ענה נכון" : "המחשב טעה");
+        }
         if (check.isCorrect()) {
             view.appendLog(p.getName() + " ענה נכון על שאלה " + level + ".");
         } else {
@@ -461,8 +582,7 @@ public class GameController implements GameListener {
             announceQuestion(p, r.getNextQuestion());
         } else if (r.isExtraTurn()) {
             view.appendLog("יצא 6: " + p.getName() + " מטיל שוב.");
-            view.setRollEnabled(true);
-            view.setHint("יצא 6: מטילים שוב");
+            offerRoll("יצא 6: מטילים שוב");
         }
         view.getBoardPanel().repaint();
     }
@@ -470,8 +590,7 @@ public class GameController implements GameListener {
     @Override
     public void onTurnChanged(Player current) {
         view.showTurn(current);
-        view.setRollEnabled(true);
-        view.setHint(ROLL_HINT);
+        offerRoll(ROLL_HINT);
         view.getBoardPanel().repaint();
     }
 

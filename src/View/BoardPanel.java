@@ -208,7 +208,8 @@ public class BoardPanel extends JPanel {
     }
 
     private boolean canChoose() {
-        return game != null && game.getPhase() == GamePhase.MOVE && !held && !isAnimating();
+        return game != null && game.getPhase() == GamePhase.MOVE && !held && !isAnimating()
+                && !game.getPlayerToAct().isComputer();
     }
 
     public void setPawnClickListener(PawnClickListener listener) {

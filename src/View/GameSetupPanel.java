@@ -26,6 +26,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
+import Model.ComputerPlayer;
 import Model.Difficulty;
 import Model.GameSetupValidator;
 import Model.PlayerColor;
@@ -52,7 +53,10 @@ public class GameSetupPanel extends WideCardPanel {
     /** The labels on the side of the form. */
     private static final Font SIDE_LABEL = UiTheme.BUTTON.deriveFont(15f);
 
-    private final JComboBox<Integer> playerCountBox = new JComboBox<Integer>(new Integer[]{2, 3, 4});
+    /** The choice of a game against the computer, next to the numbers of players (Exercise 7). */
+    private static final String AGAINST_COMPUTER = "נגד המחשב";
+
+    private final JComboBox<Object> playerCountBox = new JComboBox<Object>(new Object[]{2, 3, 4, AGAINST_COMPUTER});
     private final Map<Difficulty, JRadioButton> difficultyButtons = new EnumMap<Difficulty, JRadioButton>(Difficulty.class);
     private final List<JTextField> nameFields = new ArrayList<JTextField>();
     private final List<JComboBox<PlayerColor>> colorBoxes = new ArrayList<JComboBox<PlayerColor>>();
@@ -61,6 +65,8 @@ public class GameSetupPanel extends WideCardPanel {
     private final List<JLabel> nameErrors = new ArrayList<JLabel>();
     private final List<JLabel> colorErrors = new ArrayList<JLabel>();
     private final List<List<Component>> rows = new ArrayList<List<Component>>();
+    /** What was typed as the second name, while the row belongs to the computer; otherwise null. */
+    private String secondName;
     private final JLabel generalError = UiTheme.label(" ", UiTheme.SMALL, UiTheme.ERROR);
     private final JButton startButton = UiTheme.primaryButton("התחל משחק");
     private final JButton backButton = UiTheme.secondaryButton("חזרה לתפריט");
@@ -90,7 +96,9 @@ public class GameSetupPanel extends WideCardPanel {
         c.gridx = 1;
         // the numbers stand in one row of buttons; the list is not on the screen and only keeps the choice
         countRow = FormStyle.pills(playerCountBox, new Color[playerCountBox.getItemCount()]);
+        c.gridwidth = 2; // over the names and the colours, so the row does not push the colours out
         form.add(countRow, c);
+        c.gridwidth = 1;
         row++;
 
         c.gridx = 0;
@@ -257,6 +265,7 @@ public class GameSetupPanel extends WideCardPanel {
 
     private void updateVisibleRows() {
         int count = getPlayerCount();
+        showComputerRow(isAgainstComputer());
         for (int i = 0; i < rows.size(); i++) {
             for (Component part : rows.get(i)) {
                 part.setVisible(i < count);
@@ -266,6 +275,27 @@ public class GameSetupPanel extends WideCardPanel {
         repaint();
     }
 
+    /**
+     * In a game against the computer the second row is the computer: its name is fixed and only its
+     * colour is chosen. The name that was typed there comes back with the other choices.
+     */
+    private void showComputerRow(boolean computer) {
+        if (computer == (secondName != null)) {
+            return;
+        }
+        JTextField name = nameFields.get(1);
+        String text = computer ? ComputerPlayer.NAME : secondName;
+        secondName = computer ? name.getText() : null;
+        name.setEnabled(!computer);
+        name.setText(text);
+    }
+
+    /** @return true if a game of one player against the computer was chosen */
+    public boolean isAgainstComputer() {
+        return AGAINST_COMPUTER.equals(playerCountBox.getSelectedItem());
+    }
+
+    /** @return how many rows are filled; a game against the computer has two, and the second is the computer */
     public int getPlayerCount() {
         Object v = playerCountBox.getSelectedItem();
         return v instanceof Integer ? (Integer) v : 2;

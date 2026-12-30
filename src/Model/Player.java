@@ -18,6 +18,7 @@ public class Player {
     private final String name;
     private final PlayerColor color;
     private final int turnOrder;
+    private final boolean computer;
     private final List<Pawn> pawns;
     private int place;
 
@@ -27,9 +28,15 @@ public class Player {
      * @param turnOrder המקום בסדר התורות, מ-0 (FR-07)
      */
     public Player(String name, PlayerColor color, int turnOrder) {
+        this(name, color, turnOrder, false);
+    }
+
+    /** @param computer true if the computer plays for this player ({@link ComputerPlayer}) */
+    public Player(String name, PlayerColor color, int turnOrder, boolean computer) {
         this.name = name;
         this.color = color;
         this.turnOrder = turnOrder;
+        this.computer = computer;
         List<Pawn> list = new ArrayList<Pawn>();
         for (int i = 0; i < PAWNS; i++) {
             list.add(new Pawn(this, i));
@@ -47,6 +54,11 @@ public class Player {
 
     public int getTurnOrder() {
         return turnOrder;
+    }
+
+    /** @return true if the computer plays for this player */
+    public boolean isComputer() {
+        return computer;
     }
 
     public List<Pawn> getPawns() {

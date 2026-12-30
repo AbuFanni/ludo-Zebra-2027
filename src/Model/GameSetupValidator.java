@@ -1,6 +1,7 @@
 package Model;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -77,7 +78,27 @@ public final class GameSetupValidator {
 
         if (result.getGeneralError() == null && result.getNameErrors().isEmpty()
                 && result.getColorErrors().isEmpty()) {
-            result.setSettings(new GameSettings(difficulty, clean, colors.subList(0, playerCount)));
+            result.setSettings(new GameSettings(difficulty, clean, colors.subList(0, playerCount), false));
+        }
+        return result;
+    }
+
+    /**
+     * A game of one player against the computer (Exercise 7, bonus). The first row is the player, by the
+     * same rules, and the second is the computer: its name is fixed, and only its colour is chosen.
+     */
+    public static SetupValidationResult validateAgainstComputer(Difficulty difficulty, String name,
+                                                                List<PlayerColor> colors) {
+        // the computer is checked as the second player, so the same colour is told on its row
+        SetupValidationResult result = validate(2, difficulty, Arrays.asList(name, ComputerPlayer.NAME), colors);
+        if (cleanName(name).equals(ComputerPlayer.NAME)) {
+            // told on the row of the player, because the name of the computer cannot be changed
+            result.clearNameErrors();
+            result.addNameError(0, "השם הזה שמור למחשב");
+        }
+        if (result.isValid()) {
+            GameSettings s = result.getSettings();
+            result.setSettings(new GameSettings(s.getDifficulty(), s.getNames(), s.getColors(), true));
         }
         return result;
     }

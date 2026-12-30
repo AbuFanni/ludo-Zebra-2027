@@ -131,6 +131,25 @@ public class Game {
         return players.get(current);
     }
 
+    /**
+     * The player who has to do something now. Usually the player whose turn it is, but a piece that a
+     * surprise sent back can start a question or a surprise of its owner in the turn of another player
+     * (FR-27).
+     */
+    public Player getPlayerToAct() {
+        switch (phase) {
+            case MOVE:
+                // empty only while a move is being made
+                return legalMoves.isEmpty() ? getCurrentPlayer() : legalMoves.get(0).getPawn().getOwner();
+            case QUESTION:
+                return questionPawn.getOwner();
+            case SURPRISE:
+                return surprises.getSurprisePawn().getOwner();
+            default:
+                return getCurrentPlayer();
+        }
+    }
+
     public GamePhase getPhase() {
         return phase;
     }

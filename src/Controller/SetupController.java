@@ -37,8 +37,7 @@ public class SetupController {
      * @author Nimer Ziad (Zebra) – Iteration 1, SDP table 2
      */
     private void onInputChanged() {
-        SetupValidationResult result = GameSetupValidator.validate(
-                view.getPlayerCount(), view.getDifficulty(), view.getNames(), view.getColors());
+        SetupValidationResult result = validate();
         if (!view.hasErrors() || early) {
             // a colour that two players chose and a wrong name are told while typing, without a
             // click on the start button; an empty name still waits for that click
@@ -53,9 +52,17 @@ public class SetupController {
         }
     }
 
-    private void onStart() {
-        SetupValidationResult result = GameSetupValidator.validate(
+    private SetupValidationResult validate() {
+        if (view.isAgainstComputer()) {
+            return GameSetupValidator.validateAgainstComputer(view.getDifficulty(), view.getNames().get(0),
+                    view.getColors());
+        }
+        return GameSetupValidator.validate(
                 view.getPlayerCount(), view.getDifficulty(), view.getNames(), view.getColors());
+    }
+
+    private void onStart() {
+        SetupValidationResult result = validate();
         if (result.isValid()) {
             view.clearErrors();
             main.startGame(result.getSettings());
