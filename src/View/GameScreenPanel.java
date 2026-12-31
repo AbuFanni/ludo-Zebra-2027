@@ -38,6 +38,7 @@ public class GameScreenPanel extends JPanel {
     private final BoardPanel boardPanel = new BoardPanel();
     private final JLabel levelLabel = UiTheme.label(" ", UiTheme.HEADING, UiTheme.PRIMARY);
     private final JLabel clockLabel = UiTheme.label("00:00:00", UiTheme.SUBTITLE, UiTheme.TEXT);
+    private final SoundButton soundButton = new SoundButton(false);
     private final JLabel turnLabel = new JLabel(" ", SwingConstants.CENTER);
     private final JLabel diceLabel = dieLabel();
     private final JLabel multiplierLabel = dieLabel();
@@ -76,7 +77,13 @@ public class GameScreenPanel extends JPanel {
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(levelLabel, BorderLayout.LINE_START);
-        top.add(clockLabel, BorderLayout.LINE_END);
+        JPanel clockAndSound = new JPanel();
+        clockAndSound.setLayout(new BoxLayout(clockAndSound, BoxLayout.LINE_AXIS));
+        clockAndSound.setOpaque(false);
+        clockAndSound.add(clockLabel);
+        clockAndSound.add(Box.createHorizontalStrut(6));
+        clockAndSound.add(soundButton);
+        top.add(clockAndSound, BorderLayout.LINE_END);
         addRow(side, top);
         side.add(Box.createVerticalStrut(12));
 
@@ -253,6 +260,10 @@ public class GameScreenPanel extends JPanel {
 
     public JButton getRollButton() {
         return rollButton;
+    }
+
+    public SoundButton getSoundButton() {
+        return soundButton;
     }
 
     public JButton getExitButton() {

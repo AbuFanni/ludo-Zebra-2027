@@ -23,7 +23,7 @@ rm -rf build
 mkdir -p build/classes build/test build/lib
 
 "${BIN}javac" --release 17 -encoding UTF-8 -cp "$H2" -d build/classes $(find src -name '*.java')
-cp -r src/View/images build/classes/View/
+cp -r src/View/images src/View/sounds build/classes/View/
 
 "${BIN}javac" --release 17 -encoding UTF-8 -cp "build/classes${SEP}$H2${SEP}$JUNIT" -d build/test $(find test -name '*.java')
 "${BIN}java" -cp "build/classes${SEP}build/test${SEP}$H2" Model.ModelTests

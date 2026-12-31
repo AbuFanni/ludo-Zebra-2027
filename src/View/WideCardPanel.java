@@ -38,7 +38,7 @@ class WideCardPanel extends JPanel {
     /** Dark space on each side of the card, at least. */
     private static final int SIDE = 36;
     /** In a window lower than this the logo of a card with a table is left out, so the table keeps its height. */
-    private static final int LOGO_FROM = 720;
+    static final int LOGO_FROM = 720;
     /** Space between a form and the lower edge of its card. */
     private static final int BELOW = 26;
 

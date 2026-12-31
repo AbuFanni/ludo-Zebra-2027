@@ -12,6 +12,7 @@ import Model.AdminAccount;
 import Model.QuestionRepository;
 import View.Dialogs;
 import View.MainFrame;
+import View.SoundMixer;
 
 /**
  * נקודת הכניסה של Ludo Zebra.
@@ -40,7 +41,7 @@ public final class Main {
             QuestionRepository questions = new QuestionRepository(new File(appDirectory(), QuestionRepository.DEFAULT_FILE));
             createQuestionsFile(questions);
             AdminAccount admin = new AdminAccount(new File(appDirectory(), AdminAccount.DEFAULT_FILE));
-            new MainController(frame, history, questions, admin).start();
+            new MainController(frame, history, questions, admin, SoundMixer.start()).start();
         });
     }
 

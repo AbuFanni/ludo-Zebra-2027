@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 
@@ -79,6 +80,9 @@ public class BoardPanel extends JPanel {
     private int animStepMillis;
     private long animStartNanos;
     private Runnable animDone;
+    /** כמה צעדים של המהלך הכלי כבר סיים, כדי לדווח פעם אחת על כל משבצת. */
+    private int animLanded;
+    private IntConsumer stepListener = index -> { };
 
     public BoardPanel() {
         setBackground(UiTheme.BACKGROUND);
@@ -126,6 +130,11 @@ public class BoardPanel extends JPanel {
         this.listener = listener;
     }
 
+    /** @param listener מקבל את המקום במסלול של כל משבצת שהכלי הגיע אליה בזמן התנועה (לצלילים) */
+    public void setStepListener(IntConsumer listener) {
+        this.stepListener = listener;
+    }
+
     // ------------------------------------------------------------ אנימציה (FR-28)
 
     /**
@@ -152,6 +161,7 @@ public class BoardPanel extends JPanel {
         animPath = path;
         animStepMillis = stepMillis(path.length - 1);
         animDone = done;
+        animLanded = 0;
         hovered = null;
         setCursor(Cursor.getDefaultCursor());
         animStartNanos = System.nanoTime();
@@ -181,8 +191,11 @@ public class BoardPanel extends JPanel {
             animTimer.stop();
             return;
         }
-        long total = (long) animStepMillis * (animPath.length - 1);
-        if (elapsedMillis() >= total) {
+        int landed = (int) Math.min(animPath.length - 1, elapsedMillis() / animStepMillis);
+        while (animLanded < landed) {
+            stepListener.accept(animPath[++animLanded]);
+        }
+        if (landed == animPath.length - 1) {
             Runnable done = animDone;
             cancelAnimation(); // המצב מתנקה לפני המהלך, כך שהציור הבא מראה את הכלי במקום החדש
             done.run();

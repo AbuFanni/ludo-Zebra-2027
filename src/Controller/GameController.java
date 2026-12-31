@@ -57,6 +57,7 @@ public class GameController implements GameListener {
     private final HistoryRepository history;
     private final QuestionRepository questions;
     private final MainController main;
+    private final SoundController sounds;
     private final Random random = new Random();
     private final Timer clock;
     private Game game;
@@ -69,18 +70,20 @@ public class GameController implements GameListener {
     private boolean saveFailed;
 
     public GameController(MainFrame frame, GameScreenPanel view, HistoryRepository history,
-                          QuestionRepository questions, MainController main) {
+                          QuestionRepository questions, MainController main, SoundController sounds) {
         this.frame = frame;
         this.view = view;
         this.history = history;
         this.questions = questions;
         this.main = main;
+        this.sounds = sounds;
         this.clock = new Timer(1000, e -> updateClock());
     }
 
     void bind() {
         view.getRollButton().addActionListener(e -> onRoll());
         view.getBoardPanel().setPawnClickListener(this::onPawnClicked);
+        view.getBoardPanel().setStepListener(sounds::pawnStepped);
     }
 
     /**
@@ -119,6 +122,7 @@ public class GameController implements GameListener {
         // FR-15: the step die, and on the medium and hard levels also Boost or UltraBoost
         game = new Game(board, players, DiceSet.forLevel(settings.getDifficulty(), random),
                 System::currentTimeMillis, deck, new SurpriseDeck(random));
+        game.addListener(sounds);
         game.addListener(this);
         view.showGame(game);
         view.appendLog("המשחק התחיל ברמה " + settings.getDifficulty().getHebrewName()
@@ -138,6 +142,7 @@ public class GameController implements GameListener {
         clock.stop();
         if (game != null) {
             game.removeListener(this);
+            game.removeListener(sounds);
         }
         game = null;
     }
@@ -165,6 +170,7 @@ public class GameController implements GameListener {
         }
         final Game current = game;
         view.setHint("הכלי זז...");
+        sounds.moveStarts(move);
         view.getBoardPanel().animateMove(move, () -> {
             // המשחק יכול להיגמר באמצע (יציאה לתפריט); אז לא מבצעים את המהלך
             if (game == current && current.getPhase() == GamePhase.MOVE) {
@@ -375,12 +381,14 @@ public class GameController implements GameListener {
         try {
             while (game != null && (game.getPhase() == GamePhase.QUESTION || game.getPhase() == GamePhase.SURPRISE)) {
                 if (game.getPhase() == GamePhase.SURPRISE) {
+                    sounds.surpriseOpens();
                     showSurprise(); // FR-27: גם הפתעה אחרי שאלה, או שאלה אחרי הפתעה, באותו תור
                     continue;
                 }
                 Question q = game.getPendingQuestion();
                 Player answerer = game.getQuestionPawn().getOwner();
                 final Game current = game;
+                sounds.questionOpens();
                 try {
                     QuestionDialog.ask(frame, q, answerer, current::answer);
                 } catch (RuntimeException e) {
