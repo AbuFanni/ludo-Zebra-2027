@@ -150,14 +150,14 @@ class SettingsPageTest {
             mouse(page.getMusicSlider(), MouseEvent.MOUSE_PRESSED, 395);
             mouse(page.getMusicSlider(), MouseEvent.MOUSE_RELEASED, 395);
             assertEquals(0, heard.music);
-            page.getSongBox().setSelectedItem(Song.ZEBRA);
+            page.getSongBox().setSelectedItem(Song.SUGAR_PLUM);
             page.getSpeedBox().setSelectedIndex(1);
             page.getAnimationBox().setSelectedIndex(1);
-            assertEquals(Song.ZEBRA, heard.song);
+            assertEquals(Song.SUGAR_PLUM, heard.song);
             assertTrue(frame.getGamePanel().getBoardPanel().isFastPawns());
             assertFalse(SurpriseDialog.animate);
             Settings next = new Settings(file);
-            assertEquals("95 0 ZEBRA true false", next.getSoundVolume() + " " + next.getMusicVolume() + " " + next.getSong()
+            assertEquals("95 0 SUGAR_PLUM true false", next.getSoundVolume() + " " + next.getMusicVolume() + " " + next.getSong()
                     + " " + next.isFastPawns() + " " + next.isAnimations());
 
             page.getResetButton().doClick(0);
@@ -179,8 +179,8 @@ class SettingsPageTest {
             MainFrame frame = new MainFrame();
             new SettingsController(new Settings(dir.resolve("none").resolve("s").toFile()), frame,
                     new SoundController(heard)).bind();
-            frame.getSettingsPanel().getSongBox().setSelectedItem(Song.ZEBRA);
-            assertEquals(Song.ZEBRA, heard.song);
+            frame.getSettingsPanel().getSongBox().setSelectedItem(Song.SUGAR_PLUM);
+            assertEquals(Song.SUGAR_PLUM, heard.song);
             assertTrue(frame.getSettingsPanel().getMessage().trim().length() > 10);
             frame.dispose();
         });
@@ -214,8 +214,9 @@ class SettingsPageTest {
         mixer.setSong(Song.values()[0]);
         mixer.readSong();
         assertTrue(loudest(mixer, 1) > 0, "no cut");
-        assertEquals(Song.values()[0], Song.of("no such song"));
-        assertEquals(Song.ZEBRA, Song.of("ZEBRA"));
+        assertEquals(Song.ZEBRA, Song.of(""), "the game starts with our own song");
+        assertEquals(Song.ZEBRA, Song.of("no such song"));
+        assertEquals(Song.SUGAR_PLUM, Song.of("SUGAR_PLUM"));
     }
 
     @Test

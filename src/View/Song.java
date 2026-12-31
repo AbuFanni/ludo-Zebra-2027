@@ -7,10 +7,10 @@ package View;
  * @author Waseem Abu Fanna (Zebra) – Exercise 7
  */
 public enum Song {
-    /** Tchaikovsky, Dance of the Sugar Plum Fairy. Recording by Kevin MacLeod, CC BY 3.0 (see NOTICE.md). */
-    SUGAR_PLUM("song_plum", "פיית הסוכר"),
     /** A thumb piano, made for this game. */
-    ZEBRA("music", "מנגינת הזברה");
+    ZEBRA("music", "מנגינת הזברה"),
+    /** Tchaikovsky, Dance of the Sugar Plum Fairy. Recording by Kevin MacLeod, CC BY 3.0 (see NOTICE.md). */
+    SUGAR_PLUM("song_plum", "פיית הסוכר");
 
     private final String file;
     private final String title;
