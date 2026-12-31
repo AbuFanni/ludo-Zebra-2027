@@ -29,6 +29,7 @@ public class MainFrame extends JFrame {
     public static final String MENU = "menu";
     public static final String SETUP = "setup";
     public static final String GAME = "game";
+    public static final String SETTINGS = "settings";
     public static final String HISTORY = "history";
     public static final String QUESTIONS = "questions";
     public static final String ADMIN_LOGIN = "adminLogin";
@@ -43,6 +44,7 @@ public class MainFrame extends JFrame {
     private final GameSetupPanel setupPanel = new GameSetupPanel();
     private final GameScreenPanel gamePanel = new GameScreenPanel();
     private final HistoryPanel historyPanel = new HistoryPanel();
+    private final SettingsPanel settingsPanel = new SettingsPanel();
     private final GameOverPanel gameOverPanel = new GameOverPanel();
     private final AdminLoginPanel adminLoginPanel = new AdminLoginPanel();
     private final ChangePasswordPanel adminPasswordPanel = new ChangePasswordPanel();
@@ -61,6 +63,7 @@ public class MainFrame extends JFrame {
         root.add(setupPanel, SETUP);
         root.add(gamePanel, GAME);
         root.add(historyPanel, HISTORY);
+        root.add(settingsPanel, SETTINGS);
         root.add(questionsPanel, QUESTIONS);
         root.add(adminLoginPanel, ADMIN_LOGIN);
         root.add(adminPasswordPanel, ADMIN_PASSWORD);
@@ -165,6 +168,15 @@ public class MainFrame extends JFrame {
 
     public HistoryPanel getHistoryPanel() {
         return historyPanel;
+    }
+
+    public SettingsPanel getSettingsPanel() {
+        return settingsPanel;
+    }
+
+    /** Turns the animations of all the pages on or off. The moves of the pawns are always shown (FR-28). */
+    public void setAnimations(boolean on) {
+        SurpriseDialog.animate = on && !Boolean.getBoolean("ludo.noAnimations");
     }
 
     /** @return מסך הסיום (FR-54) */

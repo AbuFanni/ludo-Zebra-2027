@@ -41,7 +41,7 @@ final class PageTransition extends JComponent {
     /** The pages from the first to the deepest: a change to an earlier level is a way back. */
     private static final List<List<String>> LEVELS = Arrays.asList(
             Arrays.asList(MainFrame.MENU),
-            Arrays.asList(MainFrame.SETUP, MainFrame.HISTORY, MainFrame.ADMIN_LOGIN),
+            Arrays.asList(MainFrame.SETUP, MainFrame.HISTORY, MainFrame.SETTINGS, MainFrame.ADMIN_LOGIN),
             Arrays.asList(MainFrame.QUESTIONS, MainFrame.GAME),
             Arrays.asList(MainFrame.ADMIN_PASSWORD, MainFrame.ADMIN_QUESTION, MainFrame.GAME_OVER));
 

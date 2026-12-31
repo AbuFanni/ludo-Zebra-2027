@@ -10,6 +10,7 @@ import Model.GameSettings;
 import Model.HistoryRepository;
 import Model.Player;
 import Model.QuestionRepository;
+import Model.Settings;
 import View.Dialogs;
 import View.MainFrame;
 import View.MainMenuPanel;
@@ -31,18 +32,23 @@ public class MainController {
     private final HistoryController historyController;
     private final AdminController adminController;
     private final SoundController sounds;
+    private final SettingsController settingsController;
 
     /** The program without sounds, for the tests. */
     public MainController(MainFrame frame, HistoryRepository history, QuestionRepository questions,
             AdminAccount admin) {
-        this(frame, history, questions, admin, SoundPlayer.silent());
+        this(frame, history, questions, admin, SoundPlayer.silent(), new Settings(null));
     }
 
-    /** @param player plays the sounds of the game */
+    /**
+     * @param player   plays the sounds of the game
+     * @param settings what the player chose on the settings page
+     */
     public MainController(MainFrame frame, HistoryRepository history, QuestionRepository questions,
-            AdminAccount admin, SoundPlayer player) {
+            AdminAccount admin, SoundPlayer player, Settings settings) {
         this.frame = frame;
         this.sounds = new SoundController(player);
+        this.settingsController = new SettingsController(settings, frame, sounds);
         this.setupController = new SetupController(frame.getSetupPanel(), this);
         this.gameController = new GameController(frame, frame.getGamePanel(), history, questions, this,
                 sounds);
@@ -57,7 +63,9 @@ public class MainController {
         frame.getMenuPanel().getNewGameButton().addActionListener(e -> showSetup());
         frame.getMenuPanel().getHistoryButton().addActionListener(e -> showHistory());
         frame.getMenuPanel().getQuestionsButton().addActionListener(e -> adminController.open());
+        frame.getMenuPanel().getSettingsButton().addActionListener(e -> settingsController.open());
         frame.getMenuPanel().getExitButton().addActionListener(e -> requestQuit());
+        frame.getSettingsPanel().getBackButton().addActionListener(e -> showMenu());
         frame.getHistoryPanel().getBackButton().addActionListener(e -> showMenu());
         frame.getGamePanel().getExitButton().addActionListener(e -> requestLeaveGame());
         frame.getGameOverPanel().getNewGameButton().addActionListener(e -> {
@@ -74,6 +82,7 @@ public class MainController {
         setupController.bind();
         gameController.bind();
         adminController.bind();
+        settingsController.bind();
         frame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
@@ -102,7 +111,7 @@ public class MainController {
         menu.setDiceListener(sounds::menuDiceRolled);
         menu.setLogoListener(sounds::logoJumped);
         for (JButton b : new JButton[]{menu.getNewGameButton(), menu.getHistoryButton(), menu.getQuestionsButton(),
-                menu.getExitButton()}) {
+                menu.getSettingsButton(), menu.getExitButton()}) {
             sounds.addHoverSound(b);
         }
         sounds.addClickSounds(frame.getContentPane(), frame.getGamePanel().getRollButton());

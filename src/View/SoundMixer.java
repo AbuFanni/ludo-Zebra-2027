@@ -36,7 +36,6 @@ public final class SoundMixer implements SoundPlayer {
     private static final int FADE_FRAMES = 441;
     /** Quiet blocks after the last sound, so no old sound is left in the audio line. */
     private static final int QUIET_BLOCKS = 12;
-    private static final String MUSIC = "/View/sounds/music.wav";
     /** The music comes in and goes out in about 700 milliseconds, and mute stops it in 10. */
     private static final double MUSIC_FADE = 1.0 / 30000;
     private static final double MUTE_FADE = 1.0 / FADE_FRAMES;
@@ -62,7 +61,13 @@ public final class SoundMixer implements SoundPlayer {
     private final Map<Sound, Integer> lastTake = new EnumMap<Sound, Integer>(Sound.class);
     private final Random random = new Random();
     private final List<Voice> voices = new ArrayList<Voice>();
+    private double volume = 1;
+    private Song song = Song.values()[0];
+    /** True after all the sounds were read: from then on a new song is read when it is chosen. */
+    private boolean loaded;
     private short[] music = new short[0];
+    /** The new song, which waits until the old one is quiet; null when there is none. */
+    private short[] nextMusic;
     private int musicPos;
     private double musicGain;
     private double musicVolume;
@@ -123,6 +128,25 @@ public final class SoundMixer implements SoundPlayer {
     }
 
     @Override
+    public synchronized void setVolume(double volume) {
+        this.volume = volume;
+    }
+
+    @Override
+    public synchronized void setSong(Song song) {
+        if (this.song == song) {
+            return;
+        }
+        this.song = song;
+        if (loaded && !broken) {
+            // reading takes a moment, so the screen does not wait for it
+            Thread reader = new Thread(this::readSong, "song");
+            reader.setDaemon(true);
+            reader.start();
+        }
+    }
+
+    @Override
     public synchronized void setMuted(boolean muted) {
         this.muted = muted;
         notifyAll();
@@ -172,7 +196,8 @@ public final class SoundMixer implements SoundPlayer {
 
     /** @return true if there is nothing to play now */
     synchronized boolean isQuiet() {
-        return voices.isEmpty() && musicGain == 0 && (musicVolume == 0 || muted || music.length == 0);
+        return voices.isEmpty() && musicGain == 0
+                && (musicVolume == 0 || muted || music.length == 0 && nextMusic == null);
     }
 
     /** Reads all the files from the JAR into memory. */
@@ -186,9 +211,28 @@ public final class SoundMixer implements SoundPlayer {
                 files.put(sound, takes);
             }
         }
-        short[] tune = read(MUSIC);
         synchronized (this) {
-            music = tune;
+            loaded = true;
+        }
+        readSong();
+    }
+
+    /** Reads the chosen song. If another one was chosen in the meantime, this one is not used. */
+    void readSong() {
+        Song wanted;
+        synchronized (this) {
+            wanted = song;
+        }
+        try {
+            short[] data = read(wanted.resource());
+            synchronized (this) {
+                if (wanted == song) {
+                    nextMusic = data;
+                    notifyAll();
+                }
+            }
+        } catch (IOException | UnsupportedAudioFileException e) {
+            System.err.println("The song was not read, so the music stays as it is: " + e);
         }
     }
 
@@ -200,14 +244,17 @@ public final class SoundMixer implements SoundPlayer {
             AudioInputStream audio = AudioSystem.getAudioInputStream(new BufferedInputStream(in));
             AudioFormat format = audio.getFormat();
             boolean half = format.getSampleRate() == FORMAT.getSampleRate() / 2; // the long tune, to keep the JAR small
-            if (format.getChannels() != CHANNELS || format.getSampleSizeInBits() != 16 || format.isBigEndian()
+            boolean mono = format.getChannels() == 1;
+            if (!mono && format.getChannels() != CHANNELS || format.getSampleSizeInBits() != 16 || format.isBigEndian()
                     || !half && format.getSampleRate() != FORMAT.getSampleRate()) {
                 throw new UnsupportedAudioFileException(resource + " is " + format);
             }
             byte[] bytes = audio.readAllBytes();
-            short[] data = new short[bytes.length / 2];
+            int copies = mono ? CHANNELS : 1; // one channel is heard on both sides
+            short[] data = new short[bytes.length / 2 * copies];
             for (int i = 0; i < data.length; i++) {
-                data[i] = (short) ((bytes[2 * i] & 0xFF) | (bytes[2 * i + 1] << 8));
+                int at = i / copies * 2;
+                data[i] = (short) ((bytes[at] & 0xFF) | (bytes[at + 1] << 8));
             }
             return half ? twice(data) : data;
         }
@@ -235,7 +282,7 @@ public final class SoundMixer implements SoundPlayer {
                     v.waitFrames--;
                 } else {
                     for (int c = 0; c < CHANNELS; c++) {
-                        sum[f * CHANNELS + c] += gain * v.data[v.pos++] / 32768.0;
+                        sum[f * CHANNELS + c] += gain * volume * v.data[v.pos++] / 32768.0;
                     }
                 }
                 if (v.fade > 0) {
@@ -256,7 +303,12 @@ public final class SoundMixer implements SoundPlayer {
 
     /** Adds the music, which starts again when it ends. */
     private void addMusic(double[] sum) {
-        double wanted = muted ? 0 : musicVolume;
+        if (nextMusic != null && musicGain == 0) {
+            music = nextMusic;
+            musicPos = 0;
+            nextMusic = null;
+        }
+        double wanted = muted || nextMusic != null ? 0 : musicVolume;
         if (music.length == 0 || wanted == 0 && musicGain == 0) {
             return;
         }

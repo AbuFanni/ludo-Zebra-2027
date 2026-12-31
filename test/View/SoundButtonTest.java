@@ -26,7 +26,7 @@ import Controller.SoundController;
  */
 class SoundButtonTest {
 
-    private static final String[] PAGES = {MainFrame.MENU, MainFrame.SETUP, MainFrame.HISTORY, MainFrame.QUESTIONS,
+    private static final String[] PAGES = {MainFrame.MENU, MainFrame.SETUP, MainFrame.HISTORY, MainFrame.SETTINGS, MainFrame.QUESTIONS,
             MainFrame.ADMIN_LOGIN, MainFrame.ADMIN_PASSWORD, MainFrame.ADMIN_QUESTION, MainFrame.GAME_OVER};
     private static final int[][] SIZES = {{900, 612}, {1024, 700}, {1280, 720}, {1280, 832}, {1440, 900}, {1920, 1080}};
 

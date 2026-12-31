@@ -3,6 +3,7 @@ bin/
 out/
 *.class
 History-DataBase.csv
+settings.properties
 .DS_Store
 .idea/
 *.iml

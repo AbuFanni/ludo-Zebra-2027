@@ -83,6 +83,7 @@ public class BoardPanel extends JPanel {
     /** כמה צעדים של המהלך הכלי כבר סיים, כדי לדווח פעם אחת על כל משבצת. */
     private int animLanded;
     private IntConsumer stepListener = index -> { };
+    private boolean fastPawns;
 
     public BoardPanel() {
         setBackground(UiTheme.BACKGROUND);
@@ -135,6 +136,15 @@ public class BoardPanel extends JPanel {
         this.stepListener = listener;
     }
 
+    /** @param fast true כדי שהכלים יזוזו מהר יותר (מסך ההגדרות); גם אז בתוך הגבולות של FR-28 */
+    public void setFastPawns(boolean fast) {
+        this.fastPawns = fast;
+    }
+
+    public boolean isFastPawns() {
+        return fastPawns;
+    }
+
     // ------------------------------------------------------------ אנימציה (FR-28)
 
     /**
@@ -160,6 +170,9 @@ public class BoardPanel extends JPanel {
         animPawn = move.getPawn();
         animPath = path;
         animStepMillis = stepMillis(path.length - 1);
+        if (fastPawns) {
+            animStepMillis = Math.max(MIN_STEP_MILLIS, animStepMillis * 6 / 10);
+        }
         animDone = done;
         animLanded = 0;
         hovered = null;
