@@ -31,7 +31,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - **שורת פקודה:** צריך JDK 17 ומעלה. `./build.sh` (macOS, Linux, Git Bash) או `build.bat` (Windows)
   מקמפל ל-Java 17, מריץ את בדיקות המודל ואת בדיקות ה-JUnit, ובונה את `Ludo-Zebra.jar`.
   אם `javac` לא ב-PATH, מגדירים קודם `JAVA_HOME` לתיקיית ה-JDK.
-- **בדיקות JUnit 5 (מטלה 6, סעיף 2c):** מחלקות ה-JUnit יושבות ב-`test/Model`, ליד שאר הבדיקות (בדיקות של המסכים ב-`test/View`), ושמן נגמר ב-`Test`
+- **בדיקות JUnit 5 (מטלה 6, סעיף 2c):** מחלקות ה-JUnit יושבות ב-`test/Model`, ליד שאר הבדיקות (בדיקות של המסכים ב-`test/View`, ושל המשחק ב-Wi-Fi ב-`test/Network`), ושמן נגמר ב-`Test`
   (למשל `AdminAccountTest`). `build.sh` ו-`build.bat` מריצים אוטומטית כל מחלקה עם `@Test`, ובדיקה שנכשלת עוצרת את
   הבנייה. כדי להוסיף מחלקה פשוט יוצרים אותה שם. ב-Eclipse: קליק ימני על המחלקה → Run As → JUnit Test.
   הספרייה `lib/junit-platform-console-standalone-1.11.4.jar` משמשת רק לבדיקות ולא נכנסת ל-`Ludo-Zebra.jar`.
@@ -47,6 +47,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | חבילה | קבצים | דרישות | אחראי |
 | --- | --- | --- | --- |
 | `View` | `MainFrame`, `MainMenuPanel`, `GameSetupPanel`, `PlaceholderPanel`, `Dialogs`, `UiTheme` | FR-01 עד FR-06 | נור |
+| `Network` / `test` | `RoomCode`, `Connection`, `Room`, `Host`, `Guest`, `OnlineGame`: הבסיס של משחק בכמה מחשבים באותו Wi-Fi (הסבר ב-`src/Network/README.md`), `RoomTest` (JUnit 5, JU-W68 עד JU-W74) | בונוס, מטלה 7 | וסים |
 | `Model` / `View` / `Controller` / `test` | `Settings`, `SettingsPanel`, `VolumeSlider`, `Song`, `SettingsController`: מסך ההגדרות, `SettingsTest`, `SettingsPageTest` (JUnit 5, JU-W43 עד JU-W52) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `PageTransition`: מעבר חלק בין המסכים, `PageTransitionTest` (JUnit 5, JU-W36 עד JU-W42) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `BoardArt`, `DieArt`, `DiceTray`, `ClockFace`, `Plaque`, `MovesPanel`, `GameArt`: מסך המשחק החדש, `GameScreenTest`, `SurpriseDiceTest` (JUnit 5, JU-W56 עד JU-W65) | בונוס, מטלה 7 | וסים |
