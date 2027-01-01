@@ -324,6 +324,8 @@ abstract class AdminFormPanel extends JPanel {
             fields.add(start(row));
         } else {
             field.setPreferredSize(new Dimension(fieldWidth, 38));
+            // when a few pixels are missing, GridBagLayout gives every field its minimum size
+            field.setMinimumSize(new Dimension(fieldWidth, 30));
             GridBagConstraints c = new GridBagConstraints();
             c.anchor = GridBagConstraints.LINE_START;
             c.gridy = rows;
