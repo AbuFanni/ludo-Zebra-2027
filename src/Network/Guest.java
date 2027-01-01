@@ -81,8 +81,9 @@ public final class Guest extends Room {
                         words[2], Arrays.asList(words).subList(3, 7), Integer.parseInt(words[7])));
                 break;
             case "START":
-                readPlayers(words, 4);
-                start(Difficulty.valueOf(words[1]), questions, Long.parseLong(words[2]), Integer.parseInt(words[3]));
+                readPlayers(words, 5);
+                start(Difficulty.valueOf(words[1]), questions, Long.parseLong(words[2]), Integer.parseInt(words[3]),
+                        Integer.parseInt(words[4]));
                 break;
             default:
                 online.arrived(words); // what another player did

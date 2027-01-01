@@ -43,7 +43,7 @@ sequenceDiagram
 | Screen | What changes |
 | --- | --- |
 | New game page | A choice at the top: *this computer*, *open a room* or *join a room*. This computer: as today. Open a room: level, number of players, my name and colour. Join a room: the code, my name and colour. |
-| New game page, waiting | Who is already here (name and colour), and a button to leave. The host also sees the code, with a button to copy it. When the last player joins, the game opens on all the computers. |
+| New game page, waiting | Who is already here (name and colour), and a button to leave. The host also sees the code, with a button to copy it, chooses a person or the computer for every free place, and can start without waiting; the places that are still free are left out. When the last player joins, the game opens on all the computers. |
 | Game screen | It looks the same. The dice and the pawns work only in my turn. In the turn of another player the hint says who we are waiting for, and I see their dice roll and their pawn walk. The window of a question or a surprise opens only for the player who has to act; the others see the result in the list of moves. |
 | Leaving a game | The question before leaving says what happens to the others: the computer plays on, or the game ends for everybody. When the game ended, a message says who left, and the menu opens. |
 | End page | It looks the same. Both buttons close the room. |
@@ -53,7 +53,8 @@ sequenceDiagram
 - For the player the New game page is one page with a choice at the top (`GameMode`). In the code the two rooms
   are a card of their own, `RoomPanel`, so the form of a game on this computer hardly changes.
 - Open: `new Host(level, players, name, colour, questions, listener)`, and the page shows `getCode()`.
-- Join: `new Guest(new RoomCode(text), name, colour, listener)`.
+- Join: `new Guest(new RoomCode(text), name, colour, listener)`. The code is typed in `CodeField`, in boxes of four digits.
+- Start before everybody came: `host.startNow(computers)`. The computers get the last seats, and the host chooses for them.
 - A wrong name or a text that is not a code is told at its field, before anything is opened or sent. What only
   the host knows (a wrong code, a colour or a name that is taken, a full room) comes back in `closed`, and the
   form is shown again with what was typed.

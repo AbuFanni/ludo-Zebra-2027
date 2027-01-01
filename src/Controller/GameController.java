@@ -4,10 +4,12 @@ import java.awt.Dialog;
 import java.awt.Window;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -89,6 +91,8 @@ public class GameController implements GameListener {
     private Room room;
     private OnlineGame online;
     private final Timer others = new Timer(OTHERS_MILLIS, e -> showOthers());
+    /** Who left the game over Wi-Fi, so the computer plays in their place. */
+    private final Set<Player> gone = new HashSet<Player>();
     private boolean asking;
     /** הודעת סיום המשחק, אם המשחק נגמר בזמן שחלון שאלה פתוח; מוצגת אחרי שהוא נסגר. */
     private Runnable gameOverAfterQuestion;
@@ -176,7 +180,7 @@ public class GameController implements GameListener {
         stop();
         this.room = room;
         this.online = online;
-        computer = new ComputerPlayer(online.getGame().getBoard().getDifficulty(), random); // for who leaves
+        computer = new ComputerPlayer(online.getGame().getBoard().getDifficulty(), random);
         begin(online.getGame());
         others.start();
     }
@@ -210,6 +214,7 @@ public class GameController implements GameListener {
         game = null;
         online = null;
         computer = null;
+        gone.clear();
     }
 
     // ------------------------------------------------------------ over Wi-Fi (bonus, Exercise 7)
@@ -254,6 +259,7 @@ public class GameController implements GameListener {
     /** A player left the game over Wi-Fi. If this player did not finish yet, the computer plays on. */
     private void playsForWhoLeft(Player who) {
         if (who.isComputer()) {
+            gone.add(who);
             view.appendLog(who.getName() + " יצא מהמשחק או התנתק. מעכשיו המחשב משחק במקומו.");
         }
         if (game.getPlayerToAct() == who) {
@@ -275,8 +281,8 @@ public class GameController implements GameListener {
     /** What the player has to do now, or who we are waiting for. */
     private void showHint(String hint) {
         Player who = game.getPlayerToAct();
-        String others = who.isComputer() ? online == null ? who.getName() + " משחק..." : "המחשב משחק במקום " + who.getName()
-                : "ממתינים ל-" + who.getName();
+        String others = gone.contains(who) ? "המחשב משחק במקום " + who.getName()
+                : who.isComputer() ? who.getName() + " משחק..." : "ממתינים ל-" + who.getName();
         view.setHint(isMyTurn() ? hint : others);
     }
 

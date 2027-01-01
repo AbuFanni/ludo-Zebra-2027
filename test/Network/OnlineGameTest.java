@@ -141,6 +141,37 @@ class OnlineGameTest {
     }
 
     @Test
+    @DisplayName("JU-W97: whole games that started early, with every number of people and computers, are the same everywhere")
+    void startedEarly() throws Exception {
+        for (int people = 1; people <= 3; people++) {
+            for (int computers = people == 1 ? 1 : 0; people + computers <= 4; computers++) {
+                Computer host = Computer.host(Difficulty.values()[(people + computers) % 3], 4);
+                all = new ArrayList<Computer>();
+                all.add(host);
+                for (int i = 1; i < people; i++) {
+                    Computer guest = new Computer("Guest" + i, i).join(host.code());
+                    all.add(guest);
+                    int here = i + 1;
+                    Computer.await(() -> guest.here == here && host.here == here);
+                }
+                int add = computers;
+                Computer.run(() -> ((Host) host.room).startNow(add));
+                assertThrows(IllegalStateException.class, () -> Computer.run(() -> ((Host) host.room).startNow(0)));
+                for (Computer c : all) {
+                    Computer.await(() -> c.online != null);
+                }
+                play(new Random(people), OnlineGameTest::over);
+                for (Computer c : all) {
+                    assertEquals(host.boards, c.boards, people + " people and " + computers + " computers, " + c.name);
+                    assertEquals(people + computers, c.online.getGame().getRanking().size());
+                    assertEquals(computers, c.online.getGame().getPlayers().stream().filter(Player::isComputer).count());
+                }
+                leave();
+            }
+        }
+    }
+
+    @Test
     @DisplayName("JU-W77: a player who finished can leave and the others play on, but without the host the game stops")
     void leavingAfterFinishing() throws Exception {
         boolean guestWon = false;

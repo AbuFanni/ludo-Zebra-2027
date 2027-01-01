@@ -71,7 +71,7 @@ public class RoomPanel extends WideCardPanel {
     private final JComponent countRow = FormStyle.pills(countBox, new Color[countBox.getItemCount()]);
     private final Map<Difficulty, JRadioButton> levelButtons = new EnumMap<Difficulty, JRadioButton>(Difficulty.class);
     private final JPanel levels = new JPanel(new GridLayout(1, 3, 8, 0));
-    private final JTextField codeField = new JTextField();
+    private final CodeField codeField = new CodeField();
     private final JTextField nameField = new JTextField();
     private final JComboBox<PlayerColor> colorBox = new JComboBox<PlayerColor>(new PlayerColor[]{
             PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE});
@@ -91,11 +91,18 @@ public class RoomPanel extends WideCardPanel {
     private final JLabel codeSecond = codeLabel();
     private final JButton copyButton = UiTheme.secondaryButton(COPY);
     private final List<JLabel> seats = new ArrayList<JLabel>();
+    /** For the player who opened the room: who plays in each free place, if the game starts before everybody came. */
+    private final List<JComboBox<String>> placeBoxes = new ArrayList<JComboBox<String>>();
+    private final List<JComponent> placeRows = new ArrayList<JComponent>();
     private final JLabel status = UiTheme.label(" ", UiTheme.BODY, UiTheme.MUTED);
     private final JButton leaveButton = UiTheme.secondaryButton("יציאה מהחדר");
+    private final JButton startNowButton = UiTheme.primaryButton("התחל עכשיו");
     private final JPanel waitingButtons = buttons(leaveButton);
 
     private String code = "";
+    /** How many people are in the room, and how many places it has. */
+    private int here;
+    private int places;
     /** true while the page itself changes the choice, and not the player. */
     private boolean changing;
     private Boolean roomy;
@@ -115,7 +122,7 @@ public class RoomPanel extends WideCardPanel {
             part.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         }
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        codeField.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT); // digits and hyphens
+        codeField.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT); // the digits
         reset(GameMode.OPEN_ROOM);
     }
 
@@ -129,9 +136,7 @@ public class RoomPanel extends WideCardPanel {
             levels.add(rb);
             levelButtons.put(d, rb);
         }
-        codeField.setFont(UiTheme.BODY);
         nameField.setFont(UiTheme.BODY);
-        FormStyle.field(codeField);
         FormStyle.field(nameField);
         addRow(0, "מספר שחקנים", countRow, null, openRows);
         addRow(1, "רמת קושי", levels, null, openRows);
@@ -203,7 +208,20 @@ public class RoomPanel extends WideCardPanel {
             JLabel seat = UiTheme.label(" ", UiTheme.SUBTITLE, UiTheme.TEXT);
             seat.setIconTextGap(12);
             seats.add(seat);
-            list.add(seat);
+            JComboBox<String> box = new JComboBox<String>(new String[]{GameSetupPanel.PERSON, GameSetupPanel.COMPUTER});
+            JComponent choice = FormStyle.pills(box, new Color[box.getItemCount()]);
+            box.addActionListener(e -> {
+                if (!changing) {
+                    showPlaces();
+                }
+            });
+            placeBoxes.add(box);
+            placeRows.add(choice);
+            JPanel row = new JPanel(new BorderLayout(12, 0));
+            row.setOpaque(false);
+            row.add(seat, BorderLayout.CENTER);
+            row.add(choice, BorderLayout.LINE_END);
+            list.add(row);
         }
         waiting.add(list, BorderLayout.CENTER);
         waiting.add(status, BorderLayout.SOUTH);
@@ -266,8 +284,11 @@ public class RoomPanel extends WideCardPanel {
         FormStyle.height(modeRow, wanted ? 40 : low ? 30 : 34);
         FormStyle.height(countRow, wanted ? 40 : low ? 30 : 36);
         height(levels, wanted ? 62 : low ? 46 : 52);
-        for (JButton b : new JButton[]{startButton, backButton, leaveButton}) {
+        for (JButton b : new JButton[]{startButton, backButton, leaveButton, startNowButton}) {
             height(b, wanted ? 52 : low ? 36 : 46);
+        }
+        for (JComponent choice : placeRows) {
+            FormStyle.height(choice, wanted ? 36 : low ? 26 : 32);
         }
         ((BorderLayout) content.getLayout()).setVgap(wanted ? 16 : low ? 4 : 8);
     }
@@ -326,28 +347,89 @@ public class RoomPanel extends WideCardPanel {
             codeSecond.setText(code.substring(middle + 1));
         }
         copyButton.setText(COPY);
-        for (JLabel seat : seats) {
-            seat.setVisible(false);
+        here = 0;
+        places = 0;
+        changing = true;
+        for (int i = 0; i < seats.size(); i++) {
+            seats.get(i).setVisible(false);
+            placeRows.get(i).setVisible(false);
+            placeBoxes.get(i).setSelectedItem(GameSetupPanel.PERSON);
         }
+        changing = false;
+        waitingButtons.removeAll();
+        if (code != null) {
+            waitingButtons.add(startNowButton);
+        }
+        waitingButtons.add(leaveButton);
+        ((GridLayout) waitingButtons.getLayout()).setColumns(waitingButtons.getComponentCount());
         status.setText(code == null ? "מחפשים את החדר..." : " ");
         put(waitingTitle, waiting, waitingButtons);
     }
 
     /** Who is in the room now. The first player opened it. */
     public void showPlayers(List<String> names, List<PlayerColor> colours, int of) {
+        int computers = Math.min(getComputers(), of - names.size());
+        here = names.size();
+        places = of;
+        changing = true;
         for (int i = 0; i < seats.size(); i++) {
             JLabel seat = seats.get(i);
-            boolean here = i < names.size();
             seat.setVisible(i < of);
-            seat.setIcon(new Dot(here ? UiTheme.toAwt(colours.get(i)) : NOBODY));
-            seat.setForeground(here ? UiTheme.TEXT : UiTheme.MUTED);
-            seat.setText(!here ? "מקום פנוי" : i == 0 ? names.get(i) + " (פתח/ה את החדר)" : names.get(i));
+            // a player who joins takes a place without a computer first, so the choices of the host stay
+            placeBoxes.get(i).setSelectedItem(i >= of - computers && i < of ? GameSetupPanel.COMPUTER : GameSetupPanel.PERSON);
+            if (i < here) {
+                seat.setIcon(new Dot(UiTheme.toAwt(colours.get(i))));
+                seat.setForeground(UiTheme.TEXT);
+                seat.setText(i == 0 ? names.get(i) + " (פתח/ה את החדר)" : names.get(i));
+            }
         }
-        int missing = of - names.size();
-        status.setText(missing == 1 ? "מחכים לעוד שחקן אחד. אחר כך המשחק נפתח לבד."
-                : "מחכים לעוד " + missing + " שחקנים. אחר כך המשחק נפתח לבד.");
+        changing = false;
+        showPlaces();
+    }
+
+    /** The free places, what can be chosen for them, and what we are waiting for. */
+    private void showPlaces() {
+        boolean host = codeCard.isVisible();
+        for (int i = 0; i < seats.size(); i++) {
+            placeRows.get(i).setVisible(host && i >= here && i < places);
+            if (i >= here) {
+                seats.get(i).setIcon(new Dot(NOBODY));
+                seats.get(i).setForeground(UiTheme.MUTED);
+                seats.get(i).setText(isComputer(i) ? "מחשב" : "מקום פנוי");
+            }
+        }
+        int missing = places - here - getComputers();
+        boolean canStart = host && here + getComputers() > 1;
+        startNowButton.setEnabled(canStart);
+        String waitingFor = missing == 1 ? "מחכים לעוד שחקן אחד." : "מחכים לעוד " + missing + " שחקנים.";
+        if (missing == 0) {
+            status.setText("אפשר להתחיל.");
+        } else if (canStart) {
+            status.setText(waitingFor + " אפשר גם להתחיל עכשיו, בלי המקומות הפנויים.");
+        } else if (host) {
+            status.setText(waitingFor + " אפשר גם לבחור מחשב ולהתחיל עכשיו.");
+        } else {
+            status.setText(waitingFor + " גם מי שפתח את החדר יכול להתחיל את המשחק.");
+        }
         revalidate();
         repaint();
+    }
+
+    private boolean isComputer(int place) {
+        return GameSetupPanel.COMPUTER.equals(placeBoxes.get(place).getSelectedItem());
+    }
+
+    /** @return in how many of the free places the host chose a computer */
+    public int getComputers() {
+        int computers = 0;
+        for (int i = here; i < places; i++) {
+            computers += codeCard.isVisible() && isComputer(i) ? 1 : 0;
+        }
+        return computers;
+    }
+
+    public JButton getStartNowButton() {
+        return startNowButton;
     }
 
     private void put(JComponent north, JComponent center, JComponent south) {

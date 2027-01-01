@@ -112,6 +112,8 @@ public final class Host extends Room {
             from.send("NO", "בשני המחשבים צריכה להיות אותה גרסה של המשחק.");
         } else if (!words[2].equals(code.getDigits())) {
             from.send("NO", "הקוד לא נכון.");
+        } else if (online != null) {
+            from.send("NO", "המשחק כבר התחיל.");
         } else if (names.size() == players) {
             from.send("NO", "החדר מלא.");
         } else {
@@ -128,7 +130,7 @@ public final class Host extends Room {
             connections.add(from);
             tellWhoIsHere();
             if (names.size() == players) {
-                startGame();
+                startGame(0);
             }
         }
     }
@@ -148,20 +150,41 @@ public final class Host extends Room {
         return words.toArray(new String[0]);
     }
 
-    /** Everybody gets the questions, the seed, the seat of the player and who plays. */
-    private void startGame() {
+    /**
+     * Starts the game now, without waiting for the places that are still free. In some of them the computer can
+     * play, and the others are left out.
+     *
+     * @param computers in how many of the free places the computer plays
+     */
+    public void startNow(int computers) {
+        int all = names.size() + computers;
+        if (online != null || computers < 0 || all < 2 || all > players) {
+            throw new IllegalStateException("Cannot start with " + names.size() + " people and " + computers + " computers");
+        }
+        startGame(computers);
+    }
+
+    /** Everybody gets the questions, the seed, the seat of the player, how many computers there are, and who plays. */
+    private void startGame(int computers) {
         closeDoor();
+        int people = names.size();
+        for (PlayerColor free : PlayerColor.values()) {
+            if (names.size() < people + computers && !colours.contains(free)) {
+                names.add(""); // the rules of the setup page give the computers their names
+                colours.add(free);
+            }
+        }
         for (Question q : questions) {
             List<String> a = q.getAnswers();
             send("QUESTION", q.getLevel().name(), q.getText(), a.get(0), a.get(1), a.get(2), a.get(3),
                     String.valueOf(q.getCorrectIndex()));
         }
         long seed = new SecureRandom().nextLong();
-        for (int seat = 1; seat < players; seat++) {
-            connections.get(seat - 1).send(
-                    withPlayers("START", level.name(), String.valueOf(seed), String.valueOf(seat)));
+        for (int seat = 1; seat < people; seat++) {
+            connections.get(seat - 1).send(withPlayers("START", level.name(), String.valueOf(seed), String.valueOf(seat),
+                    String.valueOf(computers)));
         }
-        start(level, questions, seed, 0);
+        start(level, questions, seed, 0, computers);
     }
 
     @Override

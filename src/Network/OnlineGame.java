@@ -36,7 +36,7 @@ import Model.SurpriseResult;
  * The game here has to report exactly the same words, with the same dice and the same square. If it does
  * not, the computers do not have the same game any more, and it stops instead of going on wrong.
  * <p>
- * When a player leaves, the computer plays for this player from then on. Only one program chooses, the one
+ * The computer plays in the places that the host gave it, and for a player who left. Only one program chooses, the one
  * that {@link #playsForComputers()}: the host. It sends what it chose with the seat of the player who left, so
  * for the others nothing is different. Without the host nobody passes the moves on, so the game ends, except
  * for the last person: this one goes on alone against the computer.
@@ -52,7 +52,7 @@ public final class OnlineGame implements GameListener {
     private final Room room;
     private final Game game;
     private final Player me;
-    /** true if this program chooses for the players who left. */
+    /** true if this program chooses for the computers. */
     private boolean choosing;
     /** What the other players did and was not done here yet. */
     private final Deque<String[]> toDo = new ArrayDeque<String[]>();
@@ -86,7 +86,7 @@ public final class OnlineGame implements GameListener {
         return !game.isOver() && game.getPlayerToAct() == me;
     }
 
-    /** @return true if this program chooses now for a player who left */
+    /** @return true if this program chooses now for a computer */
     public boolean playsForComputers() {
         return choosing && !game.isOver() && game.getPlayerToAct().isComputer();
     }

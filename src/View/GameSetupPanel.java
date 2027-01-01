@@ -60,8 +60,8 @@ public class GameSetupPanel extends WideCardPanel {
     static final int TIGHT_BELOW = 600;
     /** The labels on the side of the form. */
     private static final Font SIDE_LABEL = UiTheme.BUTTON.deriveFont(15f);
-    private static final String PERSON = "אדם";
-    private static final String COMPUTER = "מחשב";
+    static final String PERSON = "אדם";
+    static final String COMPUTER = "מחשב";
 
     /** Where the game is played: on this computer, or over Wi-Fi ({@link RoomPanel}; bonus, Exercise 7). */
     private final JComboBox<GameMode> modeBox = modeBox();

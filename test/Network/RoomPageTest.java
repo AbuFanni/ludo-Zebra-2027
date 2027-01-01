@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
+import java.awt.event.ActionEvent;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -18,6 +19,7 @@ import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import javax.swing.AbstractButton;
@@ -28,6 +30,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.text.DefaultEditorKit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -54,7 +57,8 @@ import View.RoomPanel;
 
 /**
  * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R10, and
- * JU-W88, JU-W92 and JU-W93 with the statistics of the questions and the computer that plays for who left.
+ * JU-W88, JU-W92 and JU-W93 with the statistics of the questions and the computer that plays for who left, and
+ * JU-W94 to JU-W97 with the field of the code and a game that starts before everybody came.
  * Each program here is the real one, with its screens and controllers, and the connections are real. Only the
  * main windows are not shown, and the rooms are open only to this computer, so the tests need no network.
  *
@@ -506,7 +510,9 @@ class RoomPageTest {
                 inside(room, room.getStartButton(), size);
                 assertEquals(top, y(room, (JComponent) field(room, "modeRow")), "the choice does not move");
                 room.showWaiting("1921-6800-1023-5432-1748-2095-1368");
+                room.showPlayers(Arrays.asList("Dana"), Arrays.asList(PlayerColor.RED), 4); // three places to choose for
                 inside(room, room.getLeaveButton(), size);
+                inside(room, room.getStartNowButton(), size);
             }
         });
     }
@@ -599,6 +605,84 @@ class RoomPageTest {
             close();
             programs.clear();
         }
+    }
+
+    /** What a key does in a text field. The page is not shown here, so a real key would not arrive. */
+    private static void type(JTextField field, String action, String key) {
+        field.getActionMap().get(action).actionPerformed(new ActionEvent(field, ActionEvent.ACTION_PERFORMED, key));
+    }
+
+    @Test
+    @DisplayName("JU-W94 the field of the code keeps only digits, at most 28, however the code is typed or pasted")
+    void codeField() throws Exception {
+        swing(() -> {
+            JTextField field = (JTextField) field(new RoomPanel(new GameSetupPanel()), "codeField");
+            for (String key : "1,9,a,2, ,-,1".split(",")) {
+                type(field, DefaultEditorKit.defaultKeyTypedAction, key);
+            }
+            assertEquals("1921", field.getText());
+            type(field, DefaultEditorKit.deletePrevCharAction, "");
+            assertEquals("192", field.getText());
+            field.selectAll();
+            field.replaceSelection("1921-6800-1023-5432-1748-2095-1368"); // as pasting does it
+            assertEquals("1921680010235432174820951368", field.getText());
+            type(field, DefaultEditorKit.defaultKeyTypedAction, "9");
+            assertEquals(28, field.getText().length(), "it is full");
+            field.setText(" \u0661\u0662\u0663 4 "); // the digits of an Arabic keyboard
+            assertEquals("1234", field.getText());
+        });
+    }
+
+    @Test
+    @DisplayName("JU-W95 a room for four starts with two people and one computer, and the free place is left out")
+    void startsWithComputer() throws Exception {
+        swing(() -> {
+            new Program("host").open("Ben", 4);
+            RoomPanel page = programs.get(0).page;
+            assertFalse(page.getStartNowButton().isEnabled(), "nobody to play with yet");
+            new Program("guest").join("Ann", page.getShownCode(), PlayerColor.BLUE);
+        });
+        Program host = programs.get(0);
+        await(() -> host.page.getStartNowButton().isEnabled());
+        swing(() -> {
+            assertEquals(0, host.page.getComputers());
+            button((Container) ((List<?>) field(host.page, "placeRows")).get(3), "מחשב").doClick(0);
+            assertEquals(1, host.page.getComputers());
+            assertTrue(host.text("status").contains("להתחיל עכשיו"), host.text("status"));
+            host.page.getStartNowButton().doClick(0);
+        });
+        await(() -> programs.get(1).game() != null);
+        swing(() -> {
+            for (Program p : programs) {
+                assertEquals(MainFrame.GAME, p.frame.getCurrentCard());
+                List<Model.Player> players = p.game().getPlayers();
+                assertEquals(3, players.size());
+                assertEquals("המחשב", players.get(2).getName());
+                assertTrue(players.get(2).isComputer());
+                assertFalse(players.get(0).isComputer() || players.get(1).isComputer());
+            }
+            assertEquals(programs.get(0).game().getPlayers().get(2).getColor(), programs.get(1).game().getPlayers().get(2).getColor());
+        });
+    }
+
+    @Test
+    @DisplayName("JU-W96 the choice of a computer stays when somebody joins, and a full room still opens the game alone")
+    void choiceStays() throws Exception {
+        swing(() -> {
+            new Program("host").open("Ben", 3);
+            button((Container) ((List<?>) field(programs.get(0).page, "placeRows")).get(1), "מחשב").doClick(0);
+            new Program("guest").join("Ann", programs.get(0).page.getShownCode(), PlayerColor.BLUE);
+        });
+        Program host = programs.get(0);
+        await(() -> ((JLabel) ((List<?>) field(host.page, "seats")).get(1)).getText().equals("Ann"));
+        swing(() -> {
+            assertEquals(1, host.page.getComputers(), "Ann took the free place, and the computer has the last one");
+            assertEquals("אפשר להתחיל.", host.text("status"));
+            assertNull(host.game(), "the host decides when");
+            new Program("second").join("Dana", host.page.getShownCode(), PlayerColor.GREEN);
+        });
+        await(() -> host.game() != null);
+        swing(() -> assertFalse(host.game().getPlayers().get(2).isComputer(), "a person comes before the computer"));
     }
 
     private static int answersCounted(Program p) throws Exception {

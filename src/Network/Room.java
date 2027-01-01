@@ -1,6 +1,7 @@
 package Network;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import javax.swing.SwingUtilities;
@@ -58,7 +59,7 @@ public abstract class Room {
     }
 
     /** Has to grow when the messages or the rules of the game change: other versions cannot play together. */
-    static final String VERSION = "2";
+    static final String VERSION = "3";
 
     final Listener listener;
     /** The players who are here, by their seats. The host is the first one. */
@@ -108,9 +109,13 @@ public abstract class Room {
     /**
      * Builds the game. The seed is the same on all the computers and all the luck of a game comes from
      * it, so the board, the dice, the questions and the surprises are the same everywhere.
+     *
+     * @param computers how many of the players are computers; they have the last seats
      */
-    final void start(Difficulty level, List<Question> questions, long seed, int seat) {
-        GameSettings settings = GameSetupValidator.validate(names.size(), level, names, colours).getSettings();
+    final void start(Difficulty level, List<Question> questions, long seed, int seat, int computers) {
+        List<Boolean> rows = new ArrayList<Boolean>(Collections.nCopies(names.size() - computers, false));
+        rows.addAll(Collections.nCopies(computers, true));
+        GameSettings settings = GameSetupValidator.validate(names.size(), level, names, colours, rows).getSettings();
         Random random = new Random(seed);
         Game game = new Game(BoardBuilder.build(level, random), settings.createPlayers(),
                 DiceSet.forLevel(level, random), System::currentTimeMillis,
@@ -146,6 +151,9 @@ public abstract class Room {
      */
     static String problem(List<String> names, List<PlayerColor> colours) {
         int last = names.size() - 1;
+        if (GameSetupValidator.isComputerName(names.get(last))) {
+            return GameSetupValidator.COMPUTER_NAME;
+        }
         SetupValidationResult result =
                 GameSetupValidator.validate(Math.max(2, names.size()), Difficulty.EASY, names, colours);
         String name = result.getNameErrors().get(last);

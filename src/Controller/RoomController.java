@@ -57,6 +57,11 @@ public class RoomController implements Room.Listener {
             view.showForm(view.getMode());
         });
         view.getCopyButton().addActionListener(e -> copyCode());
+        view.getStartNowButton().addActionListener(e -> {
+            if (room instanceof Host && !playing) {
+                ((Host) room).startNow(view.getComputers());
+            }
+        });
         view.onModeChosen(mode -> {
             view.clearErrors();
             main.showGameMode(mode);
@@ -118,6 +123,9 @@ public class RoomController implements Room.Listener {
 
     /** The name is checked by the rules of the setup page (FR-04). If it is taken, only the host knows, and says so. */
     private static String nameProblem(String name, PlayerColor colour) {
+        if (GameSetupValidator.isComputerName(name)) {
+            return GameSetupValidator.COMPUTER_NAME;
+        }
         return GameSetupValidator.validate(2, Difficulty.EASY, Arrays.asList(name, ""), Arrays.asList(colour, null))
                 .getNameErrors().get(0);
     }
