@@ -27,6 +27,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.Timer;
+import javax.swing.border.EmptyBorder;
 
 import Model.Player;
 import Model.Texts;
@@ -97,6 +98,7 @@ public class GameOverPanel extends WideCardPanel {
         buttons.setOpaque(false);
         for (JButton b : new JButton[]{newGameButton, retryButton, menuButton}) {
             b.setPreferredSize(new Dimension(150, 50));
+            b.setBorder(new EmptyBorder(10, 8, 10, 8)); // three of them stand in one row
         }
         retryButton.setVisible(false);
         buttons.add(newGameButton);

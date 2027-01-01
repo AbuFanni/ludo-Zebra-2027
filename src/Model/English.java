@@ -206,7 +206,7 @@ final class English {
         {"חזרה לשאלות", "Back to questions"},
         {"סטטיסטיקת שאלות", "Question statistics"},
         {"<html>מתאימה לרמה: קלה {0}% ומעלה · בינונית {1}% עד {2}% · קשה עד {3}%<br>קובעים רק אחרי {4} תשובות לפחות</html>",
-            "<html>Fits its level: easy {0}% and up · medium {1}% to {2}% · hard up to {3}%<br>Decided only after at least {4} answers</html>"},
+            "<html>Fits its level: easy {0}%+ · medium {1}–{2}% · hard up to {3}%<br>Decided only after at least {4} answers</html>"},
         {"נשאלו {0} מתוך {1} שאלות  ·  {2} תשובות", "{0} of {1} questions asked  ·  {2} answers"},
         {"כל השאלות שנבדקו מתאימות לרמה", "All the checked questions fit their level"},
         {"{0} לבדיקה: הרמה לא מתאימה", "{0} to check: the level does not fit"},

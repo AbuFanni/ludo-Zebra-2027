@@ -122,6 +122,7 @@ public final class SurpriseDialog {
         } else {
             String label = event == SurpriseEvent.MOVE_OPPONENT ? t("אין יריב עם כלי במסלול – המשך") : t("בצע");
             actionButton = UiTheme.primaryButton(label);
+            UiTheme.size(actionButton, 280, 50);
             actionButton.addActionListener(e -> done(this.actions.resolve()));
         }
 
@@ -239,7 +240,7 @@ public final class SurpriseDialog {
             JButton b = UiTheme.secondaryButton(t("כלי {0} – {1} צעדים מההתחלה",
                     (p.getNumber() + 1), p.getPathIndex()));
             b.setIcon(new Dot(UiTheme.toAwt(p.getColor())));
-            b.setPreferredSize(new java.awt.Dimension(210, 46));
+            UiTheme.size(b, 210, 46);
             b.addActionListener(e -> done(actions.moveOpponent(p)));
             row.add(b);
         }

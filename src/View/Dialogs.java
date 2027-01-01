@@ -5,7 +5,6 @@ import static Model.Texts.t;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Dimension;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -78,7 +77,7 @@ public final class Dialogs {
      */
     private static void options(JOptionPane pane, JButton... buttons) {
         for (JButton b : buttons) {
-            b.setPreferredSize(new Dimension(Math.max(110, b.getPreferredSize().width / 2), 42));
+            UiTheme.size(b, 140, 42);
             b.addActionListener(e -> pane.setValue(b));
         }
         pane.setOptions(buttons);

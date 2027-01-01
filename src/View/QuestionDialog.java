@@ -294,11 +294,13 @@ public final class QuestionDialog {
      */
     static String answerHtml(int number, String text, boolean ltr) {
         String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        String answer = "<td width='" + (TEXT_WIDTH - 30) + "' align='" + (ltr ? "left" : "right") + "'>"
+        String answer = "<td width='" + (TEXT_WIDTH - 84) + "' align='" + (ltr ? "left" : "right") + "'>"
                 + safe + "</td>";
         String num = "<td width='30' align='" + (ltr ? "left" : "right") + "' valign='top'>" + number + ".</td>";
+        // on Windows the table starts at the very edge of the button, without its border
+        String edge = "<td width='14'></td>";
         return "<html><table cellpadding='0' cellspacing='0'><tr>"
-                + (ltr ? num + answer : answer + num)
+                + (ltr ? edge + num + answer : answer + num + edge)
                 + "</tr></table></html>";
     }
 

@@ -101,7 +101,9 @@ public class MainMenuPanel extends JPanel {
         column.add(nameGap);
         stack(column, new ColourStripe(), 0);
         column.add(stripeGap);
-        stack(column, UiTheme.label(t("לודו עם שאלות בהנדסת תוכנה"), UiTheme.SUBTITLE.deriveFont(18f), UiTheme.LINE), 0);
+        JLabel tagline = UiTheme.label(t("לודו עם שאלות בהנדסת תוכנה"), UiTheme.SUBTITLE.deriveFont(18f), UiTheme.LINE);
+        tagline.setFont(UiTheme.fitting(tagline, tagline.getFont(), COLUMN));
+        stack(column, tagline, 0);
         column.add(taglineGap);
         JButton[] wide = {newGameButton, historyButton, questionsButton, settingsButton};
         for (int i = 0; i < wide.length; i++) {
@@ -176,8 +178,11 @@ public class MainMenuPanel extends JPanel {
         }
         fix(exitButton, COLUMN, (int) Math.round(40 + 10 * k));
         MenuCard.resize(bottomGap, 14 + 16 * k);
-        // the card has the same height on every screen that uses it
-        column.setPreferredSize(new Dimension(COLUMN, MenuCard.height(room)));
+        column.invalidate();
+        // the card has the same height on every screen that uses it, unless the letters of this computer
+        // are so high that the last button would stand on its edge
+        int needed = column.getLayout().preferredLayoutSize(column).height;
+        column.setPreferredSize(new Dimension(COLUMN, Math.max(MenuCard.height(room), needed)));
         column.invalidate();
     }
 

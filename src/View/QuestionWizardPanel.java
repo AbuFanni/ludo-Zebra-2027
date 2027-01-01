@@ -139,7 +139,7 @@ public class QuestionWizardPanel extends WideCardPanel {
     public void showQuestions(List<Question> questions) {
         all.clear();
         all.addAll(questions);
-        message.setText(" ");
+        UiTheme.tell(message, counts, " ");
         addButton.setEnabled(true);
         levelFilter.setSelectedIndex(0);
         fill();
@@ -155,13 +155,13 @@ public class QuestionWizardPanel extends WideCardPanel {
     /** Says what the last action did, next to the counts. */
     public void showMessage(String text) {
         message.setForeground(UiTheme.MUTED);
-        message.setText(text);
+        UiTheme.tell(message, counts, text);
     }
 
     /** Says why the last action was refused, next to the counts. */
     public void showRefusal(String text) {
         message.setForeground(UiTheme.ERROR);
-        message.setText(text);
+        UiTheme.tell(message, counts, text);
     }
 
     /** @return the text next to the counts; empty when there is none */
@@ -208,7 +208,7 @@ public class QuestionWizardPanel extends WideCardPanel {
         all.clear();
         shown.clear();
         model.setRowCount(0);
-        message.setText(" ");
+        UiTheme.tell(message, counts, " ");
         addButton.setEnabled(false);
         counts.setForeground(UiTheme.ERROR);
         counts.setText(text);

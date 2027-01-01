@@ -158,10 +158,29 @@ public final class UiTheme {
         return Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT;
     }
 
+    /** @return the font, smaller when the text is wider than this on this computer and in this language */
+    static Font fitting(JLabel label, Font font, int width) {
+        Font f = font;
+        while (f.getSize2D() > 16 && label.getFontMetrics(f).stringWidth(label.getText()) > width) {
+            f = f.deriveFont(f.getSize2D() - 1);
+        }
+        return f;
+    }
+
+    /** The message stands at the end of the line of the summary, or in its place when there is no room for both. */
+    static void tell(JLabel message, JLabel summary, String text) {
+        message.setText(text);
+        int room = summary.getParent() == null ? 0 : summary.getParent().getWidth();
+        summary.setVisible(room == 0 || text.trim().isEmpty()
+                || summary.getPreferredSize().width + message.getPreferredSize().width + 20 <= room);
+    }
+
     /** Gives a button its usual width, or more when its text in the chosen language needs it. */
     static void size(JButton button, int width, int height) {
-        int text = button.getFontMetrics(button.getFont()).stringWidth(button.getText());
-        button.setPreferredSize(new Dimension(Math.max(width, text + 52), height));
+        // on a screen with a scale, like 125% on Windows, the letters can come out a little wider than measured
+        int text = (int) Math.ceil(button.getFontMetrics(button.getFont()).stringWidth(button.getText()) * 1.07);
+        int icon = button.getIcon() == null ? 0 : button.getIcon().getIconWidth() + button.getIconTextGap();
+        button.setPreferredSize(new Dimension(Math.max(width, text + icon + 46), height));
     }
 
     public static JLabel label(String text, Font font, Color color) {

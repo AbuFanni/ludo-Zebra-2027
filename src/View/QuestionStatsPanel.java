@@ -5,6 +5,7 @@ import static Model.Texts.t;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
 import javax.swing.table.TableCellRenderer;
 
 import Model.Question;
@@ -79,12 +81,19 @@ public class QuestionStatsPanel extends WideCardPanel {
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(title(t("סטטיסטיקת שאלות"), false), BorderLayout.LINE_START);
-        JLabel rule = UiTheme.label(t("<html>מתאימה לרמה: קלה {0}% ומעלה · בינונית {1}% עד {2}% · קשה עד {3}%<br>קובעים רק אחרי {4} תשובות לפחות</html>",
-                QuestionStat.EASY_MIN, QuestionStat.MEDIUM_MIN, QuestionStat.MEDIUM_MAX, QuestionStat.HARD_MAX, QuestionStat.MIN_ANSWERS),
-                UiTheme.SMALL, UiTheme.MUTED);
+        String rule = t("<html>מתאימה לרמה: קלה {0}% ומעלה · בינונית {1}% עד {2}% · קשה עד {3}%<br>קובעים רק אחרי {4} תשובות לפחות</html>",
+                QuestionStat.EASY_MIN, QuestionStat.MEDIUM_MIN, QuestionStat.MEDIUM_MAX, QuestionStat.HARD_MAX, QuestionStat.MIN_ANSWERS);
+        JPanel lines = new JPanel(new GridLayout(2, 1));
+        lines.setOpaque(false);
+        for (String line : rule.replaceAll("</?html>", "").split("<br>")) {
+            JLabel label = UiTheme.label(line, UiTheme.SMALL, UiTheme.MUTED);
+            Dimension size = label.getPreferredSize();
+            label.setPreferredSize(new Dimension((int) (size.width * 1.07), size.height));
+            lines.add(label);
+        }
         JPanel ruleRow = new JPanel(new BorderLayout());
         ruleRow.setOpaque(false);
-        ruleRow.add(rule, BorderLayout.SOUTH);
+        ruleRow.add(lines, BorderLayout.SOUTH);
         top.add(ruleRow, BorderLayout.LINE_END);
         content.add(top, BorderLayout.NORTH);
 
@@ -94,6 +103,17 @@ public class QuestionStatsPanel extends WideCardPanel {
         int[] widths = {56, 96, 520, 80, 86, 80, 140};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
+        // in a narrow window only the text of the question gets shorter
+        for (QuestionLevel level : QuestionLevel.values()) {
+            keepWidth(1, level.getHebrewName());
+        }
+        for (int i = 0; i < COLUMNS.length; i++) {
+            keepWidth(i, table.getColumnName(i));
+        }
+        keepWidth(5, "100%");
+        for (QuestionStat.Verdict verdict : QuestionStat.Verdict.values()) {
+            keepWidth(6, verdict.getHebrewName());
         }
         JScrollPane scroll = new JScrollPane(table);
         scroll.setComponentOrientation(UiTheme.orientation());
@@ -159,7 +179,7 @@ public class QuestionStatsPanel extends WideCardPanel {
                 + (mismatches == 0 ? t("כל השאלות שנבדקו מתאימות לרמה")
                 : t("{0} לבדיקה: הרמה לא מתאימה", mismatches)));
         message.setForeground(UiTheme.MUTED);
-        message.setText(" ");
+        UiTheme.tell(message, summary, " ");
         resetButton.setEnabled(answers > 0);
     }
 
@@ -167,22 +187,29 @@ public class QuestionStatsPanel extends WideCardPanel {
     public void showError(String text) {
         rows.clear();
         model.setRowCount(0);
-        message.setText(" ");
+        UiTheme.tell(message, summary, " ");
         resetButton.setEnabled(false);
         summary.setForeground(UiTheme.ERROR);
         summary.setText(text);
     }
 
+    /** The column is never too narrow for this text. */
+    private void keepWidth(int column, String text) {
+        TableColumn c = table.getColumnModel().getColumn(column);
+        int needed = (int) (table.getFontMetrics(UiTheme.BODY.deriveFont(Font.BOLD)).stringWidth(text) * 1.07) + 24;
+        c.setMinWidth(Math.max(c.getMinWidth(), needed));
+    }
+
     /** כותב מה הפעולה האחרונה עשתה. */
     public void showMessage(String text) {
         message.setForeground(UiTheme.MUTED);
-        message.setText(text);
+        UiTheme.tell(message, summary, text);
     }
 
     /** כותב למה הפעולה האחרונה לא הצליחה. */
     public void showRefusal(String text) {
         message.setForeground(UiTheme.ERROR);
-        message.setText(text);
+        UiTheme.tell(message, summary, text);
     }
 
     /** @return true אם המנהל אישר למחוק את כל הנתונים */
