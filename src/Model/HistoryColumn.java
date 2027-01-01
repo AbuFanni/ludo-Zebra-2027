@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.util.Comparator;
 
 /**
@@ -69,7 +71,7 @@ public enum HistoryColumn {
 
     /** @return כותרת העמודה במסך */
     public String getTitle() {
-        return title;
+        return t(title);
     }
 
     /** השוואה בסדר עולה, לפי העמודה הזאת בלבד. */

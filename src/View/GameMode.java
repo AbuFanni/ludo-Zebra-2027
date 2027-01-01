@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 /**
  * Where a new game is played: the choice at the top of the New game page (bonus, Exercise 7).
  *
@@ -22,6 +24,6 @@ public enum GameMode {
     /** The text of the button. */
     @Override
     public String toString() {
-        return hebrewName;
+        return t(hebrewName);
     }
 }

@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.ComponentAdapter;
@@ -213,7 +215,7 @@ public class GameScreenPanel extends JPanel {
 
         @Override
         public void run() {
-            turnPlaque.show("התור של", player.getName(), player.getColor());
+            turnPlaque.show(t("התור של"), player.getName(), player.getColor());
             tray.setPlayer(player.getColor());
             boardPanel.setTurn(player.getColor());
         }
@@ -228,7 +230,7 @@ public class GameScreenPanel extends JPanel {
         busy = false;
         Difficulty d = game.getBoard().getDifficulty();
         boardPanel.setGame(game);
-        levelPlaque.show("רמת קושי", d.getHebrewName(), null);
+        levelPlaque.show(t("רמת קושי"), d.getHebrewName(), null);
         moves.start(game.getPlayers());
         tray.start(d.getMultiplierFaces() > 0);
         showTurn(game.getCurrentPlayer());

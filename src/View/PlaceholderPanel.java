@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -25,7 +27,7 @@ public class PlaceholderPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final JButton backButton = UiTheme.secondaryButton("חזרה לתפריט");
+    private final JButton backButton = UiTheme.secondaryButton(t("חזרה לתפריט"));
 
     public PlaceholderPanel(String title, String message) {
         super(new BorderLayout());

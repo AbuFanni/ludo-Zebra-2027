@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Cursor;
@@ -36,6 +38,7 @@ import Model.PlayerColor;
 import Model.QuestionLevel;
 import Model.QuestionSquare;
 import Model.Square;
+import Model.Texts;
 
 /**
  * מצייר את הלוח של הרמה ({@link BoardArt}) ועליו את הכלים (FR-12), ומסמן אילו כלים יכולים לזוז (FR-23):
@@ -499,7 +502,7 @@ public class BoardPanel extends JPanel {
         double c = art.cell;
         g.setColor(GameArt.PAPER);
         g.fill(GameArt.circle(mid.getX(), mid.getY(), c * 1.985));
-        GameArt.centered(g, "מקום", GameArt.TITLE, c * .72, GameArt.INK, mid.getX(), mid.getY() - c * .55, c * 3);
+        GameArt.centered(g, t("מקום"), GameArt.TITLE, c * .72, GameArt.INK, mid.getX(), mid.getY() - c * .55, c * 3);
         GameArt.centered(g, String.valueOf(player.getPlace()), GameArt.TITLE, c * 1.9, GameArt.of(player.getColor()),
                 mid.getX(), mid.getY() + c * 1.05, c * 3);
     }
@@ -640,19 +643,20 @@ public class BoardPanel extends JPanel {
         }
         switch (s.getKind()) {
             case START:
-                return "משבצת התחלה: לכאן הכלי יוצא מהטירה. אי אפשר לאכול בה כלי";
+                return t("משבצת התחלה: לכאן הכלי יוצא מהטירה. אי אפשר לאכול בה כלי");
             case SAFE:
-                return "כוכב: משבצת מוגנת, אי אפשר לאכול בה כלי";
+                return t("כוכב: משבצת מוגנת, אי אפשר לאכול בה כלי");
             case ARROW:
-                return "חץ: כלי בצבע הזה ממשיך מכאן למסלול הבא. לשאר הכלים זו משבצת רגילה";
+                return t("חץ: כלי בצבע הזה ממשיך מכאן למסלול הבא. לשאר הכלים זו משבצת רגילה");
             case HOME_PATH:
-                return "מסלול הבית: רק כלי בצבע הזה נכנס לכאן";
+                return t("מסלול הבית: רק כלי בצבע הזה נכנס לכאן");
             case QUESTION:
                 QuestionLevel level = ((QuestionSquare) s).getLevel();
-                String steps = level.getSteps() == 1 ? "צעד אחד" : level.getSteps() + " צעדים";
-                return "שאלה " + level.getHebrewName() + ": תשובה נכונה מקדמת " + steps + ", ותשובה שגויה מחזירה " + steps;
+                String steps = Texts.steps(level.getSteps());
+                return t("שאלה {0}: תשובה נכונה מקדמת {1}, ותשובה שגויה מחזירה {2}",
+                        level.getHebrewName(), steps, steps);
             case SURPRISE:
-                return "הפתעה: מגרילים אירוע מיוחד. אי אפשר לאכול כאן כלי";
+                return t("הפתעה: מגרילים אירוע מיוחד. אי אפשר לאכול כאן כלי");
             default:
                 return null;
         }

@@ -1,5 +1,7 @@
 package Network;
 
+import static Model.Texts.t;
+
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
@@ -148,7 +150,7 @@ public final class OnlineGame implements GameListener {
             }
         } catch (RuntimeException e) {
             System.err.println("Wi-Fi: cannot do " + String.join(" ", words) + ": " + e);
-            room.end(DIFFERENT);
+            room.end(t(DIFFERENT));
         }
     }
 
@@ -189,7 +191,7 @@ public final class OnlineGame implements GameListener {
         }
         if (who.getTurnOrder() == 0) {
             if (othersPlaying(who) > (me.getPlace() == 0 ? 1 : 0)) {
-                room.end(who.getName() + " יצא מהמשחק או התנתק, ולכן המשחק נגמר.");
+                room.end(t("{0} יצא מהמשחק או התנתק, ולכן המשחק נגמר.", who.getName()));
                 return;
             }
             choosing = true; // nobody else plays any more, so there is nobody to send the moves to
@@ -220,7 +222,7 @@ public final class OnlineGame implements GameListener {
         if (doing != null) {
             if (!Arrays.equals(doing, words)) {
                 System.err.println("Wi-Fi: " + String.join(" ", doing) + " was here " + String.join(" ", words));
-                room.end(DIFFERENT);
+                room.end(t(DIFFERENT));
             }
             doing = null;
         } else if (who == me || choosing && who.isComputer()) {

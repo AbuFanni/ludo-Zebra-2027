@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 /**
  * כמה פעמים שאלה אחת נשאלה במשחק, וכמה פעמים ענו עליה נכון (בונוס, מטלה 7).
  * <p>
@@ -40,7 +42,7 @@ public final class QuestionStat {
         }
 
         public String getHebrewName() {
-            return hebrewName;
+            return t(hebrewName);
         }
 
         /** @return true כשכדאי למנהל לבדוק את הרמה של השאלה */

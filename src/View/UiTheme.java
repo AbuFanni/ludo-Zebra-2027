@@ -2,6 +2,8 @@ package View;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.ComponentOrientation;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -19,6 +21,7 @@ import javax.swing.JLabel;
 import Model.Difficulty;
 import Model.PlayerColor;
 import Model.QuestionLevel;
+import Model.Texts;
 
 /**
  * העיצוב המשותף לכל המסכים: הצבעים, הגופנים והכפתורים של הזהות של קבוצת Zebra.
@@ -143,6 +146,41 @@ public final class UiTheme {
                 (int) (a.getRed() * r + b.getRed() * (1 - r)),
                 (int) (a.getGreen() * r + b.getGreen() * (1 - r)),
                 (int) (a.getBlue() * r + b.getBlue() * (1 - r)));
+    }
+
+    /** @return the direction of the screens in the chosen language */
+    public static ComponentOrientation orientation() {
+        return Texts.isRightToLeft() ? ComponentOrientation.RIGHT_TO_LEFT : ComponentOrientation.LEFT_TO_RIGHT;
+    }
+
+    /** @return where a line starts in a column of a BoxLayout: on the right in Hebrew and Arabic, on the left in English */
+    static float startAlignment() {
+        return Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT;
+    }
+
+    /** @return the font, smaller when the text is wider than this on this computer and in this language */
+    static Font fitting(JLabel label, Font font, int width) {
+        Font f = font;
+        while (f.getSize2D() > 16 && label.getFontMetrics(f).stringWidth(label.getText()) > width) {
+            f = f.deriveFont(f.getSize2D() - 1);
+        }
+        return f;
+    }
+
+    /** The message stands at the end of the line of the summary, or in its place when there is no room for both. */
+    static void tell(JLabel message, JLabel summary, String text) {
+        message.setText(text);
+        int room = summary.getParent() == null ? 0 : summary.getParent().getWidth();
+        summary.setVisible(room == 0 || text.trim().isEmpty()
+                || summary.getPreferredSize().width + message.getPreferredSize().width + 20 <= room);
+    }
+
+    /** Gives a button its usual width, or more when its text in the chosen language needs it. */
+    static void size(JButton button, int width, int height) {
+        // on a screen with a scale, like 125% on Windows, the letters can come out a little wider than measured
+        int text = (int) Math.ceil(button.getFontMetrics(button.getFont()).stringWidth(button.getText()) * 1.07);
+        int icon = button.getIcon() == null ? 0 : button.getIcon().getIconWidth() + button.getIconTextGap();
+        button.setPreferredSize(new Dimension(Math.max(width, text + icon + 46), height));
     }
 
     public static JLabel label(String text, Font font, Color color) {

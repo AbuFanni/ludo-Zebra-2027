@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 /**
  * רמות הקושי של המשחק ומה שכל רמה כוללת (FR-03, FR-09).
  * <p>
@@ -37,7 +39,7 @@ public enum Difficulty {
 
     /** @return שם הרמה בעברית, לתצוגה */
     public String getHebrewName() {
-        return hebrewName;
+        return t(hebrewName);
     }
 
     /** @return שם הרמה כפי שנשמר בקובץ ההיסטוריה (easy / medium / hard) */
@@ -115,6 +117,6 @@ public enum Difficulty {
 
     @Override
     public String toString() {
-        return hebrewName;
+        return t(hebrewName);
     }
 }

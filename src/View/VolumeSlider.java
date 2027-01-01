@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -162,7 +164,7 @@ public final class VolumeSlider extends JComponent {
         g2.setStroke(new BasicStroke(1.8f));
         g2.draw(circle);
 
-        String text = value == 0 ? "כבוי" : value + "%";
+        String text = value == 0 ? t("כבוי") : value + "%";
         g2.setFont(getFont());
         FontMetrics fm = g2.getFontMetrics();
         g2.setColor(value == 0 ? UiTheme.MUTED : UiTheme.INK);

@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -56,22 +58,22 @@ public abstract class QuestionFactory {
      */
     public final Question create(int id, String text, List<String> answers, int correctIndex) {
         if (id <= 0) {
-            throw new IllegalArgumentException("מזהה השאלה חייב להיות מספר חיובי");
+            throw new IllegalArgumentException(t("מזהה השאלה חייב להיות מספר חיובי"));
         }
-        String cleanText = clean(text, "טקסט השאלה");
+        String cleanText = clean(text, t("טקסט השאלה"));
         if (answers == null || answers.size() != Question.ANSWERS) {
-            throw new IllegalArgumentException("לשאלה צריכות להיות בדיוק 4 תשובות");
+            throw new IllegalArgumentException(t("לשאלה צריכות להיות בדיוק 4 תשובות"));
         }
         String[] clean = new String[Question.ANSWERS];
         Set<String> seen = new HashSet<String>();
         for (int i = 0; i < Question.ANSWERS; i++) {
-            clean[i] = clean(answers.get(i), "תשובה " + (i + 1));
+            clean[i] = clean(answers.get(i), t("תשובה {0}", i + 1));
             if (!seen.add(clean[i].toLowerCase())) {
-                throw new IllegalArgumentException("תשובה " + (i + 1) + " זהה לתשובה אחרת");
+                throw new IllegalArgumentException(t("תשובה {0} זהה לתשובה אחרת", i + 1));
             }
         }
         if (correctIndex < 0 || correctIndex >= Question.ANSWERS) {
-            throw new IllegalArgumentException("התשובה הנכונה חייבת להיות 1 עד 4");
+            throw new IllegalArgumentException(t("התשובה הנכונה חייבת להיות 1 עד 4"));
         }
         return newQuestion(id, cleanText, clean, correctIndex);
     }
@@ -79,10 +81,10 @@ public abstract class QuestionFactory {
     /** מוריד רווחים מהקצוות ובודק שהשדה לא ריק ושאין בו טאב או ירידת שורה (שמפרידים בקובץ). */
     private static String clean(String value, String field) {
         if (value == null || value.trim().isEmpty()) {
-            throw new IllegalArgumentException(field + " ריק");
+            throw new IllegalArgumentException(t("{0} ריק", field));
         }
         if (value.indexOf('\t') >= 0 || value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) {
-            throw new IllegalArgumentException(field + " מכיל טאב או ירידת שורה");
+            throw new IllegalArgumentException(t("{0} מכיל טאב או ירידת שורה", field));
         }
         return value.trim();
     }

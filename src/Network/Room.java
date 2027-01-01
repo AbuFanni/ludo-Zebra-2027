@@ -1,5 +1,7 @@
 package Network;
 
+import static Model.Texts.t;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -152,7 +154,7 @@ public abstract class Room {
     static String problem(List<String> names, List<PlayerColor> colours) {
         int last = names.size() - 1;
         if (GameSetupValidator.isComputerName(names.get(last))) {
-            return GameSetupValidator.COMPUTER_NAME;
+            return t(GameSetupValidator.COMPUTER_NAME);
         }
         SetupValidationResult result =
                 GameSetupValidator.validate(Math.max(2, names.size()), Difficulty.EASY, names, colours);

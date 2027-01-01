@@ -1,5 +1,7 @@
 package Network;
 
+import static Model.Texts.t;
+
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
@@ -56,7 +58,7 @@ public final class RoomCode {
         }
         digits = s.toString();
         if (digits.length() != ADDRESS + PORT + SECRET) {
-            throw new IllegalArgumentException(WRONG);
+            throw new IllegalArgumentException(t(WRONG));
         }
         target(); // refuses an address or a port that cannot be
     }
@@ -67,13 +69,13 @@ public final class RoomCode {
         for (int i = 0; i < address.length; i++) {
             int part = Integer.parseInt(digits.substring(3 * i, 3 * i + 3));
             if (part > 255) {
-                throw new IllegalArgumentException(WRONG);
+                throw new IllegalArgumentException(t(WRONG));
             }
             address[i] = (byte) part;
         }
         int port = Integer.parseInt(digits.substring(ADDRESS, ADDRESS + PORT));
         if (port < 1 || port > 65535) {
-            throw new IllegalArgumentException(WRONG);
+            throw new IllegalArgumentException(t(WRONG));
         }
         try {
             return new InetSocketAddress(InetAddress.getByAddress(address), port);

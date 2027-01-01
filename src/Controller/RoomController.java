@@ -1,5 +1,7 @@
 package Controller;
 
+import static Model.Texts.t;
+
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
@@ -118,14 +120,14 @@ public class RoomController implements Room.Listener {
             view.showWaiting(host.getCode().toString());
             waiting(Arrays.asList(view.getPlayerName()), Arrays.asList(view.getColor()), view.getPlayerCount());
         } catch (IOException e) {
-            view.showGeneralError(NO_NETWORK);
+            view.showGeneralError(t(NO_NETWORK));
         }
     }
 
     /** The name is checked by the rules of the setup page (FR-04). If it is taken, only the host knows, and says so. */
     private static String nameProblem(String name, PlayerColor colour) {
         if (GameSetupValidator.isComputerName(name)) {
-            return GameSetupValidator.COMPUTER_NAME;
+            return t(GameSetupValidator.COMPUTER_NAME);
         }
         return GameSetupValidator.validate(2, Difficulty.EASY, Arrays.asList(name, ""), Arrays.asList(colour, null))
                 .getNameErrors().get(0);

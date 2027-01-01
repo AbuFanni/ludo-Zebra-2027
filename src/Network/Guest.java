@@ -1,5 +1,7 @@
 package Network;
 
+import static Model.Texts.t;
+
 import java.io.IOException;
 import java.net.Socket;
 import java.util.ArrayList;
@@ -13,6 +15,7 @@ import Model.PlayerColor;
 import Model.Question;
 import Model.QuestionFactory;
 import Model.QuestionLevel;
+import Model.Texts;
 
 /**
  * The room on the computer of a player who joined it.
@@ -49,7 +52,7 @@ public final class Guest extends Room {
             socket.connect(code.target(), CONNECT_MILLIS);
             SwingUtilities.invokeLater(() -> enter(socket, "JOIN", VERSION, code.getDigits(), name, colour.name()));
         } catch (IOException e) {
-            SwingUtilities.invokeLater(() -> end("לא מצאנו את החדר. בדקו את הקוד, ושכל המחשבים באותו Wi-Fi."));
+            SwingUtilities.invokeLater(() -> end(t("לא מצאנו את החדר. בדקו את הקוד, ושכל המחשבים באותו Wi-Fi.")));
         }
     }
 
@@ -62,7 +65,7 @@ public final class Guest extends Room {
             connections.add(new Connection(socket, this));
             send(join);
         } catch (IOException e) {
-            end("החיבור לחדר נותק.");
+            end(t("החיבור לחדר נותק."));
         }
     }
 
@@ -70,7 +73,7 @@ public final class Guest extends Room {
     void received(Connection from, String[] words) {
         switch (words[0]) {
             case "NO":
-                end(words[1]);
+                end(Texts.received(words[1])); // the host sends it in Hebrew
                 break;
             case "WAITING":
                 readPlayers(words, 2);
@@ -104,7 +107,7 @@ public final class Guest extends Room {
     @Override
     void gone(Connection host) {
         if (online == null) {
-            end("החדר נסגר.");
+            end(t("החדר נסגר."));
         } else {
             online.arrived(new String[]{"0", OnlineGame.LEFT});
         }

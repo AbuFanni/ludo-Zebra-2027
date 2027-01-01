@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 /**
  * רמות הקושי של שאלה, וכמה צעדים זזים בתשובה נכונה או שגויה.
  * הצבע של כל רמה על הלוח: קלה ירוק, בינונית צהוב, קשה אדום.
@@ -18,7 +20,7 @@ public enum QuestionLevel {
     }
 
     public String getHebrewName() {
-        return hebrewName;
+        return t(hebrewName);
     }
 
     /** @return מספר הצעדים קדימה בתשובה נכונה (ואחורה בתשובה שגויה) */

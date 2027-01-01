@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -85,7 +87,7 @@ final class MenuCard {
         credits.setOpaque(false);
         credits.setLayout(new BoxLayout(credits, BoxLayout.Y_AXIS));
         credits.setBorder(BorderFactory.createEmptyBorder(4, 0, 11, 0));
-        for (String line : new String[]{"נבנה על ידי צוות Zebra", "הנדסת תוכנה ואבטחת איכות · אוניברסיטת חיפה"}) {
+        for (String line : new String[]{t("נבנה על ידי צוות Zebra"), t("הנדסת תוכנה ואבטחת איכות · אוניברסיטת חיפה")}) {
             JLabel label = UiTheme.label(line, UiTheme.SMALL, CREDIT);
             label.setAlignmentX(Component.CENTER_ALIGNMENT);
             label.setBorder(BorderFactory.createEmptyBorder(0, 0, 3, 0));

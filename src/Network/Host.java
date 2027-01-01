@@ -11,8 +11,10 @@ import java.util.Arrays;
 import java.util.List;
 
 import Model.Difficulty;
+import Model.Language;
 import Model.PlayerColor;
 import Model.Question;
+import Model.Texts;
 
 /**
  * The room on the computer that opened it. It lets in only who has the code, starts the game when
@@ -120,7 +122,7 @@ public final class Host extends Room {
             PlayerColor colour = PlayerColor.valueOf(words[4]); // before the lists change: it can be refused
             names.add(words[3]);
             colours.add(colour);
-            String problem = problem(names, colours);
+            String problem = Texts.in(Language.HEBREW, () -> problem(names, colours));
             if (problem != null) {
                 names.remove(names.size() - 1);
                 colours.remove(colours.size() - 1);

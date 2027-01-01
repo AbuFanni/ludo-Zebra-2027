@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -14,7 +16,7 @@ final class ExitButton extends RoundButton {
     private static final long serialVersionUID = 1L;
 
     ExitButton() {
-        explain("יציאה לתפריט");
+        explain(t("יציאה לתפריט"));
     }
 
     @Override

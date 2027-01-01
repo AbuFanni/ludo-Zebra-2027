@@ -1,6 +1,7 @@
 package View;
 
-import java.awt.ComponentOrientation;
+import static Model.Texts.t;
+
 
 import javax.swing.JButton;
 import javax.swing.JPasswordField;
@@ -17,18 +18,18 @@ public class ChangePasswordPanel extends AdminFormPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final JPasswordField currentField = addPasswordField("סיסמה נוכחית");
-    private final JPasswordField newField = addPasswordField("סיסמה חדשה");
-    private final JPasswordField repeatField = addPasswordField("סיסמה חדשה שוב");
-    private final JButton saveButton = UiTheme.primaryButton("שמירה");
-    private final JButton cancelButton = UiTheme.secondaryButton("ביטול");
+    private final JPasswordField currentField = addPasswordField(t("סיסמה נוכחית"));
+    private final JPasswordField newField = addPasswordField(t("סיסמה חדשה"));
+    private final JPasswordField repeatField = addPasswordField(t("סיסמה חדשה שוב"));
+    private final JButton saveButton = UiTheme.primaryButton(t("שמירה"));
+    private final JButton cancelButton = UiTheme.secondaryButton(t("ביטול"));
 
     public ChangePasswordPanel() {
-        super("החלפת סיסמה");
+        super(t("החלפת סיסמה"));
         addButtons(saveButton, cancelButton);
         repeatField.addActionListener(e -> saveButton.doClick());
         reset(false);
-        applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        applyComponentOrientation(UiTheme.orientation());
     }
 
     /**
@@ -42,8 +43,8 @@ public class ChangePasswordPanel extends AdminFormPanel {
         repeatField.setText("");
         hidePasswords();
         clearError();
-        setSubtitle((forced ? "בכניסה הראשונה צריך להחליף את הסיסמה הראשונית. " : "") + AdminAccount.PASSWORD_RULE);
-        cancelButton.setText(forced ? "חזרה לתפריט" : "ביטול");
+        setSubtitle((forced ? t("בכניסה הראשונה צריך להחליף את הסיסמה הראשונית.") + " " : "") + t(AdminAccount.PASSWORD_RULE));
+        cancelButton.setText(forced ? t("חזרה לתפריט") : t("ביטול"));
         currentField.requestFocusInWindow();
     }
 

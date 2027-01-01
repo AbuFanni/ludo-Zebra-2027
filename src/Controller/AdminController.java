@@ -1,5 +1,7 @@
 package Controller;
 
+import static Model.Texts.t;
+
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
@@ -154,7 +156,7 @@ public class AdminController {
         char[] password = loginView.getPassword();
         try {
             if (user.isEmpty() || password.length == 0) {
-                loginView.showError(MSG_EMPTY);
+                loginView.showError(t(MSG_EMPTY));
                 return;
             }
             AdminAccount.LoginResult result = auth.login(user, new String(password));
@@ -164,7 +166,7 @@ public class AdminController {
                 if (auth.isBlocked()) {
                     showBlock();
                 } else {
-                    loginView.showError(MSG_WRONG);
+                    loginView.showError(t(MSG_WRONG));
                 }
             } else if (auth.mustChangePassword()) {
                 loginView.reset();
@@ -197,7 +199,7 @@ public class AdminController {
     void tickBlock() {
         int left = auth.blockedSecondsLeft();
         if (left > 0) {
-            loginView.showError(MSG_BLOCKED + left + MSG_SECONDS);
+            loginView.showError(t(MSG_BLOCKED) + left + t(MSG_SECONDS));
             return;
         }
         blockTimer.stop();
@@ -235,11 +237,11 @@ public class AdminController {
         char[] repeat = passwordView.getRepeat();
         try {
             if (current.length == 0 || next.length == 0 || repeat.length == 0) {
-                passwordView.showError(MSG_FILL_ALL);
+                passwordView.showError(t(MSG_FILL_ALL));
                 return;
             }
             if (!Arrays.equals(next, repeat)) {
-                passwordView.showError(MSG_NOT_SAME);
+                passwordView.showError(t(MSG_NOT_SAME));
                 return;
             }
             switch (auth.changePassword(new String(current), new String(next))) {
@@ -248,13 +250,13 @@ public class AdminController {
                     showWizard();
                     break;
                 case WRONG_CURRENT:
-                    passwordView.showError(MSG_WRONG_CURRENT);
+                    passwordView.showError(t(MSG_WRONG_CURRENT));
                     break;
                 case TOO_WEAK:
-                    passwordView.showError(AdminAccount.PASSWORD_RULE);
+                    passwordView.showError(t(AdminAccount.PASSWORD_RULE));
                     break;
                 case SAME_AS_CURRENT:
-                    passwordView.showError(MSG_SAME);
+                    passwordView.showError(t(MSG_SAME));
                     break;
                 default:
                     open();
@@ -263,7 +265,7 @@ public class AdminController {
         } catch (AdminFileException e) {
             passwordView.showError(e.getMessage());
         } catch (IOException e) {
-            passwordView.showError(MSG_NOT_SAVED);
+            passwordView.showError(t(MSG_NOT_SAVED));
         } finally {
             Arrays.fill(current, '\0');
             Arrays.fill(next, '\0');
@@ -293,7 +295,7 @@ public class AdminController {
         try {
             wizardView.showQuestions(bank.load());
         } catch (QuestionFileException e) {
-            wizardView.showError("לא הצלחנו לקרוא את " + questions.getFile().getName() + ": " + e.getMessage());
+            wizardView.showError(t("לא הצלחנו לקרוא את {0}: {1}", questions.getFile().getName(), e.getMessage()));
         }
         showCard.accept(MainFrame.QUESTIONS);
     }
@@ -325,7 +327,7 @@ public class AdminController {
         }
         Question chosen = wizardView.getSelectedQuestion();
         if (chosen == null) {
-            wizardView.showRefusal(MSG_CHOOSE_ROW);
+            wizardView.showRefusal(t(MSG_CHOOSE_ROW));
             return;
         }
         formView.showEdit(chosen);
@@ -350,12 +352,12 @@ public class AdminController {
                             formView.getAnswers(), formView.getCorrectIndex());
             wizardView.refresh(bank.getAll());
             wizardView.select(saved.getId());
-            wizardView.showMessage(isNew ? MSG_ADDED : MSG_EDITED);
+            wizardView.showMessage(isNew ? t(MSG_ADDED) : t(MSG_EDITED));
             showCard.accept(MainFrame.QUESTIONS);
         } catch (IllegalArgumentException e) {
             formView.showError(e.getMessage());
         } catch (IOException e) {
-            formView.showError(MSG_BANK_NOT_SAVED);
+            formView.showError(t(MSG_BANK_NOT_SAVED));
         }
     }
 
@@ -367,7 +369,7 @@ public class AdminController {
         }
         Question chosen = wizardView.getSelectedQuestion();
         if (chosen == null) {
-            wizardView.showRefusal(MSG_CHOOSE_ROW);
+            wizardView.showRefusal(t(MSG_CHOOSE_ROW));
             return;
         }
         try {
@@ -383,11 +385,11 @@ public class AdminController {
         try {
             bank.delete(chosen.getId());
             wizardView.refresh(bank.getAll());
-            wizardView.showMessage(MSG_DELETED);
+            wizardView.showMessage(t(MSG_DELETED));
         } catch (IllegalArgumentException e) {
             wizardView.showRefusal(e.getMessage());
         } catch (IOException e) {
-            wizardView.showRefusal(MSG_BANK_NOT_SAVED);
+            wizardView.showRefusal(t(MSG_BANK_NOT_SAVED));
         }
     }
 
@@ -425,7 +427,7 @@ public class AdminController {
             Map<Integer, QuestionStat> stats = questions.loadStats();
             statsView.showStats(all, stats);
         } catch (QuestionFileException e) {
-            statsView.showError("לא הצלחנו לקרוא את " + questions.getFile().getName() + ": " + e.getMessage());
+            statsView.showError(t("לא הצלחנו לקרוא את {0}: {1}", questions.getFile().getName(), e.getMessage()));
         }
         showCard.accept(MainFrame.QUESTION_STATS);
     }
@@ -442,9 +444,9 @@ public class AdminController {
         try {
             questions.resetStats();
             statsView.showStats(bank.load(), questions.loadStats());
-            statsView.showMessage(MSG_STATS_RESET);
+            statsView.showMessage(t(MSG_STATS_RESET));
         } catch (IOException e) { // also a QuestionFileException, which is an IOException
-            statsView.showRefusal(MSG_STATS_NOT_RESET);
+            statsView.showRefusal(t(MSG_STATS_NOT_RESET));
         }
     }
 }

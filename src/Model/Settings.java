@@ -28,6 +28,8 @@ public final class Settings {
     private String song;
     private boolean fastPawns;
     private boolean animations;
+    /** Not one of the values of {@link #reset()}: the page stays in the language the player reads. */
+    private Language language = Language.HEBREW;
 
     /** @param file where the settings are kept; null to keep them only until the game is closed */
     public Settings(File file) {
@@ -61,6 +63,7 @@ public final class Settings {
         song = p.getProperty("song", "");
         fastPawns = "true".equals(p.getProperty("fastPawns"));
         animations = !"false".equals(p.getProperty("animations"));
+        language = Language.of(p.getProperty("language"));
     }
 
     private static int volume(String text) {
@@ -83,6 +86,7 @@ public final class Settings {
         p.setProperty("song", song);
         p.setProperty("fastPawns", String.valueOf(fastPawns));
         p.setProperty("animations", String.valueOf(animations));
+        p.setProperty("language", language.getCode());
         Path target = file.toPath().toAbsolutePath();
         Path temp = target.resolveSibling(file.getName() + ".tmp");
         try (Writer out = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
@@ -132,5 +136,13 @@ public final class Settings {
 
     public void setAnimations(boolean animations) {
         this.animations = animations;
+    }
+
+    public Language getLanguage() {
+        return language;
+    }
+
+    public void setLanguage(Language language) {
+        this.language = language;
     }
 }

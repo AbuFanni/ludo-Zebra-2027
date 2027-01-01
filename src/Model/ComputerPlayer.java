@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -61,7 +63,7 @@ public final class ComputerPlayer {
     public static List<String> names(int computers) {
         List<String> names = new ArrayList<String>();
         for (int i = 1; i <= computers; i++) {
-            names.add(computers == 1 ? NAME : "מחשב " + i);
+            names.add(computers == 1 ? t(NAME) : t("מחשב {0}", i));
         }
         return names;
     }

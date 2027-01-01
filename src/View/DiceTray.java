@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -62,7 +64,7 @@ final class DiceTray extends JButton {
         setRolloverEnabled(true);
         setBorder(BorderFactory.createEmptyBorder());
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        getAccessibleContext().setAccessibleName("הטלת קובייה");
+        getAccessibleContext().setAccessibleName(t("הטלת קובייה"));
         addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {

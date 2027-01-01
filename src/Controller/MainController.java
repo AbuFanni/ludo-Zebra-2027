@@ -1,5 +1,7 @@
 package Controller;
 
+import static Model.Texts.t;
+
 import java.awt.Dialog;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
@@ -129,6 +131,15 @@ public class MainController {
         sounds.bindSpeakers(frame.getSoundButton(), frame.getGamePanel().getSoundButton());
     }
 
+    /** @param listener runs after another language was chosen on the settings page */
+    void onLanguageChanged(Runnable listener) {
+        settingsController.onLanguageChanged(listener);
+    }
+
+    void showSettings() {
+        settingsController.open();
+    }
+
     public void showMenu() {
         roomController.leave();
         gameController.leaveRoom();
@@ -182,8 +193,8 @@ public class MainController {
         if (!gameController.hasUnsavedResult()) {
             return true;
         }
-        if (Dialogs.confirm(frame, "המשחק לא נשמר",
-                "המשחק לא נשמר בהיסטוריה. לצאת בלי לשמור?", "צא בלי לשמור", "חזרה")) {
+        if (Dialogs.confirm(frame, t("המשחק לא נשמר"),
+                t("המשחק לא נשמר בהיסטוריה. לצאת בלי לשמור?"), t("צא בלי לשמור"), t("חזרה"))) {
             gameController.discardUnsavedResult();
             return true;
         }
@@ -216,7 +227,7 @@ public class MainController {
             }
         }
         // later, so the code that waited for the closed window ends first
-        SwingUtilities.invokeLater(() -> Dialogs.info(frame, "המשחק נגמר", reason));
+        SwingUtilities.invokeLater(() -> Dialogs.info(frame, t("המשחק נגמר"), reason));
     }
 
     /**
@@ -238,20 +249,20 @@ public class MainController {
 
     private boolean confirmLeaveGame() {
         String question = gameController.endsForOthers()
-                ? "לצאת מהמשחק? הוא ייגמר גם אצל שאר השחקנים, ולא יישמר בהיסטוריה."
+                ? t("לצאת מהמשחק? הוא ייגמר גם אצל שאר השחקנים, ולא יישמר בהיסטוריה.")
                 : gameController.goesOnForOthers()
-                ? "לצאת מהמשחק? אצל שאר השחקנים המחשב ימשיך לשחק במקומך."
-                : "לצאת מהמשחק? המשחק לא יישמר בהיסטוריה.";
-        return Dialogs.confirm(frame, "יציאה מהמשחק", question, "כן, לצאת", "המשך לשחק");
+                ? t("לצאת מהמשחק? אצל שאר השחקנים המחשב ימשיך לשחק במקומך.")
+                : t("לצאת מהמשחק? המשחק לא יישמר בהיסטוריה.");
+        return Dialogs.confirm(frame, t("יציאה מהמשחק"), question, t("כן, לצאת"), t("המשך לשחק"));
     }
 
     private boolean confirmCloseDuringGame() {
         String question = gameController.endsForOthers()
-                ? "לסגור את Ludo Zebra? המשחק ייגמר גם אצל שאר השחקנים, ולא יישמר בהיסטוריה."
+                ? t("לסגור את Ludo Zebra? המשחק ייגמר גם אצל שאר השחקנים, ולא יישמר בהיסטוריה.")
                 : gameController.goesOnForOthers()
-                ? "לסגור את Ludo Zebra? אצל שאר השחקנים המחשב ימשיך לשחק במקומך."
-                : "לסגור את Ludo Zebra? המשחק הנוכחי לא יישמר בהיסטוריה.";
-        return Dialogs.confirm(frame, "סגירת התוכנה", question, "סגור", "המשך לשחק");
+                ? t("לסגור את Ludo Zebra? אצל שאר השחקנים המחשב ימשיך לשחק במקומך.")
+                : t("לסגור את Ludo Zebra? המשחק הנוכחי לא יישמר בהיסטוריה.");
+        return Dialogs.confirm(frame, t("סגירת התוכנה"), question, t("סגור"), t("המשך לשחק"));
     }
 
     /**
@@ -280,7 +291,7 @@ public class MainController {
             }
             return;
         }
-        if (Dialogs.confirm(frame, "יציאה", "לסגור את Ludo Zebra?", "סגור", "ביטול")) {
+        if (Dialogs.confirm(frame, t("יציאה"), t("לסגור את Ludo Zebra?"), t("סגור"), t("ביטול"))) {
             quit();
         }
     }

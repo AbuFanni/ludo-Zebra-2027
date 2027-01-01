@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -105,6 +107,7 @@ abstract class AdminFormPanel extends JPanel {
         setBackground(UiTheme.INK);
 
         heading.setText(title);
+        heading.setFont(UiTheme.fitting(heading, UiTheme.TITLE, COLUMN));
         fields.setLayout(stacked ? new BoxLayout(fields, BoxLayout.Y_AXIS) : new GridBagLayout());
         buttons.setLayout(stacked ? new BoxLayout(buttons, BoxLayout.Y_AXIS) : new GridLayout(1, 0, 12, 0));
         column.setOpaque(false);
@@ -222,12 +225,17 @@ abstract class AdminFormPanel extends JPanel {
             logo = 0;
             MenuCard.resize(topGap, NO_LOGO);
             height = measure();
+            // three passwords and a long text in the smallest window: a little smaller than usual
+            for (double less = -0.2; less >= -1 && height > getHeight() - credits.getPreferredSize().height; less -= 0.2) {
+                size(less);
+                height = measure();
+            }
         }
         column.setPreferredSize(new Dimension(width, logo > 0 ? Math.max(frame, height) : height));
         column.invalidate();
     }
 
-    /** Sets the sizes of the rows, the buttons and the spaces; grow is 0 for the smallest and 1 for the largest. */
+    /** Sets the sizes of the rows, the buttons and the spaces; grow is 0 for small and 1 for the largest, and less than 0 only in a window that is too low. */
     private void size(double grow) {
         MenuCard.resize(headingGap, 10 + 4 * grow);
         MenuCard.resize(stripeGap, 16 + 4 * grow);
@@ -279,6 +287,7 @@ abstract class AdminFormPanel extends JPanel {
     /** Replaces the title of the form. */
     protected final void setHeading(String text) {
         heading.setText(text);
+        heading.setFont(UiTheme.fitting(heading, UiTheme.TITLE, COLUMN));
         repaint();
     }
 
@@ -340,9 +349,9 @@ abstract class AdminFormPanel extends JPanel {
         return field;
     }
 
-    /** Puts a part of a short form on the side where the Hebrew text starts. */
+    /** Puts a part of a short form on the side where the text starts. */
     private static JComponent start(JComponent c) {
-        c.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        c.setAlignmentX(UiTheme.startAlignment());
         return c;
     }
 
@@ -356,8 +365,8 @@ abstract class AdminFormPanel extends JPanel {
         hiddenChar = field.getEchoChar();
         JButton show = FormStyle.eye(field);
         // the eye has no text on the screen; the word is what a screen reader says
-        show.setText(SHOW);
-        show.setToolTipText(SHOW);
+        show.setText(t(SHOW));
+        show.setToolTipText(t(SHOW));
         show.addActionListener(e -> {
             boolean shown = !isShown(field);
             if (field == passwordFields.get(0)) {
@@ -387,8 +396,8 @@ abstract class AdminFormPanel extends JPanel {
 
     private void setShown(JPasswordField field, JButton button, boolean shown) {
         field.setEchoChar(shown ? (char) 0 : hiddenChar);
-        button.setText(shown ? HIDE : SHOW);
-        button.setToolTipText(shown ? HIDE : SHOW);
+        button.setText(t(shown ? HIDE : SHOW));
+        button.setToolTipText(t(shown ? HIDE : SHOW));
         button.repaint();
     }
 
