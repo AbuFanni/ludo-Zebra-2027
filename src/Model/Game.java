@@ -131,6 +131,24 @@ public class Game {
         return players.get(current);
     }
 
+    /**
+     * The player who has to do something now. Usually the player whose turn it is, but a piece that a
+     * surprise sent back can start a question or a surprise of its owner in the turn of another player
+     * (FR-27).
+     */
+    public Player getPlayerToAct() {
+        Pawn pawn = null;
+        if (phase == GamePhase.MOVE && !legalMoves.isEmpty()) {
+            pawn = legalMoves.get(0).getPawn();
+        } else if (phase == GamePhase.QUESTION) {
+            pawn = questionPawn;
+        } else if (phase == GamePhase.SURPRISE) {
+            pawn = surprises.getSurprisePawn();
+        }
+        // there is no pawn before a roll, and while a move, an answer or a surprise is being reported
+        return pawn == null ? getCurrentPlayer() : pawn.getOwner();
+    }
+
     public GamePhase getPhase() {
         return phase;
     }

@@ -293,6 +293,11 @@ public class GameScreenPanel extends JPanel {
         whenDiceLand(() -> tray.setEnabled(enabled));
     }
 
+    /** @return true while the dice roll, or while their result waits to be shown */
+    public boolean isBusy() {
+        return busy;
+    }
+
     public BoardPanel getBoardPanel() {
         return boardPanel;
     }
