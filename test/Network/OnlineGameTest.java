@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.function.Predicate;
@@ -169,6 +170,127 @@ class OnlineGameTest {
                 leave();
             }
         }
+    }
+
+    /** The Wi-Fi of this computer is gone: its connection ends, and nobody said goodbye. */
+    private static void cut(Computer guest) throws Exception {
+        Computer.run(() -> guest.room.connections.get(0).close());
+    }
+
+    /** The program ends without a goodbye, and does not try to come back. */
+    private static void crash(Computer guest) throws Exception {
+        Computer.run(() -> {
+            guest.room.waitMillis = -1;
+            guest.room.connections.get(0).close();
+        });
+    }
+
+    private void shortWaiting(int waitMillis) throws Exception {
+        for (Computer c : all) {
+            Computer.run(() -> {
+                c.room.waitMillis = waitMillis;
+                c.room.againMillis = 40;
+            });
+        }
+    }
+
+    /** Who came back saw only the end of the game, and it has to be the same end. */
+    private static void assertSameEnd(Computer host, Computer other) {
+        int from = host.boards.size() - other.boards.size();
+        assertTrue(from >= 0, other.name);
+        assertEquals(host.boards.subList(from, host.boards.size()), other.boards, other.name + " sees the same game as the host");
+    }
+
+    @Test
+    @DisplayName("JU-W98: a guest loses the connection: the game stops for everybody, and goes on the same for all when the guest is back")
+    void comesBack() throws Exception {
+        for (int i = 0; i < 6; i++) {
+            all = Computer.game(Difficulty.values()[i % 3], 3);
+            shortWaiting(20_000);
+            int moment = 10 + 25 * i;
+            Random random = new Random(i);
+            play(random, c -> c.boards.size() >= moment || over(c));
+            Computer guest = all.get(1 + i % 2);
+            OnlineGame before = guest.online;
+            cut(guest);
+            Computer.await(() -> {
+                all.forEach(c -> c.step(random));
+                return all.stream().anyMatch(c -> !c.online.getLost().isEmpty());
+            });
+            play(random, c -> guest.online != before && c.online.getLost().isEmpty() || over(c));
+            play(random, OnlineGameTest::over);
+            assertTrue(guest.online != before, "it is the game that was built again");
+            assertEquals(0, guest.online.getGame().getPlayers().stream().filter(Player::isComputer).count());
+            for (Computer c : all) {
+                assertSameEnd(all.get(0), c);
+            }
+            leave();
+        }
+    }
+
+    @Test
+    @DisplayName("JU-W99: after the time is over the computer plays on, and with the code and the same name the player gets the seat back")
+    void comesBackLater() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            all = Computer.game(Difficulty.values()[i % 3], 2 + i % 2);
+            shortWaiting(120);
+            Random random = new Random(i);
+            play(random, c -> c.boards.size() >= 20);
+            String code = all.get(0).code();
+            Computer gone = all.remove(1);
+            crash(gone);
+            Player seat = all.get(0).online.getGame().getPlayers().get(1);
+            play(random, c -> c.online.getGame().getPlayers().get(1).isComputer());
+            int moment = all.get(0).boards.size() + 30;
+            play(random, c -> c.boards.size() >= moment || over(c));
+
+            Computer stranger = new Computer("Gil", 3).join(code);
+            Computer.await(() -> stranger.reason != null);
+            assertEquals("המשחק כבר התחיל.", stranger.reason);
+            Computer again = new Computer("guest1", 3).join(code); // the name, and not the colour, says who it is
+            Computer.await(() -> {
+                all.forEach(c -> c.step(random));
+                return again.online != null || again.reason != null;
+            });
+            assertNull(again.reason);
+            all.add(again);
+            play(random, c -> !seat.isComputer() || over(c));
+            play(random, OnlineGameTest::over);
+            assertEquals("Guest1", again.online.getMe().getName());
+            assertEquals(gone.colour, again.online.getMe().getColor());
+            for (Computer c : all) {
+                assertSameEnd(all.get(0), c);
+            }
+            leave();
+            Computer.run(gone.room::close);
+        }
+    }
+
+    @Test
+    @DisplayName("JU-W100: nobody plays while the game waits; the host can stop waiting, and the computer plays on at once")
+    void hostDoesNotWait() throws Exception {
+        all = Computer.game(Difficulty.MEDIUM, 3);
+        shortWaiting(60_000);
+        Random random = new Random(5);
+        play(random, c -> c.boards.size() >= 25);
+        crash(all.remove(2));
+        Computer.await(() -> { // what was done before is still shown
+            all.forEach(c -> c.step(random));
+            return all.stream().allMatch(c -> c.online.getLost().size() == 1)
+                    && all.get(0).boards.size() == all.get(1).boards.size();
+        });
+        List<Integer> events = Computer.swing(() -> Arrays.asList(all.get(0).boards.size(), all.get(1).boards.size()));
+        for (int i = 0; i < 60; i++) {
+            for (Computer c : all) {
+                assertTrue(!Computer.swing(() -> c.online.isMyTurn() || c.online.playsForComputers()), c.name);
+                Computer.run(() -> c.step(random));
+            }
+        }
+        assertEquals(events, Arrays.asList(all.get(0).boards.size(), all.get(1).boards.size()), "the game stands still");
+        Computer.run(all.get(0).room::playOn);
+        play(random, OnlineGameTest::over);
+        assertEquals(all.get(0).boards, all.get(1).boards);
+        assertTrue(all.get(0).online.getGame().getPlayers().get(2).isComputer());
     }
 
     @Test

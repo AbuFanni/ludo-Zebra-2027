@@ -8,7 +8,13 @@ import java.net.ServerSocket;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.swing.Timer;
 
 import Model.Difficulty;
 import Model.PlayerColor;
@@ -28,6 +34,15 @@ public final class Host extends Room {
     private final List<Question> questions;
     private final ServerSocket door;
     private final RoomCode code;
+    /** The start of the game and everything that happened since then, for a player who comes back. */
+    private long seed;
+    private int computers;
+    private final List<String[]> history = new ArrayList<String[]>();
+    /** The seats without a connection, and for the ones that the game waits for, when it stops waiting. */
+    private final Set<Integer> absent = new HashSet<Integer>();
+    private final Map<Integer, Timer> waiting = new HashMap<Integer, Timer>();
+    /** Who is at the door to come back, by seat, until nothing moves on the screen of the host. */
+    private final Map<Integer, Connection> returning = new HashMap<Integer, Connection>();
 
     /**
      * Opens a room in the Wi-Fi network of this computer.
@@ -56,9 +71,9 @@ public final class Host extends Room {
         }
         door = new ServerSocket(0, 10, address); // port 0: the system finds a free one
         code = new RoomCode(address, door.getLocalPort());
-        Thread waiting = new Thread(this::waitForGuests, "wifi-door");
-        waiting.setDaemon(true);
-        waiting.start();
+        Thread waitingAtDoor = new Thread(this::waitForGuests, "wifi-door");
+        waitingAtDoor.setDaemon(true);
+        waitingAtDoor.start();
     }
 
     /**
@@ -94,7 +109,12 @@ public final class Host extends Room {
         int seat = connections.indexOf(from) + 1;
         if (seat == 0) {
             join(from, words);
-        } else if (online != null && words[0].equals(String.valueOf(seat))) {
+        } else if (online != null && words[0].equals(String.valueOf(seat)) && !words[1].equals(OnlineGame.LOST)
+                && !words[1].equals(OnlineGame.BACK)) {
+            if (words[1].equals(OnlineGame.LEFT)) {
+                absent.add(seat); // said goodbye, so nobody waits
+            }
+            history.add(words);
             for (Connection guest : connections) {
                 if (guest != from) {
                     guest.send(words);
@@ -113,7 +133,7 @@ public final class Host extends Room {
         } else if (!words[2].equals(code.getDigits())) {
             from.send("NO", "הקוד לא נכון.");
         } else if (online != null) {
-            from.send("NO", "המשחק כבר התחיל.");
+            comeBack(from, words[3]);
         } else if (names.size() == players) {
             from.send("NO", "החדר מלא.");
         } else {
@@ -166,7 +186,6 @@ public final class Host extends Room {
 
     /** Everybody gets the questions, the seed, the seat of the player, how many computers there are, and who plays. */
     private void startGame(int computers) {
-        closeDoor();
         int people = names.size();
         for (PlayerColor free : PlayerColor.values()) {
             if (names.size() < people + computers && !colours.contains(free)) {
@@ -174,21 +193,105 @@ public final class Host extends Room {
                 colours.add(free);
             }
         }
+        this.computers = computers;
+        seed = new SecureRandom().nextLong();
+        for (int seat = 1; seat < people; seat++) {
+            sendGame(connections.get(seat - 1), seat, 0);
+        }
+        start(level, questions, seed, 0, computers, 0, Collections.<String[]>emptyList());
+    }
+
+    /** What a player needs to build the same game, and for who comes back everything that happened in it. */
+    private void sendGame(Connection to, int seat, long elapsed) {
         for (Question q : questions) {
             List<String> a = q.getAnswers();
-            send("QUESTION", q.getLevel().name(), q.getText(), a.get(0), a.get(1), a.get(2), a.get(3),
+            to.send("QUESTION", q.getLevel().name(), q.getText(), a.get(0), a.get(1), a.get(2), a.get(3),
                     String.valueOf(q.getCorrectIndex()));
         }
-        long seed = new SecureRandom().nextLong();
-        for (int seat = 1; seat < people; seat++) {
-            connections.get(seat - 1).send(withPlayers("START", level.name(), String.valueOf(seed), String.valueOf(seat),
-                    String.valueOf(computers)));
+        to.send(withPlayers("START", level.name(), String.valueOf(seed), String.valueOf(seat), String.valueOf(computers),
+                String.valueOf(elapsed), String.valueOf(history.size())));
+        for (String[] words : history) {
+            to.send(words);
         }
-        start(level, questions, seed, 0, computers);
+    }
+
+    // ------------------------------------------------------------ who loses the connection, and comes back
+
+    /** In the game every message of the host is also written down. */
+    @Override
+    void send(String... words) {
+        if (online != null) {
+            history.add(words);
+        }
+        super.send(words);
+    }
+
+    private void tell(int seat, String what) {
+        String[] words = {String.valueOf(seat), what};
+        send(words);
+        online.arrived(words);
+    }
+
+    /** Who lost the connection or left gets the seat back with the code and the same name. Nobody else gets in. */
+    private void comeBack(Connection from, String name) {
+        for (int seat : absent) {
+            if (names.get(seat).equalsIgnoreCase(name) && !returning.containsKey(seat) && !online.getGame().isOver()) {
+                returning.put(seat, from);
+                online.arrived(new String[]{String.valueOf(seat), OnlineGame.BACK});
+                return;
+            }
+        }
+        from.send("NO", "המשחק כבר התחיל.");
+    }
+
+    @Override
+    boolean letBack(int seat) {
+        Connection to = returning.remove(seat);
+        if (to == null) {
+            return false;
+        }
+        stopTimer(seat);
+        absent.remove(seat);
+        sendGame(to, seat, online.getGame().getElapsedMillis());
+        connections.set(seat - 1, to);
+        send(String.valueOf(seat), OnlineGame.BACK);
+        return true;
+    }
+
+    /** Nobody waits for a program that does what is not allowed. */
+    @Override
+    void refuse(Connection from) {
+        int seat = connections.indexOf(from) + 1;
+        if (online != null && seat > 0 && absent.add(seat)) {
+            tell(seat, OnlineGame.LEFT);
+        }
+        super.refuse(from);
+    }
+
+    private boolean stopTimer(int seat) {
+        Timer timer = waiting.remove(seat);
+        if (timer != null) {
+            timer.stop();
+        }
+        return timer != null;
+    }
+
+    @Override
+    public void playOn() {
+        for (int seat : new ArrayList<Integer>(waiting.keySet())) {
+            stopWaiting(seat);
+        }
+    }
+
+    private void stopWaiting(int seat) {
+        if (stopTimer(seat)) {
+            tell(seat, OnlineGame.LEFT);
+        }
     }
 
     @Override
     void gone(Connection who) {
+        returning.values().remove(who);
         int seat = connections.indexOf(who) + 1;
         if (seat == 0) {
             return; // it was never let in
@@ -199,14 +302,29 @@ public final class Host extends Room {
             colours.remove(seat);
             tellWhoIsHere();
         } else {
-            String[] left = {String.valueOf(seat), OnlineGame.LEFT};
-            send(left);
-            online.arrived(left);
+            if (!absent.add(seat)) {
+                return; // it said goodbye
+            }
+            if (online.getGame().isOver() || online.getGame().getPlayers().get(seat).getPlace() > 0) {
+                tell(seat, OnlineGame.LEFT); // nobody waits for who already finished
+                return;
+            }
+            tell(seat, OnlineGame.LOST);
+            Timer timer = new Timer(waitMillis, e -> stopWaiting(seat));
+            timer.setRepeats(false);
+            timer.start();
+            waiting.put(seat, timer);
         }
     }
 
     @Override
     public void close() {
+        for (Timer timer : waiting.values()) {
+            timer.stop();
+        }
+        if (online != null && !isClosed()) {
+            send("0", OnlineGame.LEFT); // goodbye: the others do not try to come back
+        }
         super.close();
         closeDoor();
     }

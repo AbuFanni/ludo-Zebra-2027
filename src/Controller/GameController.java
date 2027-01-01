@@ -47,6 +47,7 @@ import Network.Room;
 import View.Dialogs;
 import View.GameScreenPanel;
 import View.MainFrame;
+import View.PauseWindow;
 import View.QuestionDialog;
 import View.SurpriseDialog;
 
@@ -93,6 +94,10 @@ public class GameController implements GameListener {
     private final Timer others = new Timer(OTHERS_MILLIS, e -> showOthers());
     /** Who left the game over Wi-Fi, so the computer plays in their place. */
     private final Set<Player> gone = new HashSet<Player>();
+    /** The window over the game while it waits for a player who lost the connection, or null. */
+    private PauseWindow pause;
+    /** true while the computer answers a question: then nobody gets the seat back in the middle. */
+    private boolean computerAnswers;
     private boolean asking;
     /** הודעת סיום המשחק, אם המשחק נגמר בזמן שחלון שאלה פתוח; מוצגת אחרי שהוא נסגר. */
     private Runnable gameOverAfterQuestion;
@@ -197,7 +202,7 @@ public class GameController implements GameListener {
         if (level.getMultiplierFaces() > 0) {
             view.appendLog("מספר הצעדים: קוביית הצעדים כפול המקדם (" + multiplierName() + " פחות 1).");
         }
-        offerRoll(ROLL_HINT);
+        resume();
         updateClock();
         clock.start();
     }
@@ -215,6 +220,7 @@ public class GameController implements GameListener {
         online = null;
         computer = null;
         gone.clear();
+        closePause();
     }
 
     // ------------------------------------------------------------ over Wi-Fi (bonus, Exercise 7)
@@ -247,31 +253,74 @@ public class GameController implements GameListener {
 
     /**
      * Shows the next thing that another player did, when nothing else happens on the screen. That somebody
-     * left does not wait for an open window: the answer would not count any more.
+     * left, or is back, does not wait for an open window.
      */
     private void showOthers() {
         if (online != null && !view.isBusy() && !isPawnMoving()
-                && (online.isLeavingNext() || !asking && !isWindowOpen())) {
-            online.showNext(this::animate, this::playsForWhoLeft);
+                && (online.isNewsNext() ? !computerAnswers : !asking && !isWindowOpen())) {
+            online.showNext(this::animate, this::heard);
         }
     }
 
-    /** A player left the game over Wi-Fi. If this player did not finish yet, the computer plays on. */
-    private void playsForWhoLeft(Player who) {
-        if (who.isComputer()) {
+    /** Something happened to a player of the game over Wi-Fi: lost the connection, came back, or left. */
+    private void heard(Player who, OnlineGame.News what) {
+        closePause();
+        if (what == OnlineGame.News.BACK) {
+            gone.remove(who);
+            view.appendLog(who.getName() + " חזר למשחק.");
+        } else if (who.isComputer()) {
             gone.add(who);
             view.appendLog(who.getName() + " יצא מהמשחק או התנתק. מעכשיו המחשב משחק במקומו.");
         }
-        if (game.getPlayerToAct() == who) {
-            showHint("");
+        if (online.getLost().isEmpty()) {
+            resume();
+        } else {
+            pause();
         }
+    }
+
+    /** The game stops for everybody. Who opened the room can go on without waiting. */
+    private void pause() {
+        StringBuilder names = new StringBuilder();
+        boolean me = false;
+        for (Player p : online.getLost()) {
+            names.append(names.length() == 0 ? "" : ", ").append(p.getName());
+            me |= p.getTurnOrder() == 0; // the connection to the host was lost, so it is this computer that tries to come back
+        }
+        view.setRollEnabled(false);
+        view.setHint("המשחק בהפסקה");
+        String title = me ? "החיבור לחדר נותק" : "מחכים ל-" + names;
+        String text = me ? "מנסים להתחבר שוב. כשזה יצליח, המשחק ימשיך מאותו מקום."
+                : online.isHost() ? "החיבור נותק. אם הזמן נגמר, המחשב ימשיך לשחק." : "החיבור נותק. מי שפתח את החדר יכול להמשיך בלי לחכות.";
+        final Room waitingRoom = room;
+        pause = new PauseWindow(frame, title, text, Room.WAIT_SECONDS,
+                me ? "לא לחכות" : online.isHost() ? "להמשיך עם המחשב" : null, waitingRoom::playOn);
+    }
+
+    private void closePause() {
+        if (pause != null) {
+            pause.close();
+            pause = null;
+        }
+    }
+
+    /** Whoever has to act can act: at the start of a game, and after a pause. */
+    private void resume() {
+        GamePhase phase = game.getPhase();
+        view.setRollEnabled(phase == GamePhase.ROLL && isMyTurn());
+        showHint(phase == GamePhase.ROLL ? ROLL_HINT : phase == GamePhase.MOVE ? "בחרו כלי מסומן"
+                : phase == GamePhase.QUESTION ? "ענו על השאלה" : "הפתעה!");
+        if ((phase == GamePhase.QUESTION || phase == GamePhase.SURPRISE) && !asking) {
+            SwingUtilities.invokeLater(this::askPendingQuestions);
+        }
+        view.getBoardPanel().repaint();
         wakeComputer();
     }
 
     /** @return true while a window waits for the player, such as "leave the game?"; the others wait too */
     private boolean isWindowOpen() {
         for (Window w : frame.getOwnedWindows()) {
-            if (w instanceof Dialog && w.isVisible()) {
+            if (w instanceof Dialog && w.isVisible() && (pause == null || !pause.is(w))) {
                 return true;
             }
         }
@@ -368,6 +417,7 @@ public class GameController implements GameListener {
             return;
         }
         asking = true;
+        computerAnswers = true;
         try {
             sounds.questionOpens();
             QuestionDialog.watch(frame, question, current.getQuestionPawn().getOwner(), answer, current::answer,
@@ -380,6 +430,7 @@ public class GameController implements GameListener {
             }
         } finally {
             asking = false;
+            computerAnswers = false;
         }
         showGameOverAfterQuestion();
     }

@@ -74,14 +74,18 @@ sequenceDiagram
 
 ## When a player leaves
 
-- **A guest left, or was not heard for 20 seconds:** the computer plays on for this player. Only the program of the
+- **A guest lost the connection, or was not heard for 20 seconds (`LOST`):** the game stops for everybody and waits for one minute.
+  The program of the guest tries to come back alone; if it was closed, the same code and the same name also work.
+  The host sends the seed and everything that happened (`history`), the guest does it all at once (`catchUp`), and the
+  game goes on (`BACK`). The host can also decide not to wait.
+- **The minute is over, or a guest left (`LEFT`):** the computer plays on for this player. Only the program of the
   host chooses (`playsForComputers()`), and it sends the moves with the seat of who left, like all the others. On
   the other computers nothing changes, and the list of moves says what happened.
 - **The host left:** everybody is connected through the host, so a game with two or more other people ends with a
   message. If only one person is left, this person goes on alone against the computer.
 - The answers of the computer are not counted in the statistics of the questions.
-- Nobody can come back to a game. A connection that is silent for less than 20 seconds is not a problem: the game
-  waits and goes on.
+- Somebody else with the code of a game that already started is refused. A connection that is silent for less than
+  20 seconds is not a problem: nobody notices it.
 
 ## Good to know
 
