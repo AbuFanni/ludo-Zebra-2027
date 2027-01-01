@@ -35,6 +35,8 @@ public class MainFrame extends JFrame {
     public static final String ADMIN_LOGIN = "adminLogin";
     public static final String ADMIN_PASSWORD = "adminPassword";
     public static final String ADMIN_QUESTION = "adminQuestion";
+    /** בונוס, מטלה 7: סטטיסטיקת השאלות של המנהל. */
+    public static final String QUESTION_STATS = "questionStats";
     public static final String GAME_OVER = "gameOver";
 
     private final CardLayout cards = new CardLayout();
@@ -50,6 +52,7 @@ public class MainFrame extends JFrame {
     private final ChangePasswordPanel adminPasswordPanel = new ChangePasswordPanel();
     private final QuestionWizardPanel questionsPanel = new QuestionWizardPanel();
     private final QuestionFormPanel questionFormPanel = new QuestionFormPanel();
+    private final QuestionStatsPanel questionStatsPanel = new QuestionStatsPanel();
     /** The speaker in the corner of all the pages. The game has its own in the same place. */
     private final SoundButton soundButton = new SoundButton();
     private String currentCard = MENU;
@@ -68,6 +71,7 @@ public class MainFrame extends JFrame {
         root.add(adminLoginPanel, ADMIN_LOGIN);
         root.add(adminPasswordPanel, ADMIN_PASSWORD);
         root.add(questionFormPanel, ADMIN_QUESTION);
+        root.add(questionStatsPanel, QUESTION_STATS);
         root.add(gameOverPanel, GAME_OVER);
         setContentPane(root);
         soundButton.setFocusable(false); // the keyboard starts at the first field of the page, and not here
@@ -202,5 +206,10 @@ public class MainFrame extends JFrame {
     /** @return the password change screen of the admin (FR-63, FR-64) */
     public ChangePasswordPanel getAdminPasswordPanel() {
         return adminPasswordPanel;
+    }
+
+    /** @return מסך הסטטיסטיקה של השאלות (בונוס, מטלה 7) */
+    public QuestionStatsPanel getQuestionStatsPanel() {
+        return questionStatsPanel;
     }
 }

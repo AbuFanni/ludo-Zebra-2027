@@ -53,6 +53,7 @@ public class QuestionWizardPanel extends WideCardPanel {
     private final JButton addButton = UiTheme.primaryButton("הוספה");
     private final JButton editButton = UiTheme.secondaryButton("עריכה");
     private final JButton deleteButton = UiTheme.secondaryButton("מחיקה");
+    private final JButton statsButton = UiTheme.secondaryButton("סטטיסטיקה");
     private final JButton passwordButton = UiTheme.secondaryButton("החלפת סיסמה");
     private final JButton exitButton = UiTheme.secondaryButton("יציאה מהאשף");
 
@@ -107,9 +108,9 @@ public class QuestionWizardPanel extends WideCardPanel {
             b.setPreferredSize(new Dimension(116, 46));
             changes.add(b);
         }
-        JPanel account = new JPanel(new GridLayout(1, 2, 10, 0));
+        JPanel account = new JPanel(new GridLayout(1, 3, 10, 0));
         account.setOpaque(false);
-        for (JButton b : new JButton[]{passwordButton, exitButton}) {
+        for (JButton b : new JButton[]{statsButton, passwordButton, exitButton}) {
             b.setPreferredSize(new Dimension(160, 46));
             account.add(b);
         }
@@ -277,6 +278,11 @@ public class QuestionWizardPanel extends WideCardPanel {
 
     public JButton getDeleteButton() {
         return deleteButton;
+    }
+
+    /** @return the button to the statistics of the answers (bonus, Exercise 7, Nour) */
+    public JButton getStatsButton() {
+        return statsButton;
     }
 
     public JButton getPasswordButton() {
