@@ -34,6 +34,7 @@ final class Connection {
         this.socket = socket;
         this.room = room;
         socket.setSoTimeout(SILENCE_MILLIS);
+        socket.setTcpNoDelay(true); // the messages are short: each one goes out at once, and does not wait for the next
         out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
         Thread reader = new Thread(this::read, "wifi-messages");
         reader.setDaemon(true);
