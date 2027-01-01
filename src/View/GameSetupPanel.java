@@ -48,8 +48,10 @@ public class GameSetupPanel extends WideCardPanel {
     private static final PlayerColor[] DEFAULT_COLORS = {
             PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE
     };
-    /** Width of the form in the card. */
-    static final int FORM_WIDTH = 700;
+    /** Width of the form in the card. The letters on Windows are wider than on a Mac: there it needs 731. */
+    static final int FORM_WIDTH = 740;
+    /** A name field gets narrower than this only in a form that is much too small. */
+    private static final int NAME_MIN = 120;
     /** From this height of the screen the form has its larger sizes. */
     private static final int ROOMY_FROM = 770;
     /** The labels on the side of the form. */
@@ -134,7 +136,7 @@ public class GameSetupPanel extends WideCardPanel {
 
         for (int i = 0; i < 4; i++) {
             JLabel playerLabel = UiTheme.label("שחקן " + (i + 1), SIDE_LABEL, UiTheme.INK);
-            JTextField name = new JTextField(16);
+            JTextField name = new JTextField(); // without columns: with them it does not keep the width of fit()
             name.setFont(UiTheme.BODY);
             FormStyle.field(name);
             name.setDisabledTextColor(UiTheme.MUTED); // the name of a computer: locked, but easy to read
@@ -210,6 +212,7 @@ public class GameSetupPanel extends WideCardPanel {
         int error = wanted ? 18 : 15;
         for (int i = 0; i < nameFields.size(); i++) {
             size(nameFields.get(i), 200, field);
+            nameFields.get(i).setMinimumSize(new Dimension(NAME_MIN, field));
             FormStyle.height(kindRows.get(i), wanted ? 38 : 34);
             size(colorSliders.get(i), 200, field);
             size(nameErrors.get(i), 240, error);
@@ -228,8 +231,14 @@ public class GameSetupPanel extends WideCardPanel {
         rowHeight = field + 2 + error + 6;
     }
 
+    /**
+     * The smallest size is the same as the wanted one. If the letters of a computer are so wide that the form
+     * has no room, GridBagLayout gives all the parts their smallest size; then only the names get narrower.
+     */
     private static void size(Component part, int width, int height) {
-        part.setPreferredSize(new Dimension(width, height));
+        Dimension size = new Dimension(width, height);
+        part.setPreferredSize(size);
+        part.setMinimumSize(size);
         part.invalidate();
     }
 

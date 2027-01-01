@@ -72,7 +72,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `View` / `Controller` | `Sound`, `SoundPlayer`, `SoundMixer`, `SoundButton`, `SoundController`, הקבצים ב-`View/sounds`: צלילי המשחק וכפתור ההשתקה | בונוס, מטלה 7 | וסים |
 | `Model` / `Controller` | `ComputerPlayer` (הבחירות של המחשב), הרמה הקלה והבינונית (`RandomStrategy`, `SimpleStrategy`), `Game.getPlayerToAct`, והתור של המחשב ב-`GameController` | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד |
 | `Model` / `View` / `Controller` | `MoveStrategy` (תבנית Strategy: מחלקה לכל רמה), הרמה הקשה `ExpectiMaxStrategy`, אחוזי התשובות לפי רמת השאלה, "אדם" או "מחשב" בכל שורה (`GameSetupPanel`, `GameSetupValidator`), וחלון השאלה כשהמחשב עונה (`QuestionDialog.watch`) | משחק נגד המחשב: בונוס, מטלה 7 | וסים |
-| `test` | `ComputerPlayerTest` (JUnit 5, JU-M18 עד JU-M27, JU-M35 עד JU-M37, JU-W82 עד JU-W84), `ComputerGameTest` (JUnit 5, JU-M28 עד JU-M34, JU-M38 עד JU-M40, JU-W85 עד JU-W87) | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד, וסים |
+| `test` | `ComputerPlayerTest` (JUnit 5, JU-M18 עד JU-M27, JU-M35 עד JU-M37, JU-W82 עד JU-W84), `ComputerGameTest` (JUnit 5, JU-M28 עד JU-M34, JU-M38 עד JU-M40, JU-W85 עד JU-W87, JU-W89) | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד, וסים |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
 | `test` | `AdminAccountTest` (JUnit 5, JU-N01 עד JU-N12) | FR-61 עד FR-65, FR-67, NFR-13; מטלה 6 סעיף 2c | נור |
@@ -149,7 +149,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - כלל מסלול הבית: כלי שכבר נמצא במסלול הבית זז לפי קוביית הצעדים בלבד.
 - עיצוב חדש לכל המסכים: כרטיס אחד במרכז מסך כהה, מסך מלא, שגיאות בזמן ההקלדה במסך ההגדרה, ופודיום מלא
   במסך הסיום.
-- 164 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
+- 165 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
 
 ### מטלה 7 (בונוסים)
 
