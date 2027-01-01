@@ -66,6 +66,11 @@ public class Player {
         computer = true;
     }
 
+    /** The player came back to the game over Wi-Fi, and plays again. */
+    public void takeBack() {
+        computer = false;
+    }
+
     public List<Pawn> getPawns() {
         return pawns;
     }

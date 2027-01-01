@@ -142,7 +142,7 @@ class RoomTest {
         Computer.await(() -> good.online != null && host.online != null);
         Computer late = join("Late", 2, code);
         Computer.await(() -> late.reason != null);
-        assertTrue(late.reason.startsWith("לא מצאנו את החדר"), "the door is closed when the game starts");
+        assertEquals("המשחק כבר התחיל.", late.reason, "after the start only who lost the connection can come back");
     }
 
     @Test

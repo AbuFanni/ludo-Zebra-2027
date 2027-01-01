@@ -56,10 +56,10 @@ import View.MainFrame;
 import View.RoomPanel;
 
 /**
- * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R10, and
+ * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R11, and
  * JU-W88, JU-W92 and JU-W93 with the statistics of the questions and the computer that plays for who left, and
- * JU-W94 to JU-W97, JU-W102 and JU-W103 with the field of the code, a game that starts before everybody came,
- * and the form when it comes back.
+ * JU-W94 to JU-W97 and JU-W101 to JU-W103 with the field of the code, a game that starts before everybody came,
+ * the pause, and the form when it comes back.
  * Each program here is the real one, with its screens and controllers, and the connections are real. Only the
  * main windows are not shown, and the rooms are open only to this computer, so the tests need no network.
  *
@@ -684,6 +684,79 @@ class RoomPageTest {
         });
         await(() -> host.game() != null);
         swing(() -> assertFalse(host.game().getPlayers().get(2).isComputer(), "a person comes before the computer"));
+    }
+
+    private static JDialog windowOf(Program p) {
+        for (JDialog w : windows()) {
+            if (w.getOwner() == p.frame) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("JU-W101 on the real screens: a window with the time while the game waits, it closes when the guest is back, or when the host does not wait")
+    void pauseWindow() throws Exception {
+        startGame();
+        Program host = programs.get(0);
+        Program guest = programs.get(1);
+        Room room = (Room) field(guest.rooms, "room");
+        Game before = guest.game();
+        swing(() -> {
+            room.againMillis = 700;
+            room.connections.get(0).close();
+        });
+        await(() -> windowOf(host) != null && windowOf(guest) != null);
+        swing(() -> {
+            assertFalse(host.frame.getGamePanel().getRollButton().isEnabled(), "the game stands still");
+            assertNotNull(button(windowOf(host), "להמשיך עם המחשב"));
+            assertNotNull(button(windowOf(guest), "לא לחכות"));
+        });
+        await(() -> guest.game() != before && windows().isEmpty());
+        swing(() -> {
+            assertTrue(host.frame.getGamePanel().getRollButton().isEnabled(), "the host rolls, as before");
+            assertFalse(guest.frame.getGamePanel().getRollButton().isEnabled());
+            assertFalse(host.game().getPlayers().get(1).isComputer());
+            room.waitMillis = -1; // this time the guest does not come back
+            room.againMillis = 20;
+            room.connections.get(0).close();
+        });
+        await(() -> windowOf(host) != null);
+        swing(() -> ((AbstractButton) button(windowOf(host), "להמשיך עם המחשב")).doClick(0));
+        await(() -> host.game().getPlayers().get(1).isComputer() && guest.game().getPlayers().get(0).isComputer()
+                && windows().isEmpty());
+        assertTrue(Computer.swing(() -> host.frame.getGamePanel().getRollButton().isEnabled()));
+    }
+
+    @Test
+    @DisplayName("JU-R11 a question that was open when the connection was lost closes when the guest is back, so it is not answered twice")
+    void oldQuestionCloses() throws Exception {
+        startGame();
+        Program guest = programs.get(1);
+        Room room = (Room) field(guest.rooms, "room");
+        Game before = guest.game();
+        swing(() -> {
+            askQuestion(guest, 1);
+            Method ask = guest.games.getClass().getDeclaredMethod("askPendingQuestions");
+            ask.setAccessible(true);
+            SwingUtilities.invokeLater(() -> {
+                try {
+                    ask.invoke(guest.games); // waits until its window is closed
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        });
+        await(() -> windowOf(guest) != null);
+        JDialog question = Computer.swing(() -> windowOf(guest));
+        swing(() -> {
+            room.againMillis = 100;
+            room.connections.get(0).close();
+        });
+        await(() -> guest.game() != null && guest.game() != before);
+        swing(() -> assertFalse(question.isShowing(), "the window of the old game"));
+        await(() -> windows().isEmpty() && !(Boolean) field(guest.games, "asking"));
     }
 
     @Test
