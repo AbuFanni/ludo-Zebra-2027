@@ -3,6 +3,7 @@ package View;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -12,6 +13,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.sound.sampled.SourceDataLine;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -28,7 +31,8 @@ import Model.PlayerColor;
 
 /**
  * JUnit 5 tests of {@link SoundMixer} and of the squares that {@link BoardPanel} reports for the step
- * sounds (Exercise 7): JU-W24 to JU-W29, JU-W32 and JU-W33. The mixer runs without speakers, so nothing is heard.
+ * sounds (Exercise 7): JU-W24 to JU-W29, JU-W32, JU-W33 and JU-W66. The mixer runs without speakers, so nothing
+ * is heard.
  *
  * @author Waseem Abu Fanna (Zebra) – Exercise 7
  */
@@ -129,6 +133,30 @@ class SoundMixerTest {
         assertEquals(-0.8, SoundMixer.soft(-0.8));
         assertTrue(SoundMixer.soft(9) <= 1 && SoundMixer.soft(-9) >= -1);
         assertTrue(SoundMixer.soft(1.1) > SoundMixer.soft(1.0));
+    }
+
+    @Test
+    @DisplayName("JU-W66: when the speakers disappear, the sound thread tries again 10 times a second and not without a pause")
+    void speakersDisappear() throws Exception {
+        AtomicInteger blocks = new AtomicInteger();
+        SourceDataLine gone = (SourceDataLine) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {SourceDataLine.class}, (line, method, args) -> {
+                    blocks.incrementAndGet(); // the only call is write, and it returns at once: nothing was written
+                    return 0;
+                });
+        mixer.setMusic(1);
+        Thread sounds = new Thread(() -> {
+            try {
+                mixer.playOn(gone);
+            } catch (InterruptedException e) {
+                // the end of the test
+            }
+        });
+        sounds.start();
+        Thread.sleep(500);
+        sounds.interrupt();
+        sounds.join();
+        assertTrue(blocks.get() >= 1 && blocks.get() <= 6, blocks + " tries in half a second");
     }
 
     @Test

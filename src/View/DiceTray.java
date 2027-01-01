@@ -43,9 +43,9 @@ final class DiceTray extends JButton {
     private PlayerColor color = PlayerColor.RED;
     private PlayerColor colorBefore = PlayerColor.RED;
     private long colorSince;
-    private boolean two;
     private int steps = 6;
-    private int multiplier = 1;
+    /** 0 when only the step die was rolled: then it lies alone in the middle. */
+    private int multiplier;
     private transient DieArt.Throw stepsThrow;
     private transient DieArt.Throw multiplierThrow;
     private long rollStart;
@@ -83,9 +83,8 @@ final class DiceTray extends JButton {
     void start(boolean two) {
         timer.stop();
         stepsThrow = null;
-        this.two = two;
         steps = 6;
-        multiplier = 2;
+        multiplier = two ? 2 : 0;
         colorSince = 0;
         repaint();
     }
@@ -108,15 +107,16 @@ final class DiceTray extends JButton {
         timer.stop();
         stepsThrow = null;
         this.steps = steps;
-        this.multiplier = multiplier > 0 ? multiplier : this.multiplier;
+        this.multiplier = multiplier;
         repaint();
     }
 
     /** Throws the dice on the tray; every throw looks different. @param landed runs when they lie still */
     void roll(int steps, int multiplier, Runnable landed) {
         show(steps, multiplier);
+        boolean two = multiplier > 0;
         stepsThrow = new DieArt.Throw(steps, 10 + random.nextInt(two ? 75 : 160), random);
-        multiplierThrow = new DieArt.Throw(this.multiplier, 95 + random.nextInt(75), random);
+        multiplierThrow = two ? new DieArt.Throw(multiplier, 95 + random.nextInt(75), random) : null;
         this.landed = landed;
         rollStart = System.nanoTime();
         timer.start();
@@ -142,11 +142,13 @@ final class DiceTray extends JButton {
 
     @Override
     public void setEnabled(boolean enabled) {
-        if (enabled && !isEnabled()) {
-            waitingSince = System.nanoTime();
-        }
+        boolean again = enabled && !isEnabled();
         super.setEnabled(enabled);
         setCursor(Cursor.getPredefinedCursor(enabled ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        if (again) {
+            waitingSince = System.nanoTime();
+            requestFocusInWindow(); // a button that was off, or a window that was closed, can leave the keyboard nowhere
+        }
     }
 
     /** The next picture of the small movements. @param moving false when the animations are off */
@@ -200,7 +202,7 @@ final class DiceTray extends JButton {
             paintDice(g, mid, tray, rolled());
         } else {
             // dice that lie still are painted once, because they are shown many times
-            resting.draw(g, getWidth(), getHeight(), scale, Arrays.asList(steps, two ? multiplier : 0),
+            resting.draw(g, getWidth(), getHeight(), scale, Arrays.asList(steps, multiplier),
                     g2 -> paintDice(g2, mid, tray, 1));
         }
         g.setTransform(straight);
@@ -228,7 +230,7 @@ final class DiceTray extends JButton {
 
     private void paintDice(Graphics2D g, double mid, double tray, double t) {
         double unit = tray / TRAY;
-        if (!two) {
+        if (multiplier == 0) {
             paintDie(g, stepsThrow, steps, 17, mid, mid + tray * .055, unit, DieArt.Style.STEPS, t);
             return;
         }

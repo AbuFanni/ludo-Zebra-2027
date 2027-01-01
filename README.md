@@ -49,7 +49,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `View` | `MainFrame`, `MainMenuPanel`, `GameSetupPanel`, `PlaceholderPanel`, `Dialogs`, `UiTheme` | FR-01 עד FR-06 | נור |
 | `Model` / `View` / `Controller` / `test` | `Settings`, `SettingsPanel`, `VolumeSlider`, `Song`, `SettingsController`: מסך ההגדרות, `SettingsTest`, `SettingsPageTest` (JUnit 5, JU-W43 עד JU-W52) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `PageTransition`: מעבר חלק בין המסכים, `PageTransitionTest` (JUnit 5, JU-W36 עד JU-W42) | בונוס, מטלה 7 | וסים |
-| `View` / `test` | `BoardArt`, `DieArt`, `DiceTray`, `ClockFace`, `Plaque`, `MovesPanel`, `GameArt`: מסך המשחק החדש, `GameScreenTest` (JUnit 5, JU-W56 עד JU-W63) | בונוס, מטלה 7 | וסים |
+| `View` / `test` | `BoardArt`, `DieArt`, `DiceTray`, `ClockFace`, `Plaque`, `MovesPanel`, `GameArt`: מסך המשחק החדש, `GameScreenTest`, `SurpriseDiceTest` (JUnit 5, JU-W56 עד JU-W65) | בונוס, מטלה 7 | וסים |
 | `test` | `PawnPressTest`: לחיצה על כלי (JUnit 5, JU-W53 עד JU-W55) | מטלה 7 | וסים |
 | `Controller` | `Main`, `MainController`, `SetupController` | FR-01, FR-02 | נור |
 | `Model` | `Player`, `PlayerColor`, `GameSettings`, `GameSetupValidator`, `SetupValidationResult` | FR-04 עד FR-08 | נימר |
@@ -77,7 +77,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `test` | `AdminAccountTest` (JUnit 5, JU-N01 עד JU-N12) | FR-61 עד FR-65, FR-67, NFR-13; מטלה 6 סעיף 2c | נור |
 | `test` | `DiceDecoratorTest` (JUnit 5, JU-W01 עד JU-W12) | FR-15 עד FR-17, FR-20 (US-5, תבנית Decorator); מטלה 6 סעיף 2c | וסים |
 | `test` | `GameOverLayoutTest` (JUnit 5, JU-W13 עד JU-W15): הפודיום והכפתורים במסך הסיום נשארים בגודל מלא עם שורת השמירה | FR-54, FR-57 | וסים |
-| `test` | `SoundEventsTest`, `SoundMixerTest`, `SoundButtonTest` (JUnit 5, JU-W16 עד JU-W35) | צלילי המשחק: בונוס, מטלה 7 | וסים |
+| `test` | `SoundEventsTest`, `SoundMixerTest`, `SoundButtonTest` (JUnit 5, JU-W16 עד JU-W35, JU-W66) | צלילי המשחק: בונוס, מטלה 7 | וסים |
 | `test` | `HistoryQueryTest` (JUnit 5, JU-H01 עד JU-H17), `HistorySaveTest` (JUnit 5, JU-S01 עד JU-S08) | FR-57 עד FR-60, NFR-12 (US-10); מטלה 6 סעיף 2c | נימר |
 | `test` | `SystemChecksTest` (JUnit 5, JU-P01 עד JU-P05), `Perf.SystemChecks`, `system-checks.sh`, `system-checks.bat` | NFR-02, NFR-03, NFR-04 | נימר (Scrum master) |
 | — | הרצת JUnit ב-`build.sh` וב-`build.bat`, `lib/junit-platform-console-standalone-1.11.4.jar` | מטלה 6 סעיף 2c | נור |
@@ -175,7 +175,8 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 
 - נימר נעזר ב-Claude במשימות שלו באיטרציות 1 עד 3: הגדרת המשחק, הלוח, האכילה והיציאה מהטירה, סדר הנחיתה (Template Method), היסטוריית המשחקים והשמירה הבטוחה (US-10), בדיקות המערכת (NFR-02 עד NFR-04), הבדיקות והתיעוד. כל הקוד נבדק והורץ לפני המיזוג.
 - נור נעזר בכלי הבינה המלאכותית Claude של Anthropic בכתיבת החלקים שלו: מסכי הפתיחה וההגדרה, העיצוב של Zebra, ההפתעות ומסך הסיום, חשבון המנהל ובסיס הנתונים המוצפן של השאלות (US-11), הבדיקות והתיעוד. כל הקוד נבדק והורץ לפני המיזוג.
-- וסים נעזר ב-Claude במשימות שלו: קוביות המקדם (US-5), מסכי המנהל ואשף השאלות (US-11), כלל מסלול הבית, העיצוב החדש של המסכים ומסך הסיום, הערות בקוד, בדיקות וקבצי ההגשה. כל הקוד נבדק והורץ לפני המיזוג.
+- וסים נעזר ב-Claude במשימות שלו: קוביות המקדם (US-5), מסכי המנהל ואשף השאלות (US-11), כלל מסלול הבית, העיצוב החדש של המסכים ומסך הסיום, הערות בקוד, בדיקות וקבצי ההגשה,
+  ובמטלה 7: הצלילים, המעברים בין המסכים, מסך ההגדרות ומסך המשחק החדש. הכלים והמגש במסך המשחק נבנו ב-Blender. כל הקוד נבדק והורץ לפני המיזוג.
 - מוחמד נעזר ב-Claude בתנועת הכלי משבצת אחרי משבצת (US-12) ובבדיקות שלה, בסקירת ה-PRs ובבדיקות שהריץ עליהם,
   בקבצי ההגשה של איטרציה 3: הדוח, דיווח ה-SCRUM, קובץ הבדיקות וה-ZIP, ובמשחק נגד המחשב ובבדיקות שלו (מטלה 7). כל הקוד נבדק והורץ לפני המיזוג.
 - בסיס הקוד: Ludo-Griniaris-Game (רישיון MIT), ראו `NOTICE.md`.

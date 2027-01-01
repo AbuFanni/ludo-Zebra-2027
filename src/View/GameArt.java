@@ -196,19 +196,15 @@ final class GameArt {
     }
 
     /**
-     * Reads the fonts and the pieces, and paints one small board, while the menu is on the screen. So the
-     * first game opens as fast as the others.
+     * Reads the fonts and the pieces, and paints one small board. It runs in a thread of its own while the
+     * menu is on the screen, so the first game opens as fast as the others.
      */
     static void warmUp() {
-        Thread t = new Thread(() -> {
-            Board board = BoardBuilder.build(Difficulty.EASY, new Random(1));
-            Graphics2D g = smooth(new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB_PRE).getGraphics());
-            new BoardArt(board, Arrays.asList(new Player("A", PlayerColor.RED, 0)), 0, 0, 400).paint(g);
-            DieArt.paint(g, 200, 200, 40, DieArt.resting(6, 0), 0, DieArt.Style.STEPS);
-            g.dispose();
-        }, "game-art");
-        t.setDaemon(true);
-        t.start();
+        Board board = BoardBuilder.build(Difficulty.EASY, new Random(1));
+        Graphics2D g = smooth(new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB_PRE).getGraphics());
+        new BoardArt(board, Arrays.asList(new Player("A", PlayerColor.RED, 0)), 0, 0, 400).paint(g);
+        DieArt.paint(g, 200, 200, 40, DieArt.resting(6, 0), 0, DieArt.Style.STEPS);
+        g.dispose();
     }
 
     /** Halves the picture again and again before the last step, so small pictures stay clean. */

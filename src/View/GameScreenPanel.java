@@ -56,7 +56,11 @@ public class GameScreenPanel extends JPanel {
     private boolean busy;
 
     public GameScreenPanel() {
-        GameArt.warmUp();
+        loadArt();
+        // Java מעבירה את המקלדת מכפתור כבוי לכפתור הבא, והקוביות כבויות בזמן הטלה.
+        // בלי השורות האלה לחיצה שנייה על רווח פותחת את חלון היציאה.
+        soundButton.setFocusable(false);
+        exitButton.setFocusable(false);
         setLayout(null);
         setOpaque(true);
         setBackground(UiTheme.INK);
@@ -88,6 +92,16 @@ public class GameScreenPanel extends JPanel {
                 }
             }
         });
+    }
+
+    /**
+     * קורא את הגופנים והתמונות של המשחק ברקע, בזמן שהתפריט מוצג. ה-Thread נוצר כאן ולא ב-{@link GameArt}, כי
+     * Java קוראת את הקבצים של המחלקה כבר בפנייה הראשונה אליה, ואז המסך היה מחכה להם.
+     */
+    private static void loadArt() {
+        Thread art = new Thread(() -> GameArt.warmUp(), "game-art");
+        art.setDaemon(true);
+        art.start();
     }
 
     /** בזמן שמשנים את גודל החלון, השולחן והלוח רק נמתחים. */
@@ -225,9 +239,13 @@ public class GameScreenPanel extends JPanel {
         whenDiceLand(new TurnChange(player));
     }
 
-    /** מציג תוצאה של קוביית הצעדים בלי לגלגל אותה (ההטלה של הפתעה מוצגת בחלון שלה). */
-    public void showDice(int value) {
-        whenDiceLand(() -> tray.show(value, 0));
+    /**
+     * מציג את ההטלה של הפתעה בלי לגלגל אותה, כי היא כבר התגלגלה בחלון של ההפתעה.
+     *
+     * @param ultraBoost תוצאת קוביית ה-UltraBoost, או 0 כשהוטלה רק קוביית הצעדים: אז היא לבד על המגש
+     */
+    public void showDice(int step, int ultraBoost) {
+        whenDiceLand(() -> tray.show(step, ultraBoost));
     }
 
     /** מגלגל את הקוביות עד שהן נעצרות על התוצאה (FR-15). כשהאנימציות כבויות התוצאה מופיעה מיד. */
