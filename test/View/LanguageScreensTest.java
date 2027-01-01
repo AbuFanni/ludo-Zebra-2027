@@ -28,7 +28,7 @@ import Model.PlayerColor;
 import Model.Texts;
 
 /**
- * JUnit 5 tests of the screens in another language (bonus, Exercise 7): JU-N29 to JU-N31. No window is shown.
+ * JUnit 5 tests of the screens in another language (bonus, Exercise 7): JU-N29 to JU-N31 and JU-N35. No window is shown.
  *
  * @author Nour Eldin Khatib (Zebra) – Exercise 7
  */
@@ -116,5 +116,19 @@ class LanguageScreensTest {
             }
         }
         assertEquals(3, Language.values().length);
+    }
+
+    @Test
+    @DisplayName("JU-N35 a text that was first used in one language is translated again after a change of the language")
+    void everyChange() {
+        for (Language from : Language.values()) {
+            Texts.setLanguage(from);
+            GameMode.THIS_COMPUTER.toString();
+            Texts.setLanguage(Language.HEBREW);
+            assertEquals("במחשב הזה", GameMode.THIS_COMPUTER.toString(), "after " + from);
+            Texts.setLanguage(Language.ENGLISH);
+            assertEquals("This computer", GameMode.THIS_COMPUTER.toString(), "after " + from);
+            assertEquals("Join a room", GameMode.JOIN_ROOM.toString(), "after " + from);
+        }
     }
 }
