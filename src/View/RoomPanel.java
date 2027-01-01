@@ -50,7 +50,6 @@ import Model.PlayerColor;
 public class RoomPanel extends WideCardPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final int FORM_WIDTH = 620;
     /** The same height as in {@link GameSetupPanel}: from here the fields have their larger sizes. */
     private static final int ROOMY_FROM = 770;
     private static final int MAX_PLAYERS = 4;
@@ -104,7 +103,7 @@ public class RoomPanel extends WideCardPanel {
 
     /** @param setup the page of a game on this computer */
     public RoomPanel(GameSetupPanel setup) {
-        super(FORM_WIDTH);
+        super(GameSetupPanel.FORM_WIDTH);
         this.setup = setup;
         formTitle = GameSetupPanel.titleWith(modeRow);
         buildForm();

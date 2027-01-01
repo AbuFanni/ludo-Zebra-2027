@@ -103,12 +103,13 @@ class OnlineGameTest {
             Computer.run(winner.room::close);
             all.remove(winner);
             if (winner.name.equals("Host")) {
-                hostWon = true;
                 for (Computer c : all) {
+                    // sometimes this player gets home in the same turn: then the game is over, and nothing is told
                     Computer.await(() -> {
                         c.step(random);
-                        return c.reason != null;
+                        return c.reason != null || over(c);
                     });
+                    hostWon |= c.reason != null;
                 }
             } else {
                 guestWon = true;

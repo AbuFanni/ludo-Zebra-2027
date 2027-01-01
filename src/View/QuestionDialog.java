@@ -24,6 +24,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.WindowConstants;
 
 import Model.AnswerCheck;
@@ -55,6 +56,8 @@ public final class QuestionDialog {
     private final JLabel feedback = new JLabel(" ");
     private final JButton continueButton = UiTheme.primaryButton("המשך");
     private int chosen = -1;
+    /** true when the computer answers: the buttons only show, and do not react to a click. */
+    private boolean watching;
     private AnswerResult result;
 
     private QuestionDialog(Component parent, Question question, Player answerer, IntFunction<AnswerResult> onAnswer) {
@@ -112,7 +115,11 @@ public final class QuestionDialog {
         for (int i = 0; i < Question.ANSWERS; i++) {
             final int index = i;
             buttons[i] = new AnswerButton(i + 1, question.getAnswers().get(i), ltr);
-            buttons[i].addActionListener(e -> choose(index));
+            buttons[i].addActionListener(e -> {
+                if (!watching) {
+                    choose(index);
+                }
+            });
             answers.add(buttons[i]);
         }
         add(root, answers);
@@ -154,6 +161,34 @@ public final class QuestionDialog {
                                    IntFunction<AnswerResult> onAnswer) {
         QuestionDialog d = new QuestionDialog(parent, question, answerer, onAnswer);
         d.dialog.setVisible(true);
+        return d.result;
+    }
+
+    /**
+     * Shows the question while the computer answers it, so everybody can follow (bonus, Exercise 7). The
+     * answer appears after a moment. The window closes by itself, or earlier with the "המשך" button.
+     *
+     * @param answer       the answer of the computer, 0 to 3
+     * @param thinkMillis  how long the question is shown before the answer
+     * @param answerMillis how long the answer is shown before the window closes
+     */
+    public static AnswerResult watch(Component parent, Question question, Player computer, int answer,
+                                     IntFunction<AnswerResult> onAnswer, int thinkMillis, int answerMillis) {
+        QuestionDialog d = new QuestionDialog(parent, question, computer, onAnswer);
+        d.watching = true;
+        for (AnswerButton b : d.buttons) {
+            b.onlyShow();
+        }
+        Timer close = new Timer(answerMillis, e -> d.dialog.dispose());
+        Timer think = new Timer(thinkMillis, e -> {
+            d.choose(answer);
+            close.start();
+        });
+        think.setRepeats(false);
+        close.setRepeats(false);
+        think.start();
+        d.dialog.setVisible(true); // until the window closes
+        close.stop();
         return d.result;
     }
 
@@ -292,9 +327,15 @@ public final class QuestionDialog {
 
         void lock(State s) {
             state = s;
+            onlyShow();
+            repaint();
+        }
+
+        /** No hand and no change under the mouse: a click does nothing. */
+        void onlyShow() {
             setCursor(Cursor.getDefaultCursor());
             setRolloverEnabled(false);
-            repaint();
+            setFocusable(false);
         }
 
         @Override

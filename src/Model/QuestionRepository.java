@@ -10,7 +10,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * מאגר השאלות בבסיס נתונים מוצפן (SRS טבלה 3, NFR-14).
@@ -31,6 +33,7 @@ import java.util.List;
  *
  * @author Mohamed Shini (Zebra) – Iteration 2, US-7 (FR-43): ה-API והבדיקות של השאלות
  * @author Nor Eldin Khatib (Zebra) – Iteration 3, US-11 (NFR-14): בסיס הנתונים וההצפנה
+ * @author Nor Eldin Khatib (Zebra) – בונוס, מטלה 7: טבלת הסטטיסטיקה של התשובות
  */
 public class QuestionRepository {
 
@@ -58,6 +61,17 @@ public class QuestionRepository {
 
     private static final String SELECT = "SELECT ID, LEVEL, TEXT, ANSWER1, ANSWER2, ANSWER3, ANSWER4, CORRECT FROM "
             + TABLE + " ORDER BY POS";
+
+    /**
+     * טבלת הסטטיסטיקה (בונוס, מטלה 7): לכל שאלה כמה פעמים נשאלה במשחק וכמה פעמים ענו נכון.
+     * טבלה נפרדת, כדי ששמירת השאלות באשף (שמוחקת וכותבת מחדש את {@value #TABLE}) לא תמחק אותה.
+     */
+    static final String STATS_TABLE = "ANSWER_STATS";
+
+    private static final String CREATE_STATS = "CREATE TABLE IF NOT EXISTS " + STATS_TABLE + " ("
+            + "QUESTION_ID INT PRIMARY KEY, "
+            + "ASKED INT NOT NULL, "
+            + "CORRECT INT NOT NULL)";
 
     /** מפתח ההצפנה של הקובץ (NFR-14). שינוי שלו יהפוך קבצים קיימים ללא קריאים. */
     private static final String FILE_KEY = "Zebra-Ludo-2027-questions-AES";
@@ -166,6 +180,11 @@ public class QuestionRepository {
                     }
                     ps.executeBatch();
                 }
+                try (Statement s = c.createStatement()) {
+                    // שאלה שנמחקה באשף לא משאירה נתונים, ושאלה חדשה שמקבלת את המספר שלה מתחילה מאפס
+                    s.execute(CREATE_STATS);
+                    s.execute("DELETE FROM " + STATS_TABLE + " WHERE QUESTION_ID NOT IN (SELECT ID FROM " + TABLE + ")");
+                }
                 c.commit();
             } catch (SQLException e) {
                 c.rollback();
@@ -190,6 +209,118 @@ public class QuestionRepository {
         }
         saveAll(initial);
         return true;
+    }
+
+    // ---------------------------------------------------------------- סטטיסטיקה (בונוס, מטלה 7)
+
+    /**
+     * רושם תשובה אחת לשאלה: מוסיף 1 לפעמים שנשאלה, ו-1 לתשובות הנכונות אם ענו נכון.
+     * הכול בטרנזקציה אחת, כך שאין מצב שנספרה שאלה בלי התשובה שלה.
+     *
+     * @throws IOException אם בסיס הנתונים חסר, פגום או פתוח בעותק אחר. המשחק ממשיך בלי לרשום.
+     */
+    public void recordAnswer(int questionId, boolean correct) throws IOException {
+        String badPath = pathProblem();
+        if (badPath != null) {
+            throw new IOException(badPath);
+        }
+        if (!file.isFile()) {
+            throw new IOException("קובץ השאלות " + file.getName() + " לא נמצא.");
+        }
+        try (Connection c = connect(false)) {
+            c.setAutoCommit(false);
+            try {
+                try (Statement s = c.createStatement()) {
+                    s.execute(CREATE_STATS);
+                }
+                int add = correct ? 1 : 0;
+                int changed;
+                try (PreparedStatement ps = c.prepareStatement("UPDATE " + STATS_TABLE
+                        + " SET ASKED = ASKED + 1, CORRECT = CORRECT + ? WHERE QUESTION_ID = ?")) {
+                    ps.setInt(1, add);
+                    ps.setInt(2, questionId);
+                    changed = ps.executeUpdate();
+                }
+                if (changed == 0) {
+                    try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + STATS_TABLE
+                            + " (QUESTION_ID, ASKED, CORRECT) VALUES (?, 1, ?)")) {
+                        ps.setInt(1, questionId);
+                        ps.setInt(2, add);
+                        ps.executeUpdate();
+                    }
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            if (isInUse(e)) {
+                throw new IOException(inUseMessage(), e);
+            }
+            throw new IOException("לא הצלחנו לרשום את התשובה: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * קורא את הסטטיסטיקה של כל השאלות שנשאלו לפחות פעם אחת.
+     *
+     * @return מספר שאלה ← הנתונים שלה. שאלה שלא נשאלה לא מופיעה. בסיס נתונים מגרסה ישנה, בלי
+     *         טבלת סטטיסטיקה, מחזיר רשימה ריקה.
+     * @throws QuestionFileException אם הקובץ חסר או פגום
+     */
+    public Map<Integer, QuestionStat> loadStats() throws QuestionFileException {
+        String badPath = pathProblem();
+        if (badPath != null) {
+            throw new QuestionFileException(badPath);
+        }
+        if (!file.isFile()) {
+            throw new QuestionFileException("קובץ השאלות " + file.getName() + " לא נמצא.");
+        }
+        Map<Integer, QuestionStat> stats = new LinkedHashMap<Integer, QuestionStat>();
+        try (Connection c = connect(false)) {
+            if (!hasTable(c, STATS_TABLE)) {
+                return stats;
+            }
+            try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(
+                    "SELECT QUESTION_ID, ASKED, CORRECT FROM " + STATS_TABLE + " ORDER BY QUESTION_ID")) {
+                while (rs.next()) {
+                    int id = rs.getInt(1);
+                    try {
+                        stats.put(id, new QuestionStat(id, rs.getInt(2), rs.getInt(3)));
+                    } catch (IllegalArgumentException e) {
+                        throw new QuestionFileException("נתוני הסטטיסטיקה של שאלה " + id + " פגומים: " + e.getMessage() + ".");
+                    }
+                }
+            }
+        } catch (QuestionFileException e) {
+            throw e;
+        } catch (SQLException e) {
+            if (isInUse(e)) {
+                throw new QuestionFileException(inUseMessage(), e);
+            }
+            throw new QuestionFileException("לא הצלחנו לקרוא את הסטטיסטיקה (" + e.getErrorCode() + ").", e);
+        }
+        return stats;
+    }
+
+    /**
+     * מוחק את כל הסטטיסטיקה, למשל אחרי שהמנהל שינה את הרמות לפי הנתונים ורוצה למדוד מחדש.
+     * השאלות עצמן לא משתנות.
+     */
+    public void resetStats() throws IOException {
+        if (!file.isFile()) {
+            throw new IOException("קובץ השאלות " + file.getName() + " לא נמצא.");
+        }
+        try (Connection c = connect(false); Statement s = c.createStatement()) {
+            s.execute(CREATE_STATS);
+            s.execute("DELETE FROM " + STATS_TABLE);
+        } catch (SQLException e) {
+            if (isInUse(e)) {
+                throw new IOException(inUseMessage(), e);
+            }
+            throw new IOException("לא הצלחנו לאפס את הסטטיסטיקה: " + e.getMessage(), e);
+        }
     }
 
     // ---------------------------------------------------------------- בסיס הנתונים
@@ -243,7 +374,11 @@ public class QuestionRepository {
     }
 
     private static boolean hasTable(Connection c) throws SQLException {
-        try (ResultSet rs = c.getMetaData().getTables(null, null, TABLE, null)) {
+        return hasTable(c, TABLE);
+    }
+
+    private static boolean hasTable(Connection c, String name) throws SQLException {
+        try (ResultSet rs = c.getMetaData().getTables(null, null, name, null)) {
             return rs.next();
         }
     }

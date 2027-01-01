@@ -1,6 +1,7 @@
 package Model;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -12,6 +13,7 @@ import java.util.Locale;
  *   <li>שם: 1 עד 15 תווים אחרי הסרת רווחים, בלי פסיק (כדי לא לשבור את קובץ ה-CSV), ושונה משמות
  *       שאר השחקנים בלי הבדל בין אותיות גדולות לקטנות.</li>
  *   <li>צבע לכל שחקן, בלי כפילות.</li>
+ *   <li>In every row a person or the computer plays, and at least one of them is a person (Exercise 7).</li>
  * </ul>
  * מבוסס על בדיקת הקלט ב-{@code SettingsPanel.wrongInput()/isUniqueUsersName()} בפרויקט המקור,
  * שהציגה חלון שגיאה אחד; כאן כל שגיאה נשמרת ליד השדה שלה.
@@ -24,15 +26,23 @@ public final class GameSetupValidator {
     private GameSetupValidator() {
     }
 
+    /** A game between people only. */
+    public static SetupValidationResult validate(int playerCount, Difficulty difficulty,
+                                                 List<String> names, List<PlayerColor> colors) {
+        return validate(playerCount, difficulty, names, colors, Collections.nCopies(Math.max(0, playerCount), false));
+    }
+
     /**
      * @param playerCount מספר השחקנים שנבחר
      * @param difficulty  הרמה שנבחרה, או null
      * @param names       השמות לפי סדר השורות (לפחות playerCount)
      * @param colors      הצבעים לפי סדר השורות (null לצבע שלא נבחר)
+     * @param computers   for every row, true if the computer plays in it (Exercise 7). Its name is fixed, so
+     *                    what is written in the row is not checked; only its colour is
      * @return השגיאות, או הגדרות תקינות
      */
-    public static SetupValidationResult validate(int playerCount, Difficulty difficulty,
-                                                 List<String> names, List<PlayerColor> colors) {
+    public static SetupValidationResult validate(int playerCount, Difficulty difficulty, List<String> names,
+                                                 List<PlayerColor> colors, List<Boolean> computers) {
         SetupValidationResult result = new SetupValidationResult();
         if (playerCount < 2 || playerCount > 4) {
             result.setGeneralError("יש לבחור 2 עד 4 שחקנים");
@@ -41,25 +51,24 @@ public final class GameSetupValidator {
         if (difficulty == null) {
             result.setGeneralError("יש לבחור רמת קושי");
         }
+        List<Boolean> playing = computers.subList(0, playerCount);
+        if (!playing.contains(false)) {
+            result.setGeneralError("לפחות שחקן אחד צריך להיות אדם");
+        }
+        List<String> computerNames = ComputerPlayer.names(Collections.frequency(playing, true));
 
         List<String> clean = new ArrayList<String>();
         for (int i = 0; i < playerCount; i++) {
             String raw = i < names.size() ? names.get(i) : null;
-            String name = cleanName(raw);
-            clean.add(name);
-            if (name.isEmpty()) {
-                result.addNameError(i, "יש להזין שם");
-            } else if (nameLength(name) > MAX_NAME_LENGTH) {
-                result.addNameError(i, "השם ארוך מדי – עד " + MAX_NAME_LENGTH + " תווים");
-            } else if (name.contains(",")) {
-                result.addNameError(i, "אסור להשתמש בפסיק בשם");
+            if (playing.get(i)) {
+                clean.add(computerNames.get(Collections.frequency(playing.subList(0, i), true)));
             } else {
-                for (int j = 0; j < i; j++) {
-                    if (clean.get(j).toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT))) {
-                        result.addNameError(i, "השם כבר נבחר ע\"י שחקן " + (j + 1));
-                        break;
-                    }
+                String name = cleanName(raw);
+                String error = nameError(name, clean, computerNames);
+                if (error != null) {
+                    result.addNameError(i, error);
                 }
+                clean.add(name);
             }
 
             PlayerColor color = i < colors.size() ? colors.get(i) : null;
@@ -77,9 +86,36 @@ public final class GameSetupValidator {
 
         if (result.getGeneralError() == null && result.getNameErrors().isEmpty()
                 && result.getColorErrors().isEmpty()) {
-            result.setSettings(new GameSettings(difficulty, clean, colors.subList(0, playerCount)));
+            result.setSettings(new GameSettings(difficulty, clean, colors.subList(0, playerCount), playing));
         }
         return result;
+    }
+
+    /**
+     * @param before        the names in the rows above this one
+     * @param computerNames the names of the computers in this game. A person cannot take one of them; it is
+     *                      told here, because the name of a computer cannot be changed
+     * @return what is wrong with the name of a person, or null (FR-04)
+     */
+    private static String nameError(String name, List<String> before, List<String> computerNames) {
+        if (name.isEmpty()) {
+            return "יש להזין שם";
+        }
+        if (nameLength(name) > MAX_NAME_LENGTH) {
+            return "השם ארוך מדי – עד " + MAX_NAME_LENGTH + " תווים";
+        }
+        if (name.contains(",")) {
+            return "אסור להשתמש בפסיק בשם";
+        }
+        if (computerNames.contains(name)) {
+            return "השם הזה שמור למחשב";
+        }
+        for (int j = 0; j < before.size(); j++) {
+            if (before.get(j).toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT))) {
+                return "השם כבר נבחר ע\"י שחקן " + (j + 1);
+            }
+        }
+        return null;
     }
 
     /**

@@ -17,6 +17,7 @@ import Model.AnswerResult;
 
 import Model.Board;
 import Model.BoardBuilder;
+import Model.ComputerPlayer;
 import Model.DiceRoll;
 import Model.DiceSet;
 import Model.Difficulty;
@@ -59,6 +60,12 @@ import View.SurpriseDialog;
 public class GameController implements GameListener {
 
     private static final String ROLL_HINT = "לחצו כאן כדי להטיל";
+    /** The computer waits before every action, so the player can follow what it does. */
+    private static final int COMPUTER_MILLIS = 700;
+    /** A surprise of the computer has no window, so its note on the board stays longer. */
+    private static final int COMPUTER_READ_MILLIS = 1500;
+    /** How soon to look again while the dice roll, a piece moves or a window is open. */
+    private static final int COMPUTER_RETRY_MILLIS = 100;
     /** How often to look for something that another player did, in a game over Wi-Fi. */
     private static final int OTHERS_MILLIS = 30;
 
@@ -70,6 +77,13 @@ public class GameController implements GameListener {
     private final SoundController sounds;
     private final Random random = new Random();
     private final Timer clock;
+    private final Timer computerTimer = new Timer(COMPUTER_MILLIS, e -> computerActs());
+    /** The choices of all the computers of the game, or null in a game without them. */
+    private ComputerPlayer computer;
+    private boolean instantComputer;
+    /** How long the question of the computer is on the screen before its answer, and after it. */
+    private int thinkMillis = 2000;
+    private int answerMillis = 3500;
     private Game game;
     /** The room and the game over Wi-Fi (bonus, Exercise 7), or null when everybody plays on this computer. */
     private Room room;
@@ -94,6 +108,9 @@ public class GameController implements GameListener {
         this.main = main;
         this.sounds = sounds;
         this.clock = new Timer(1000, e -> updateClock());
+        computerTimer.setRepeats(false);
+        // otherwise Swing drops the next wait if it ends while this action still runs, and the computer stops
+        computerTimer.setCoalesce(false);
     }
 
     void bind() {
@@ -129,6 +146,7 @@ public class GameController implements GameListener {
         stop();
         Board board = BoardBuilder.build(settings.getDifficulty(), random);
         List<Player> players = settings.createPlayers();
+        computer = settings.hasComputers() ? new ComputerPlayer(settings.getDifficulty(), random) : null;
         // FR-15: the step die, and on the medium and hard levels also Boost or UltraBoost
         begin(new Game(board, players, DiceSet.forLevel(settings.getDifficulty(), random),
                 System::currentTimeMillis, deck, new SurpriseDeck(random)));
@@ -182,6 +200,7 @@ public class GameController implements GameListener {
     /** עוצר את המשחק הנוכחי (יציאה לתפריט). */
     public void stop() {
         clock.stop();
+        computerTimer.stop();
         others.stop();
         if (game != null) {
             game.removeListener(this);
@@ -189,6 +208,7 @@ public class GameController implements GameListener {
         }
         game = null;
         online = null;
+        computer = null;
     }
 
     // ------------------------------------------------------------ over Wi-Fi (bonus, Exercise 7)
@@ -209,9 +229,9 @@ public class GameController implements GameListener {
         return online != null && online.endsWithoutMe();
     }
 
-    /** @return true when the player who has to act is at this computer; always, when the game is not over Wi-Fi */
+    /** @return true when a person at this computer has to act: not the computer, and not a player of another computer */
     private boolean isMyTurn() {
-        return online == null || online.isMyTurn();
+        return online == null ? !isComputerToAct() : online.isMyTurn();
     }
 
     /**
@@ -225,7 +245,7 @@ public class GameController implements GameListener {
         }
     }
 
-    /** @return true while a window waits for the player, such as "leave the game?" */
+    /** @return true while a window waits for the player, such as "leave the game?"; the others wait too */
     private boolean isWindowOpen() {
         for (Window w : frame.getOwnedWindows()) {
             if (w instanceof Dialog && w.isVisible()) {
@@ -237,13 +257,15 @@ public class GameController implements GameListener {
 
     /** What the player has to do now, or who we are waiting for. */
     private void showHint(String hint) {
-        view.setHint(isMyTurn() ? hint : "ממתינים ל-" + game.getPlayerToAct().getName());
+        Player who = game.getPlayerToAct();
+        view.setHint(isMyTurn() ? hint : who.isComputer() ? who.getName() + " משחק..." : "ממתינים ל-" + who.getName());
     }
 
-    /** The dice are ready, if it is the turn of a player of this computer. */
+    /** The dice are ready, if it is the turn of a person at this computer. */
     private void offerRoll(String hint) {
         view.setRollEnabled(isMyTurn());
         showHint(hint);
+        wakeComputer();
     }
 
     // ------------------------------------------------------------ what the player does
@@ -253,6 +275,97 @@ public class GameController implements GameListener {
             return;
         }
         game.roll();
+    }
+
+    // ------------------------------------------------------------ the computer (Exercise 7)
+
+    private boolean isComputerToAct() {
+        return computer != null && !game.isOver() && game.getPlayerToAct().isComputer();
+    }
+
+    /** For the tests: the computer does not wait before its actions. */
+    void setInstantComputer(boolean instant) {
+        instantComputer = instant;
+    }
+
+    /**
+     * Called after everything that happens in the game. If the computer has to act now it does so in a
+     * moment; the timer looks at the game only then, so it does not matter which message came last.
+     */
+    private void wakeComputer() {
+        if (computer != null) {
+            waitForComputer(COMPUTER_MILLIS);
+        }
+    }
+
+    private void waitForComputer(int millis) {
+        computerTimer.setInitialDelay(instantComputer ? 0 : millis);
+        computerTimer.restart();
+    }
+
+    /** One action of the computer: a roll, a move, an answer or a surprise, by the phase of the game. */
+    private void computerActs() {
+        if (game == null || !isComputerToAct()) {
+            return;
+        }
+        if (asking || view.isBusy() || isPawnMoving() || isWindowOpen()) {
+            waitForComputer(COMPUTER_RETRY_MILLIS);
+            return;
+        }
+        switch (game.getPhase()) {
+            case ROLL:
+                game.roll();
+                break;
+            case MOVE:
+                animate(computer.chooseMove(game));
+                break;
+            case QUESTION:
+                answerForComputer();
+                break;
+            case SURPRISE:
+                resolveComputerSurprise(game.getSurprises());
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** The question is shown also when the computer answers it, so everybody can follow. */
+    private void answerForComputer() {
+        final Game current = game;
+        Question question = current.getPendingQuestion();
+        int answer = computer.chooseAnswer(question);
+        if (instantComputer) {
+            current.answer(answer);
+            return;
+        }
+        asking = true;
+        try {
+            sounds.questionOpens();
+            QuestionDialog.watch(frame, question, current.getQuestionPawn().getOwner(), answer, current::answer,
+                    thinkMillis, answerMillis);
+        } catch (RuntimeException e) {
+            // as with the question of a person: without the window the game still goes on
+            System.err.println("Question window of the computer failed: " + e);
+            if (current.getPhase() == GamePhase.QUESTION && current.getPendingQuestion() == question) {
+                current.answer(answer);
+            }
+        } finally {
+            asking = false;
+        }
+        showGameOverAfterQuestion();
+    }
+
+    private void resolveComputerSurprise(SurpriseHandler surprises) {
+        SurpriseEvent event = surprises.getPendingSurprise();
+        Pawn target = event == SurpriseEvent.MOVE_OPPONENT ? computer.chooseTarget(surprises) : null;
+        if (target != null) {
+            surprises.moveOpponent(target);
+        } else if (event == SurpriseEvent.ULTRA_BOOST) {
+            surprises.rollUltraBoost();
+        } else {
+            surprises.resolveSurprise();
+        }
     }
 
     /**
@@ -345,6 +458,7 @@ public class GameController implements GameListener {
         } else if (r.hasMoves()) {
             view.appendLog(rolled);
             view.setRollEnabled(false);
+            wakeComputer();
             if (game.hasExitAndBoardChoice()) {
                 // FR-20: ב-6 השחקן בוחר בין הוצאת כלי מהטירה לבין הזזת כלי שכבר על הלוח
                 showHint(steps.isEmpty() ? "יצא 6: הוציאו כלי מהטירה או הזיזו כלי על הלוח"
@@ -406,6 +520,10 @@ public class GameController implements GameListener {
         view.appendLog(p.getName() + " נחת על משבצת שאלה " + q.getLevel().getHebrewName() + ".");
         view.setRollEnabled(false);
         showHint("ענו על השאלה");
+        if (p.isComputer()) {
+            wakeComputer();
+            return;
+        }
         if (!asking) {
             // אחרי שהמסך מתעדכן, כדי שרואים איפה הכלי נחת
             SwingUtilities.invokeLater(this::askPendingQuestions);
@@ -420,6 +538,11 @@ public class GameController implements GameListener {
         view.setRollEnabled(false);
         showHint("הפתעה!");
         view.getBoardPanel().repaint();
+        if (pawn.getOwner().isComputer()) {
+            view.explain(pawn, "הפתעה: " + event.getHebrewName());
+            waitForComputer(COMPUTER_READ_MILLIS);
+            return;
+        }
         if (!asking) {
             SwingUtilities.invokeLater(this::askPendingQuestions);
         }
@@ -460,6 +583,7 @@ public class GameController implements GameListener {
         Player owner = r.getPawn().getOwner();
         if (r.hasMoves()) {
             view.setRollEnabled(false);
+            wakeComputer();
             showHint(owner.getName() + ": בחרו כלי מסומן (" + r.getUltraBoostSteps() + " צעדים"
                     + (r.getStepRoll() == 6 ? ", או הוצאה מהטירה" : "") + ")");
         } else if (r.isContinues() && game != null && game.getPhase() == GamePhase.QUESTION) {
@@ -508,6 +632,10 @@ public class GameController implements GameListener {
         } finally {
             asking = false;
         }
+        showGameOverAfterQuestion();
+    }
+
+    private void showGameOverAfterQuestion() {
         if (gameOverAfterQuestion != null) {
             Runnable show = gameOverAfterQuestion;
             gameOverAfterQuestion = null;
@@ -542,6 +670,11 @@ public class GameController implements GameListener {
     public void onAnswered(AnswerResult r) {
         AnswerCheck check = r.getCheck();
         Player p = r.getPawn().getOwner();
+        // the statistics are about people: how hard a question is for them. Over Wi-Fi only the host counts,
+        // because every computer hears the answer, and only the host has the numbers of the questions
+        if (!p.isComputer() && (online == null || online.isHost())) {
+            recordAnswer(check);
+        }
         String level = check.getQuestion().getLevel().getHebrewName();
         if (check.isCorrect()) {
             view.appendLog(p.getName() + " ענה נכון על שאלה " + level + ".");
@@ -565,6 +698,22 @@ public class GameController implements GameListener {
             offerRoll("יצא 6: מטילים שוב");
         }
         view.getBoardPanel().repaint();
+    }
+
+    /**
+     * Bonus, Exercise 7 (Nour): counts the answer in the statistics of the question bank. A
+     * failure to write (the file is open in another copy of the game, for example) does not stop
+     * the game: the answer is just not counted.
+     */
+    private void recordAnswer(AnswerCheck check) {
+        if (questions == null) {
+            return;
+        }
+        try {
+            questions.recordAnswer(check.getQuestion().getId(), check.isCorrect());
+        } catch (IOException | RuntimeException e) {
+            System.err.println("The answer was not counted in the statistics: " + e.getMessage());
+        }
     }
 
     @Override

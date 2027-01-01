@@ -51,7 +51,8 @@ import View.MainFrame;
 import View.RoomPanel;
 
 /**
- * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R10.
+ * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R10, and
+ * JU-W88 with the statistics of the questions.
  * Each program here is the real one, with its screens and controllers, and the connections are real. Only the
  * main windows are not shown, and the rooms are open only to this computer, so the tests need no network.
  *
@@ -483,6 +484,34 @@ class RoomPageTest {
                 inside(room, room.getLeaveButton(), size);
             }
         });
+    }
+
+    @Test
+    @DisplayName("JU-W88 over Wi-Fi an answer is counted once in the statistics, on the computer of the host")
+    void hostCountsAnswers() throws Exception {
+        startGame();
+        Program host = programs.get(0);
+        Program guest = programs.get(1);
+        swing(() -> {
+            for (Program p : programs) { // on both computers the host stands on the same question square
+                Game game = p.game();
+                set(game.getPlayers().get(0).getPawns().get(0), "pathIndex", 10);
+                set(game, "questionPawn", game.getPlayers().get(0).getPawns().get(0));
+                set(game, "pendingQuestion", DefaultQuestions.all().get(0));
+                set(game, "phase", GamePhase.QUESTION);
+            }
+            host.game().answer(0);
+        });
+        await(() -> guest.game().getPhase() != GamePhase.QUESTION); // the answer arrived and was done there too
+        swing(() -> {
+            assertEquals(1, answersCounted(host), "the host");
+            assertEquals(0, answersCounted(guest), "the guest");
+        });
+    }
+
+    private static int answersCounted(Program p) throws Exception {
+        return ((QuestionRepository) field(p.games, "questions")).loadStats().values().stream()
+                .mapToInt(stat -> stat.getAsked()).sum();
     }
 
     private static int y(JComponent page, JComponent part) {

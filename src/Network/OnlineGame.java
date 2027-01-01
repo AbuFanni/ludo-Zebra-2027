@@ -68,6 +68,11 @@ public final class OnlineGame implements GameListener {
         return me;
     }
 
+    /** @return true if this computer opened the room */
+    public boolean isHost() {
+        return me.getTurnOrder() == 0;
+    }
+
     /** @return true when the game waits for the player of this computer: to roll, move, answer or do a surprise */
     public boolean isMyTurn() {
         return !game.isOver() && game.getPlayerToAct() == me;
