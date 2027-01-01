@@ -312,8 +312,8 @@ public class GameController implements GameListener {
     private void resume() {
         GamePhase phase = game.getPhase();
         view.setRollEnabled(phase == GamePhase.ROLL && isMyTurn());
-        showHint(t(phase == GamePhase.ROLL ? ROLL_HINT : phase == GamePhase.MOVE ? "בחרו כלי מסומן"
-                : phase == GamePhase.QUESTION ? "ענו על השאלה" : "הפתעה!"));
+        showHint(t(phase == GamePhase.ROLL ? ROLL_HINT : phase == GamePhase.MOVE ? "בחרו כלי מסומן{0}"
+                : phase == GamePhase.QUESTION ? "ענו על השאלה" : "הפתעה!", ""));
         if ((phase == GamePhase.QUESTION || phase == GamePhase.SURPRISE) && !asking) {
             SwingUtilities.invokeLater(this::askPendingQuestions);
         }
