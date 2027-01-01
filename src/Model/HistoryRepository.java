@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -233,8 +235,8 @@ public class HistoryRepository {
      * @return ההודעה לשחקן כשהשמירה נכשלה (FR-57): מה קרה ומה אפשר לעשות
      */
     public static String saveErrorMessage(String fileName) {
-        return "לא הצלחנו לשמור את המשחק בהיסטוריה (" + fileName + "). "
-                + "אם הקובץ פתוח בתוכנה אחרת, כמו Excel, סגרו אותה ולחצו \"נסה שוב\".";
+        return t("לא הצלחנו לשמור את המשחק בהיסטוריה ({0}). אם הקובץ פתוח בתוכנה אחרת, כמו Excel, סגרו אותה ולחצו \"נסה שוב\".",
+                fileName);
     }
 
     /** @return התאריך והשעה בפורמט של התבנית, למשל 19/10/2026;12:01:00 */

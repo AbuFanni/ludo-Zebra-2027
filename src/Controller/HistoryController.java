@@ -1,5 +1,7 @@
 package Controller;
 
+import static Model.Texts.t;
+
 import java.io.IOException;
 import java.util.List;
 
@@ -47,19 +49,20 @@ public class HistoryController {
             loaded = history.load();
             show();
         } catch (IOException e) {
-            view.showError("לא הצלחנו לקרוא את " + history.getFile().getName() + ": " + e.getMessage());
+            view.showError(t("לא הצלחנו לקרוא את {0}: {1}", history.getFile().getName(), e.getMessage()));
         }
     }
 
     private void show() {
         List<GameRecord> all = loaded.getRecords();
         List<GameRecord> rows = query.apply(all);
-        String empty = HistoryLoadResult.NO_GAMES;
+        String empty = t(HistoryLoadResult.NO_GAMES);
         if (!all.isEmpty() && rows.isEmpty()) {
-            empty = HistoryLoadResult.NO_GAMES + " ברמה " + query.getLevel().getHebrewName();
+            empty = t("אין משחקים שמורים ברמה {0}", query.getLevel().getHebrewName());
         }
         String status = all.isEmpty() ? history.getFile().getName()
-                : (query.getLevel() == null ? all.size() + " משחקים" : rows.size() + " מתוך " + all.size() + " משחקים")
+                : (query.getLevel() == null ? t("{0} משחקים", all.size()) : t("{0} מתוך {1} משחקים",
+                        rows.size(), all.size()))
                 + " · " + history.getFile().getName();
         updating = true;
         try {

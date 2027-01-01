@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -312,14 +314,14 @@ public final class AdminAccount {
     /** קורא את הקובץ מחדש בכל פעם, כדי ששינוי או מחיקה של הקובץ ייתפסו מיד (FR-67). */
     private Record read() throws AdminFileException {
         if (!file.isFile()) {
-            throw new AdminFileException("קובץ המנהל (" + file.getName()
-                    + ") חסר, ולכן אי אפשר להיכנס לניהול השאלות. צריך להחזיר את הקובץ שהגיע עם המשחק.");
+            throw new AdminFileException(t("קובץ המנהל ({0}) חסר, ולכן אי אפשר להיכנס לניהול השאלות. צריך להחזיר את הקובץ שהגיע עם המשחק.",
+                    file.getName()));
         }
         List<String> lines;
         try {
             lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new AdminFileException("לא הצלחנו לקרוא את קובץ המנהל (" + file.getName() + ").", e);
+            throw new AdminFileException(t("לא הצלחנו לקרוא את קובץ המנהל ({0}).", file.getName()), e);
         }
         Map<String, String> fields = new LinkedHashMap<String, String>();
         boolean version = false;
@@ -334,12 +336,12 @@ public final class AdminAccount {
             }
             int eq = line.indexOf('=');
             if (eq <= 0) {
-                throw damaged("שורה לא מוכרת");
+                throw damaged(t("שורה לא מוכרת"));
             }
             fields.put(line.substring(0, eq), line.substring(eq + 1));
         }
         if (!version) {
-            throw damaged("חסרה שורת הגרסה");
+            throw damaged(t("חסרה שורת הגרסה"));
         }
         String user = fields.get("user");
         String salt = fields.get("salt");
@@ -347,27 +349,27 @@ public final class AdminAccount {
         String iterations = fields.get("iterations");
         String mustChange = fields.get("mustChange");
         if (user == null || user.isEmpty() || salt == null || hash == null || iterations == null || mustChange == null) {
-            throw damaged("חסר שדה");
+            throw damaged(t("חסר שדה"));
         }
         if (!mustChange.equals("true") && !mustChange.equals("false")) {
-            throw damaged("ערך לא תקין ב-mustChange");
+            throw damaged(t("ערך לא תקין ב-mustChange"));
         }
         try {
             byte[] s = Base64.getDecoder().decode(salt);
             byte[] h = Base64.getDecoder().decode(hash);
             int it = Integer.parseInt(iterations);
             if (s.length < SALT_BYTES || h.length != HASH_BYTES || it < 1_000) {
-                throw damaged("ה-salt או הגיבוב לא באורך הנכון");
+                throw damaged(t("ה-salt או הגיבוב לא באורך הנכון"));
             }
             return new Record(user, s, h, it, Boolean.parseBoolean(mustChange));
         } catch (IllegalArgumentException e) {
-            throw damaged("ה-salt או הגיבוב לא בפורמט הנכון");
+            throw damaged(t("ה-salt או הגיבוב לא בפורמט הנכון"));
         }
     }
 
     private AdminFileException damaged(String why) {
-        return new AdminFileException("קובץ המנהל (" + file.getName() + ") פגום: " + why
-                + ". אי אפשר להיכנס לניהול השאלות, וגם לא נוצר מנהל חדש במקומו.");
+        return new AdminFileException(t("קובץ המנהל ({0}) פגום: {1}. אי אפשר להיכנס לניהול השאלות, וגם לא נוצר מנהל חדש במקומו.",
+                file.getName(), why));
     }
 
     /**

@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -45,15 +47,15 @@ public final class GameSetupValidator {
                                                  List<PlayerColor> colors, List<Boolean> computers) {
         SetupValidationResult result = new SetupValidationResult();
         if (playerCount < 2 || playerCount > 4) {
-            result.setGeneralError("יש לבחור 2 עד 4 שחקנים");
+            result.setGeneralError(t("יש לבחור 2 עד 4 שחקנים"));
             return result;
         }
         if (difficulty == null) {
-            result.setGeneralError("יש לבחור רמת קושי");
+            result.setGeneralError(t("יש לבחור רמת קושי"));
         }
         List<Boolean> playing = computers.subList(0, playerCount);
         if (!playing.contains(false)) {
-            result.setGeneralError("לפחות שחקן אחד צריך להיות אדם");
+            result.setGeneralError(t("לפחות שחקן אחד צריך להיות אדם"));
         }
         List<String> computerNames = ComputerPlayer.names(Collections.frequency(playing, true));
 
@@ -73,11 +75,11 @@ public final class GameSetupValidator {
 
             PlayerColor color = i < colors.size() ? colors.get(i) : null;
             if (color == null) {
-                result.addColorError(i, "יש לבחור צבע");
+                result.addColorError(i, t("יש לבחור צבע"));
             } else {
                 for (int j = 0; j < i; j++) {
                     if (j < colors.size() && colors.get(j) == color) {
-                        result.addColorError(i, "הצבע כבר נבחר ע\"י שחקן " + (j + 1));
+                        result.addColorError(i, t("הצבע כבר נבחר ע\"י שחקן {0}", j + 1));
                         break;
                     }
                 }
@@ -99,20 +101,20 @@ public final class GameSetupValidator {
      */
     private static String nameError(String name, List<String> before, List<String> computerNames) {
         if (name.isEmpty()) {
-            return "יש להזין שם";
+            return t("יש להזין שם");
         }
         if (nameLength(name) > MAX_NAME_LENGTH) {
-            return "השם ארוך מדי – עד " + MAX_NAME_LENGTH + " תווים";
+            return t("השם ארוך מדי – עד {0} תווים", MAX_NAME_LENGTH);
         }
         if (name.contains(",")) {
-            return "אסור להשתמש בפסיק בשם";
+            return t("אסור להשתמש בפסיק בשם");
         }
         if (computerNames.contains(name)) {
-            return "השם הזה שמור למחשב";
+            return t("השם הזה שמור למחשב");
         }
         for (int j = 0; j < before.size(); j++) {
             if (before.get(j).toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT))) {
-                return "השם כבר נבחר ע\"י שחקן " + (j + 1);
+                return t("השם כבר נבחר ע\"י שחקן {0}", j + 1);
             }
         }
         return null;

@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -114,8 +116,8 @@ public final class QuestionBank {
         Question old = questions.get(at);
         Question edited = build(id, level, text, answers, correctIndex);
         if (edited.getLevel() != old.getLevel() && count(old.getLevel()) - 1 < MIN_PER_LEVEL) {
-            throw new IllegalArgumentException("אי אפשר לשנות את הרמה: ברמה " + old.getLevel().getHebrewName()
-                    + " חייבות להישאר לפחות " + MIN_PER_LEVEL + " שאלות.");
+            throw new IllegalArgumentException(t("אי אפשר לשנות את הרמה: ברמה {0} חייבות להישאר לפחות {1} שאלות.",
+                    old.getLevel().getHebrewName(), MIN_PER_LEVEL));
         }
         List<Question> changed = new ArrayList<Question>(questions);
         changed.set(at, edited);
@@ -147,24 +149,24 @@ public final class QuestionBank {
     public void checkDelete(int id) {
         QuestionLevel level = questions.get(indexOf(id)).getLevel();
         if (count(level) - 1 < MIN_PER_LEVEL) {
-            throw new IllegalArgumentException("אי אפשר למחוק: ברמה " + level.getHebrewName()
-                    + " חייבות להישאר לפחות " + MIN_PER_LEVEL + " שאלות.");
+            throw new IllegalArgumentException(t("אי אפשר למחוק: ברמה {0} חייבות להישאר לפחות {1} שאלות.",
+                    level.getHebrewName(), MIN_PER_LEVEL));
         }
     }
 
     /** Checks what the admin typed, in the order of the form, and builds the question. */
     private static Question build(int id, QuestionLevel level, String text, List<String> answers, int correctIndex) {
         if (level == null) {
-            throw new IllegalArgumentException("צריך לבחור רמת קושי.");
+            throw new IllegalArgumentException(t("צריך לבחור רמת קושי."));
         }
         if (text != null && text.trim().length() > MAX_TEXT) {
-            throw new IllegalArgumentException("טקסט השאלה ארוך מדי: עד " + MAX_TEXT + " תווים.");
+            throw new IllegalArgumentException(t("טקסט השאלה ארוך מדי: עד {0} תווים.", MAX_TEXT));
         }
         if (answers != null) {
             for (int i = 0; i < answers.size(); i++) {
                 String answer = answers.get(i);
                 if (answer != null && answer.trim().length() > MAX_ANSWER) {
-                    throw new IllegalArgumentException("תשובה " + (i + 1) + " ארוכה מדי: עד " + MAX_ANSWER + " תווים.");
+                    throw new IllegalArgumentException(t("תשובה {0} ארוכה מדי: עד {1} תווים.", i + 1, MAX_ANSWER));
                 }
             }
         }
@@ -177,7 +179,7 @@ public final class QuestionBank {
             throw new IllegalArgumentException(e.getMessage() + ".");
         }
         if (correctIndex < 0 || correctIndex >= Question.ANSWERS) {
-            throw new IllegalArgumentException("צריך לסמן איזו תשובה נכונה.");
+            throw new IllegalArgumentException(t("צריך לסמן איזו תשובה נכונה."));
         }
         return built;
     }
@@ -193,7 +195,7 @@ public final class QuestionBank {
                 return i;
             }
         }
-        throw new IllegalArgumentException("השאלה כבר לא נמצאת במאגר.");
+        throw new IllegalArgumentException(t("השאלה כבר לא נמצאת במאגר."));
     }
 
     private int nextId() {

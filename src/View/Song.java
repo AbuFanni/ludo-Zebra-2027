@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 /**
  * The songs that can play in the background. The files are in View/sounds, and the player chooses one on
  * the settings page. The first one plays until another is chosen.
@@ -23,7 +25,7 @@ public enum Song {
     /** @return the name on the settings page */
     @Override
     public String toString() {
-        return title;
+        return t(title);
     }
 
     String resource() {

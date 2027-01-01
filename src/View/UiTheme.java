@@ -2,6 +2,8 @@ package View;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.ComponentOrientation;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -19,6 +21,7 @@ import javax.swing.JLabel;
 import Model.Difficulty;
 import Model.PlayerColor;
 import Model.QuestionLevel;
+import Model.Texts;
 
 /**
  * העיצוב המשותף לכל המסכים: הצבעים, הגופנים והכפתורים של הזהות של קבוצת Zebra.
@@ -143,6 +146,22 @@ public final class UiTheme {
                 (int) (a.getRed() * r + b.getRed() * (1 - r)),
                 (int) (a.getGreen() * r + b.getGreen() * (1 - r)),
                 (int) (a.getBlue() * r + b.getBlue() * (1 - r)));
+    }
+
+    /** @return the direction of the screens in the chosen language */
+    public static ComponentOrientation orientation() {
+        return Texts.isRightToLeft() ? ComponentOrientation.RIGHT_TO_LEFT : ComponentOrientation.LEFT_TO_RIGHT;
+    }
+
+    /** @return where a line starts in a column of a BoxLayout: on the right in Hebrew and Arabic, on the left in English */
+    static float startAlignment() {
+        return Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT;
+    }
+
+    /** Gives a button its usual width, or more when its text in the chosen language needs it. */
+    static void size(JButton button, int width, int height) {
+        int text = button.getFontMetrics(button.getFont()).stringWidth(button.getText());
+        button.setPreferredSize(new Dimension(Math.max(width, text + 52), height));
     }
 
     public static JLabel label(String text, Font font, Color color) {

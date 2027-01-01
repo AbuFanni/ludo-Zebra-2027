@@ -1,9 +1,10 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -19,6 +20,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import Model.Language;
 import Model.Settings;
 
 /**
@@ -34,33 +36,35 @@ public class SettingsPanel extends WideCardPanel {
     private static final int ROOMY_FROM = 770;
     static final String CREDIT = "\u200EDance of the Sugar Plum Fairy: Kevin MacLeod (incompetech.com), CC BY 3.0";
 
-    private final VolumeSlider soundSlider = new VolumeSlider("עוצמת הצלילים");
-    private final VolumeSlider musicSlider = new VolumeSlider("עוצמת המוזיקה");
+    private final VolumeSlider soundSlider = new VolumeSlider(t("עוצמת הצלילים"));
+    private final VolumeSlider musicSlider = new VolumeSlider(t("עוצמת המוזיקה"));
     private final JComboBox<Song> songBox = new JComboBox<Song>(Song.values());
-    private final JComboBox<String> speedBox = new JComboBox<String>(new String[]{"רגילה", "מהירה"});
-    private final JComboBox<String> animationBox = new JComboBox<String>(new String[]{"פועלות", "כבויות"});
+    private final JComboBox<String> speedBox = new JComboBox<String>(new String[]{t("רגילה"), t("מהירה")});
+    private final JComboBox<String> animationBox = new JComboBox<String>(new String[]{t("פועלות"), t("כבויות")});
+    private final JComboBox<Language> languageBox = new JComboBox<Language>(Language.values());
     private final JLabel message = UiTheme.label(" ", UiTheme.SMALL, UiTheme.ERROR);
-    private final JButton backButton = UiTheme.primaryButton("חזרה לתפריט");
-    private final JButton resetButton = UiTheme.secondaryButton("איפוס ההגדרות");
+    private final JButton backButton = UiTheme.primaryButton(t("חזרה לתפריט"));
+    private final JButton resetButton = UiTheme.secondaryButton(t("איפוס ההגדרות"));
     private final List<JComponent> pillRows = new ArrayList<JComponent>();
     private final JPanel form = new JPanel(new GridBagLayout());
     private Boolean roomy;
 
     public SettingsPanel() {
         super(FORM_WIDTH);
-        content.add(title("הגדרות", true), BorderLayout.NORTH);
+        content.add(title(t("הגדרות"), true), BorderLayout.NORTH);
         form.setOpaque(false);
-        row(0, "עוצמת הצלילים", soundSlider);
-        row(1, "עוצמת המוזיקה", musicSlider);
-        row(2, "שיר הרקע", pills(songBox));
-        row(3, "מהירות הכלים", pills(speedBox));
-        row(4, "אנימציות", pills(animationBox));
+        row(0, t("עוצמת הצלילים"), soundSlider);
+        row(1, t("עוצמת המוזיקה"), musicSlider);
+        row(2, t("שיר הרקע"), pills(songBox));
+        row(3, t("מהירות הכלים"), pills(speedBox));
+        row(4, t("אנימציות"), pills(animationBox));
+        row(5, t("שפה"), pills(languageBox));
         GridBagConstraints c = new GridBagConstraints();
-        c.gridy = 5;
+        c.gridy = 6;
         c.gridwidth = 2;
         c.insets = new Insets(4, 8, 0, 8);
         form.add(UiTheme.label(CREDIT, UiTheme.SMALL, UiTheme.MUTED), c);
-        c.gridy = 6;
+        c.gridy = 7;
         c.insets = new Insets(0, 8, 0, 8);
         form.add(message, c);
         content.add(form, BorderLayout.CENTER);
@@ -71,7 +75,7 @@ public class SettingsPanel extends WideCardPanel {
         buttons.add(backButton);
         buttons.add(resetButton);
         content.add(buttons, BorderLayout.SOUTH);
-        applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        applyComponentOrientation(UiTheme.orientation());
     }
 
     private JComponent pills(JComboBox<?> box) {
@@ -122,6 +126,7 @@ public class SettingsPanel extends WideCardPanel {
         musicSlider.setValue(settings.getMusicVolume());
         songBox.setSelectedItem(Song.of(settings.getSong()));
         speedBox.setSelectedIndex(settings.isFastPawns() ? 1 : 0);
+        languageBox.setSelectedItem(settings.getLanguage());
         animationBox.setSelectedIndex(settings.isAnimations() ? 0 : 1);
     }
 
@@ -154,6 +159,10 @@ public class SettingsPanel extends WideCardPanel {
     /** @return the first choice is on, and the second is off */
     public JComboBox<String> getAnimationBox() {
         return animationBox;
+    }
+
+    public JComboBox<Language> getLanguageBox() {
+        return languageBox;
     }
 
     public JButton getBackButton() {

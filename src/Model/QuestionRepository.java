@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.io.File;
 import java.io.IOException;
 import java.sql.Connection;
@@ -110,12 +112,12 @@ public class QuestionRepository {
             throw new QuestionFileException(badPath);
         }
         if (!file.isFile()) {
-            throw new QuestionFileException("קובץ השאלות " + file.getName() + " לא נמצא.");
+            throw new QuestionFileException(t("קובץ השאלות {0} לא נמצא.", file.getName()));
         }
         List<Question> questions = new ArrayList<Question>();
         try (Connection c = connect(false)) {
             if (!hasTable(c)) {
-                throw new QuestionFileException("קובץ השאלות פגום: אין בו טבלת שאלות.");
+                throw new QuestionFileException(t("קובץ השאלות פגום: אין בו טבלת שאלות."));
             }
             try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(SELECT)) {
                 int row = 0;
@@ -130,13 +132,12 @@ public class QuestionRepository {
             if (isInUse(e)) {
                 throw new QuestionFileException(inUseMessage(), e);
             }
-            throw new QuestionFileException("קובץ השאלות " + file.getName()
-                    + " פגום או לא נפתח במפתח שלנו (" + e.getErrorCode() + ").", e);
+            throw new QuestionFileException(t("קובץ השאלות {0} פגום או לא נפתח במפתח שלנו ({1}).",
+                    file.getName(), e.getErrorCode()), e);
         }
         for (QuestionLevel level : QuestionLevel.values()) {
             if (count(questions, level) == 0) {
-                throw new QuestionFileException("קובץ השאלות פגום: אין בו שאלות ברמה "
-                        + level.getHebrewName() + ".");
+                throw new QuestionFileException(t("קובץ השאלות פגום: אין בו שאלות ברמה {0}.", level.getHebrewName()));
             }
         }
         return questions;
@@ -194,7 +195,7 @@ public class QuestionRepository {
             if (isInUse(e)) {
                 throw new IOException(inUseMessage(), e);
             }
-            throw new IOException("לא הצלחנו לשמור את השאלות: " + e.getMessage(), e);
+            throw new IOException(t("לא הצלחנו לשמור את השאלות: {0}", e.getMessage()), e);
         }
     }
 
@@ -225,7 +226,7 @@ public class QuestionRepository {
             throw new IOException(badPath);
         }
         if (!file.isFile()) {
-            throw new IOException("קובץ השאלות " + file.getName() + " לא נמצא.");
+            throw new IOException(t("קובץ השאלות {0} לא נמצא.", file.getName()));
         }
         try (Connection c = connect(false)) {
             c.setAutoCommit(false);
@@ -258,7 +259,7 @@ public class QuestionRepository {
             if (isInUse(e)) {
                 throw new IOException(inUseMessage(), e);
             }
-            throw new IOException("לא הצלחנו לרשום את התשובה: " + e.getMessage(), e);
+            throw new IOException(t("לא הצלחנו לרשום את התשובה: {0}", e.getMessage()), e);
         }
     }
 
@@ -275,7 +276,7 @@ public class QuestionRepository {
             throw new QuestionFileException(badPath);
         }
         if (!file.isFile()) {
-            throw new QuestionFileException("קובץ השאלות " + file.getName() + " לא נמצא.");
+            throw new QuestionFileException(t("קובץ השאלות {0} לא נמצא.", file.getName()));
         }
         Map<Integer, QuestionStat> stats = new LinkedHashMap<Integer, QuestionStat>();
         try (Connection c = connect(false)) {
@@ -289,7 +290,8 @@ public class QuestionRepository {
                     try {
                         stats.put(id, new QuestionStat(id, rs.getInt(2), rs.getInt(3)));
                     } catch (IllegalArgumentException e) {
-                        throw new QuestionFileException("נתוני הסטטיסטיקה של שאלה " + id + " פגומים: " + e.getMessage() + ".");
+                        throw new QuestionFileException(t("נתוני הסטטיסטיקה של שאלה {0} פגומים: {1}.",
+                                id, e.getMessage()));
                     }
                 }
             }
@@ -299,7 +301,7 @@ public class QuestionRepository {
             if (isInUse(e)) {
                 throw new QuestionFileException(inUseMessage(), e);
             }
-            throw new QuestionFileException("לא הצלחנו לקרוא את הסטטיסטיקה (" + e.getErrorCode() + ").", e);
+            throw new QuestionFileException(t("לא הצלחנו לקרוא את הסטטיסטיקה ({0}).", e.getErrorCode()), e);
         }
         return stats;
     }
@@ -310,7 +312,7 @@ public class QuestionRepository {
      */
     public void resetStats() throws IOException {
         if (!file.isFile()) {
-            throw new IOException("קובץ השאלות " + file.getName() + " לא נמצא.");
+            throw new IOException(t("קובץ השאלות {0} לא נמצא.", file.getName()));
         }
         try (Connection c = connect(false); Statement s = c.createStatement()) {
             s.execute(CREATE_STATS);
@@ -319,7 +321,7 @@ public class QuestionRepository {
             if (isInUse(e)) {
                 throw new IOException(inUseMessage(), e);
             }
-            throw new IOException("לא הצלחנו לאפס את הסטטיסטיקה: " + e.getMessage(), e);
+            throw new IOException(t("לא הצלחנו לאפס את הסטטיסטיקה: {0}", e.getMessage()), e);
         }
     }
 
@@ -355,8 +357,7 @@ public class QuestionRepository {
     }
 
     private String inUseMessage() {
-        return "קובץ השאלות " + file.getName()
-                + " פתוח בעותק אחר של המשחק. סגרו את העותק השני ונסו שוב.";
+        return t("קובץ השאלות {0} פתוח בעותק אחר של המשחק. סגרו את העותק השני ונסו שוב.", file.getName());
     }
 
     /**
@@ -367,8 +368,8 @@ public class QuestionRepository {
      */
     String pathProblem() {
         if (file.getAbsolutePath().indexOf(';') >= 0) {
-            return "אי אפשר לשמור את קובץ השאלות בתיקייה שיש בנתיב שלה התו ';' ("
-                    + file.getAbsoluteFile().getParent() + "). העבירו את המשחק לתיקייה בלי ';'.";
+            return t("אי אפשר לשמור את קובץ השאלות בתיקייה שיש בנתיב שלה התו ';' ({0}). העבירו את המשחק לתיקייה בלי ';'.",
+                    file.getAbsoluteFile().getParent());
         }
         return null;
     }
@@ -390,7 +391,7 @@ public class QuestionRepository {
         try {
             level = QuestionLevel.valueOf(levelName.trim());
         } catch (IllegalArgumentException e) {
-            throw damaged(row, "רמה לא מוכרת: " + levelName);
+            throw damaged(row, t("רמה לא מוכרת: {0}", levelName));
         }
         List<String> answers = Arrays.asList(rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7));
         int correct = rs.getInt(8);
@@ -402,7 +403,7 @@ public class QuestionRepository {
     }
 
     private static QuestionFileException damaged(int row, String why) {
-        return new QuestionFileException("קובץ השאלות פגום (רשומה " + row + "): " + why + ".");
+        return new QuestionFileException(t("קובץ השאלות פגום (רשומה {0}): {1}.", row, why));
     }
 
     static int count(List<Question> questions, QuestionLevel level) {

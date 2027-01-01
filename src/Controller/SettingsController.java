@@ -1,7 +1,10 @@
 package Controller;
 
+import static Model.Texts.t;
+
 import java.io.IOException;
 
+import Model.Language;
 import Model.Settings;
 import View.MainFrame;
 import View.SettingsPanel;
@@ -20,6 +23,8 @@ public final class SettingsController {
     private final MainFrame frame;
     private final SettingsPanel view;
     private final SoundController sounds;
+    /** Opens the window again in another language. */
+    private Runnable languageListener = () -> { };
 
     public SettingsController(Settings settings, MainFrame frame, SoundController sounds) {
         this.settings = settings;
@@ -68,11 +73,24 @@ public final class SettingsController {
                 applyAndSave();
             }
         });
+        view.getLanguageBox().addActionListener(e -> {
+            Language chosen = (Language) view.getLanguageBox().getSelectedItem();
+            if (chosen != settings.getLanguage()) {
+                settings.setLanguage(chosen);
+                save();
+                languageListener.run();
+            }
+        });
         view.getResetButton().addActionListener(e -> {
             settings.reset();
             view.show(settings);
             applyAndSave();
         });
+    }
+
+    /** @param listener runs after the player chose another language, when it is already saved */
+    void onLanguageChanged(Runnable listener) {
+        languageListener = listener;
     }
 
     public void open() {
@@ -99,7 +117,7 @@ public final class SettingsController {
             view.showMessage(null);
         } catch (IOException e) {
             System.err.println("Cannot save the settings: " + e);
-            view.showMessage(NOT_SAVED);
+            view.showMessage(t(NOT_SAVED));
         }
     }
 }

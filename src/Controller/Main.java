@@ -11,9 +11,11 @@ import Model.HistoryRepository;
 import Model.AdminAccount;
 import Model.QuestionRepository;
 import Model.Settings;
+import Model.Texts;
 import View.Dialogs;
 import View.MainFrame;
 import View.SoundMixer;
+import View.SoundPlayer;
 
 /**
  * נקודת הכניסה של Ludo Zebra.
@@ -36,15 +38,39 @@ public final class Main {
             // נשארים עם ברירת המחדל
         }
         SwingUtilities.invokeLater(() -> {
-            Dialogs.installHebrewDefaults();
-            MainFrame frame = new MainFrame();
             HistoryRepository history = new HistoryRepository(new File(appDirectory(), HistoryRepository.DEFAULT_FILE));
             QuestionRepository questions = new QuestionRepository(new File(appDirectory(), QuestionRepository.DEFAULT_FILE));
             createQuestionsFile(questions);
             AdminAccount admin = new AdminAccount(new File(appDirectory(), AdminAccount.DEFAULT_FILE));
             Settings settings = new Settings(new File(appDirectory(), Settings.DEFAULT_FILE));
-            new MainController(frame, history, questions, admin, SoundMixer.start(), settings).start();
+            open(null, history, questions, admin, SoundMixer.start(), settings);
         });
+    }
+
+    /**
+     * Opens the window in the language of the settings. Every screen takes its texts when it is built, so
+     * another language means a new window in the place of the old one. The language is chosen on the
+     * settings page, and no game runs then.
+     *
+     * @param old the window in the language before, or null when the program starts
+     */
+    static MainFrame open(MainFrame old, HistoryRepository history, QuestionRepository questions,
+            AdminAccount admin, SoundPlayer player, Settings settings) {
+        Texts.setLanguage(settings.getLanguage());
+        Dialogs.installDefaults();
+        MainFrame frame = new MainFrame();
+        if (old != null) {
+            frame.takePlaceOf(old);
+        }
+        MainController controller = new MainController(frame, history, questions, admin, player, settings);
+        controller.onLanguageChanged(() -> SwingUtilities.invokeLater(
+                () -> open(frame, history, questions, admin, player, settings)));
+        controller.start();
+        if (old != null) {
+            controller.showSettings();
+            old.dispose();
+        }
+        return frame;
     }
 
     /**

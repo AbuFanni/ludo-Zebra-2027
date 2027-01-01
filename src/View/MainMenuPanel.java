@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -56,14 +58,14 @@ public class MainMenuPanel extends JPanel {
     private static final int FACE_MILLIS = 70;
     private static final double[] DIE_TURN = {12, -10};
 
-    private final JButton newGameButton = new MenuButton("משחק חדש", MenuButton.Kind.PRIMARY, MenuButton.Glyph.PLAY);
+    private final JButton newGameButton = new MenuButton(t("משחק חדש"), MenuButton.Kind.PRIMARY, MenuButton.Glyph.PLAY);
     private final JButton historyButton =
-            new MenuButton("היסטוריית משחקים", MenuButton.Kind.SECONDARY, MenuButton.Glyph.CLOCK);
+            new MenuButton(t("היסטוריית משחקים"), MenuButton.Kind.SECONDARY, MenuButton.Glyph.CLOCK);
     private final JButton questionsButton =
-            new MenuButton("ניהול שאלות", MenuButton.Kind.SECONDARY, MenuButton.Glyph.QUESTION);
+            new MenuButton(t("ניהול שאלות"), MenuButton.Kind.SECONDARY, MenuButton.Glyph.QUESTION);
     private final JButton settingsButton =
-            new MenuButton("הגדרות", MenuButton.Kind.SECONDARY, MenuButton.Glyph.SLIDERS);
-    private final JButton exitButton = new MenuButton("יציאה", MenuButton.Kind.EXIT, MenuButton.Glyph.NONE);
+            new MenuButton(t("הגדרות"), MenuButton.Kind.SECONDARY, MenuButton.Glyph.SLIDERS);
+    private final JButton exitButton = new MenuButton(t("יציאה"), MenuButton.Kind.EXIT, MenuButton.Glyph.NONE);
     private final JLabel name = UiTheme.label(NAME, nameFont(), UiTheme.INK);
     private final JPanel column = new JPanel();
     private final Box.Filler topGap = MenuCard.gap(104);
@@ -99,7 +101,7 @@ public class MainMenuPanel extends JPanel {
         column.add(nameGap);
         stack(column, new ColourStripe(), 0);
         column.add(stripeGap);
-        stack(column, UiTheme.label("לודו עם שאלות בהנדסת תוכנה", UiTheme.SUBTITLE.deriveFont(18f), UiTheme.LINE), 0);
+        stack(column, UiTheme.label(t("לודו עם שאלות בהנדסת תוכנה"), UiTheme.SUBTITLE.deriveFont(18f), UiTheme.LINE), 0);
         column.add(taglineGap);
         JButton[] wide = {newGameButton, historyButton, questionsButton, settingsButton};
         for (int i = 0; i < wide.length; i++) {

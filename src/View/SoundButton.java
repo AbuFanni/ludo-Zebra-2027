@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.Graphics2D;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Line2D;
@@ -23,7 +25,7 @@ public final class SoundButton extends RoundButton {
     /** Shows if the sounds are on or off. */
     public void setSoundOn(boolean soundOn) {
         this.soundOn = soundOn;
-        explain(soundOn ? "השתקת הצלילים" : "הפעלת הצלילים");
+        explain(soundOn ? t("השתקת הצלילים") : t("הפעלת הצלילים"));
     }
 
     public boolean isSoundOn() {

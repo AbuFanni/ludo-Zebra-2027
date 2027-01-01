@@ -1,7 +1,6 @@
 package View;
 
 import java.awt.CardLayout;
-import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.Window;
@@ -83,7 +82,7 @@ public class MainFrame extends JFrame {
             }
         });
         placeSoundButton();
-        applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        applyComponentOrientation(UiTheme.orientation());
         setIconImages(ZebraArt.windowIcons());
         root.setBackground(UiTheme.BACKGROUND);
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
@@ -94,6 +93,14 @@ public class MainFrame extends JFrame {
         setLocationRelativeTo(null);
         // the window opens as large as the screen; the size above is the one it gets when it is made smaller
         setExtendedState(MAXIMIZED_BOTH);
+    }
+
+    /** Opens at the same place and in the same size as another window (when the language changes). */
+    public void takePlaceOf(MainFrame old) {
+        int state = old.getExtendedState();
+        setExtendedState(NORMAL);
+        setBounds(old.getBounds());
+        setExtendedState(state);
     }
 
     /** The first time the window is shown on a Mac, it goes to the full screen of the system. */

@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BasicStroke;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -32,7 +34,7 @@ final class ClockFace extends JPanel {
     /** @param time HH:MM:SS */
     void setTime(String time) {
         this.time = time;
-        getAccessibleContext().setAccessibleName("זמן המשחק " + time);
+        getAccessibleContext().setAccessibleName(t("זמן המשחק {0}", time));
         repaint();
     }
 

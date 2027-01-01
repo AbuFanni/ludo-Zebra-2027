@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 /**
  * הצבעים של השחקנים (FR-05), לפי סדר הפינות עם כיוון השעון:
  * ירוק בפינה השמאלית העליונה, צהוב בימנית העליונה, כחול בימנית התחתונה ואדום בשמאלית התחתונה.
@@ -22,7 +24,7 @@ public enum PlayerColor {
 
     /** @return שם הצבע בעברית */
     public String getHebrewName() {
-        return hebrewName;
+        return t(hebrewName);
     }
 
     /**
@@ -35,6 +37,6 @@ public enum PlayerColor {
 
     @Override
     public String toString() {
-        return hebrewName;
+        return t(hebrewName);
     }
 }

@@ -34,6 +34,7 @@ import Model.BoardBuilder;
 import Model.Difficulty;
 import Model.Player;
 import Model.PlayerColor;
+import Model.Texts;
 
 /**
  * What all the parts of the game screen share: the colours of the printed board, the two fonts, the
@@ -113,7 +114,8 @@ final class GameArt {
     static AttributedString written(String text, Font font) {
         AttributedString s = new AttributedString(text);
         s.addAttribute(TextAttribute.FONT, font);
-        s.addAttribute(TextAttribute.RUN_DIRECTION, TextAttribute.RUN_DIRECTION_RTL);
+        s.addAttribute(TextAttribute.RUN_DIRECTION, Texts.isRightToLeft()
+                ? TextAttribute.RUN_DIRECTION_RTL : TextAttribute.RUN_DIRECTION_LTR);
         Font other = (font.getFontName().equals(TEXT.getFontName()) ? UiTheme.BODY : UiTheme.HEADING)
                 .deriveFont(font.getSize2D() * .94f);
         for (int i = 0; i < text.length(); i++) {

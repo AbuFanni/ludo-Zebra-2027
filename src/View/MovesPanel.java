@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics;
@@ -17,6 +19,7 @@ import javax.swing.JPanel;
 
 import Model.Player;
 import Model.PlayerColor;
+import Model.Texts;
 
 /**
  * The last events of the game, the newest first (FR-14). The names of the players are on small tags in
@@ -34,7 +37,7 @@ final class MovesPanel extends JPanel {
     private static final char LEFT_TO_RIGHT = '\u202A';
     private static final char END = '\u202C';
     /** What can be before a name: "של נור", or "יצא 6: נור". At the start of a line there is always a name too. */
-    private static final String[] BEFORE_NAME = {"של ", ": "};
+    private static final String[] BEFORE_NAME = {"של ", ": ", "of ", "للاعب "};
 
     private final List<String> events = new ArrayList<String>();
     private transient List<Player> players = new ArrayList<Player>();
@@ -45,7 +48,7 @@ final class MovesPanel extends JPanel {
 
     MovesPanel() {
         setOpaque(false);
-        getAccessibleContext().setAccessibleName("מהלכים אחרונים");
+        getAccessibleContext().setAccessibleName(t("מהלכים אחרונים"));
         addMouseWheelListener(e -> scroll(e.getWheelRotation()));
     }
 
@@ -212,7 +215,7 @@ final class MovesPanel extends JPanel {
         g.setColor(GameArt.alpha(GameArt.BRASS, 150));
         g.setStroke(new BasicStroke(1.1f));
         g.draw(GameArt.box(4, 4, w - 8, h - 8, 6));
-        GameArt.centered(g, "מהלכים אחרונים", GameArt.TITLE, size * 1.08, GameArt.GOLD, w / 2, size * 1.85, w - 2 * side);
+        GameArt.centered(g, t("מהלכים אחרונים"), GameArt.TITLE, size * 1.08, GameArt.GOLD, w / 2, size * 1.85, w - 2 * side);
         double y = head;
         for (int i = 0; i < shown.size(); i++) {
             g.setColor(GameArt.alpha(GameArt.IVORY, 38));
@@ -220,7 +223,7 @@ final class MovesPanel extends JPanel {
             y += gap / 2;
             g.setColor(GameArt.alpha(GameArt.IVORY, first + i == 0 ? 255 : 175));
             for (TextLayout t : shown.get(i)) {
-                t.draw(g, (float) (w - side - t.getAdvance()), (float) (y + line * .5 + size * .36));
+                t.draw(g, (float) (Texts.isRightToLeft() ? w - side - t.getAdvance() : side), (float) (y + line * .5 + size * .36));
                 y += line;
             }
             y += gap / 2;
@@ -229,7 +232,7 @@ final class MovesPanel extends JPanel {
             double all = h - head - foot;
             double bar = Math.max(size, all * shown.size() / events.size());
             g.setColor(GameArt.alpha(GameArt.BRASS, 170));
-            g.fill(GameArt.box(8, head + (all - bar) * first / Math.max(1, events.size() - shown.size()), 3, bar, 3));
+            g.fill(GameArt.box(Texts.isRightToLeft() ? 8 : w - 11, head + (all - bar) * first / Math.max(1, events.size() - shown.size()), 3, bar, 3));
         }
         g.dispose();
     }

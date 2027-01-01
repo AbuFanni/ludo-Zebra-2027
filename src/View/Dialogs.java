@@ -1,8 +1,9 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.ComponentOrientation;
 import java.awt.Container;
 import java.awt.Dimension;
 import javax.swing.ImageIcon;
@@ -25,12 +26,12 @@ public final class Dialogs {
     private Dialogs() {
     }
 
-    /** מגדיר את כפתורי חלונות ההודעה בעברית. נקרא פעם אחת בתחילת התוכנית. */
-    public static void installHebrewDefaults() {
-        UIManager.put("OptionPane.yesButtonText", "כן");
-        UIManager.put("OptionPane.noButtonText", "לא");
-        UIManager.put("OptionPane.okButtonText", "אישור");
-        UIManager.put("OptionPane.cancelButtonText", "ביטול");
+    /** מגדיר את כפתורי חלונות ההודעה בשפה שנבחרה. נקרא בכל פעם שהחלון נפתח. */
+    public static void installDefaults() {
+        UIManager.put("OptionPane.yesButtonText", t("כן"));
+        UIManager.put("OptionPane.noButtonText", t("לא"));
+        UIManager.put("OptionPane.okButtonText", t("אישור"));
+        UIManager.put("OptionPane.cancelButtonText", t("ביטול"));
         UIManager.put("OptionPane.messageFont", UiTheme.BODY);
         UIManager.put("OptionPane.buttonFont", UiTheme.BODY);
         UIManager.put("OptionPane.messageForeground", UiTheme.TEXT);
@@ -61,14 +62,14 @@ public final class Dialogs {
     public static void info(Component parent, String title, String message) {
         JOptionPane pane = new JOptionPane(message, JOptionPane.INFORMATION_MESSAGE, JOptionPane.DEFAULT_OPTION,
                 logo());
-        options(pane, UiTheme.primaryButton("אישור"));
+        options(pane, UiTheme.primaryButton(t("אישור")));
         show(pane, parent, title);
     }
 
     /** מציג הודעת שגיאה, עם אייקון השגיאה הרגיל כדי שיהיה ברור שמשהו לא תקין. */
     public static void error(Component parent, String title, String message) {
         JOptionPane pane = new JOptionPane(message, JOptionPane.ERROR_MESSAGE);
-        options(pane, UiTheme.primaryButton("אישור"));
+        options(pane, UiTheme.primaryButton(t("אישור")));
         show(pane, parent, title);
     }
 
@@ -84,7 +85,7 @@ public final class Dialogs {
     }
 
     private static void show(JOptionPane pane, Component parent, String title) {
-        pane.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        pane.setComponentOrientation(UiTheme.orientation());
         paintWhite(pane, UiTheme.SURFACE);
         JDialog dialog = pane.createDialog(parent, title);
         dialog.getContentPane().setBackground(UiTheme.SURFACE);

@@ -1,9 +1,10 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.ComponentOrientation;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.GridLayout;
@@ -29,6 +30,7 @@ import Model.Pawn;
 import Model.Player;
 import Model.SurpriseEvent;
 import Model.SurpriseResult;
+import Model.Texts;
 
 /**
  * חלון ההפתעה (טבלה 2 ב-SRS): האירוע שהוגרל, על מי הוא חל, ובחירת יריב וכלי או כפתור הטלה כשצריך
@@ -61,7 +63,7 @@ public final class SurpriseDialog {
     private final JLabel description = new JLabel();
     private final SurpriseArt.Reel reel = new SurpriseArt.Reel();
     private final JButton actionButton;
-    private final JButton continueButton = UiTheme.primaryButton("המשך");
+    private final JButton continueButton = UiTheme.primaryButton(t("המשך"));
     private final Actions actions;
     private SurpriseResult result;
 
@@ -72,7 +74,7 @@ public final class SurpriseDialog {
         if (owner == null && parent instanceof Window) {
             owner = (Window) parent;
         }
-        dialog = new JDialog(owner, "הפתעה!", JDialog.DEFAULT_MODALITY_TYPE);
+        dialog = new JDialog(owner, t("הפתעה!"), JDialog.DEFAULT_MODALITY_TYPE);
         // אין אפשרות לוותר על האירוע (FR-44)
         dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
@@ -84,10 +86,10 @@ public final class SurpriseDialog {
         // שורת הכותרת: "הפתעה!" ועל מי האירוע חל
         JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setOpaque(false);
-        JLabel title = UiTheme.label("הפתעה!", UiTheme.TITLE.deriveFont(28f), UiTheme.INK);
+        JLabel title = UiTheme.label(t("הפתעה!"), UiTheme.TITLE.deriveFont(28f), UiTheme.INK);
         header.add(title, BorderLayout.LINE_START);
         Player player = pawn.getOwner();
-        JLabel who = new JLabel("חל על: " + player.getName());
+        JLabel who = new JLabel(t("חל על: {0}", player.getName()));
         who.setFont(UiTheme.BODY);
         who.setForeground(UiTheme.MUTED);
         who.setIcon(new Dot(UiTheme.toAwt(player.getColor())));
@@ -112,13 +114,13 @@ public final class SurpriseDialog {
         add(root, choices);
 
         if (event == SurpriseEvent.ULTRA_BOOST) {
-            actionButton = UiTheme.primaryButton("הטל קוביות");
+            actionButton = UiTheme.primaryButton(t("הטל קוביות"));
             actionButton.addActionListener(e -> done(this.actions.rollUltraBoost()));
         } else if (event == SurpriseEvent.MOVE_OPPONENT && !opponents.isEmpty()) {
             actionButton = null;
             showOpponents(opponents);
         } else {
-            String label = event == SurpriseEvent.MOVE_OPPONENT ? "אין יריב עם כלי במסלול – המשך" : "בצע";
+            String label = event == SurpriseEvent.MOVE_OPPONENT ? t("אין יריב עם כלי במסלול – המשך") : t("בצע");
             actionButton = UiTheme.primaryButton(label);
             actionButton.addActionListener(e -> done(this.actions.resolve()));
         }
@@ -144,7 +146,7 @@ public final class SurpriseDialog {
         frame.setBorder(BorderFactory.createLineBorder(UiTheme.INK, 2));
         frame.add(new SurpriseArt.Header(), BorderLayout.NORTH);
         frame.add(root, BorderLayout.CENTER);
-        frame.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        frame.applyComponentOrientation(UiTheme.orientation());
         dialog.setContentPane(frame);
         if (actionButton != null) {
             dialog.getRootPane().setDefaultButton(actionButton);
@@ -212,7 +214,7 @@ public final class SurpriseDialog {
     /** "הזזת כלי יריב": כפתור לכל יריב שיש לו כלי להזיז, ואחרי הבחירה כפתור לכל כלי שלו (FR-46, FR-47). */
     private void showOpponents(Map<Player, List<Pawn>> opponents) {
         choices.removeAll();
-        choices.add(label("בחרו יריב:"));
+        choices.add(label(t("בחרו יריב:")));
         JPanel row = new JPanel(new GridLayout(1, 0, 8, 0));
         row.setOpaque(false);
         for (Map.Entry<Player, List<Pawn>> entry : opponents.entrySet()) {
@@ -229,13 +231,13 @@ public final class SurpriseDialog {
 
     private void showPawns(Map<Player, List<Pawn>> opponents, Player opponent, List<Pawn> pawns) {
         choices.removeAll();
-        choices.add(label("בחרו כלי של " + opponent.getName() + ":"));
+        choices.add(label(t("בחרו כלי של {0}:", opponent.getName())));
         JPanel row = new JPanel(new GridLayout(0, 2, 8, 8));
         row.setOpaque(false);
         for (Pawn p : pawns) {
             // בלי סימני RLM: ב-Windows הם עלולים להפיל את ציור הטקסט (ראו QuestionDialog.answerHtml)
-            JButton b = UiTheme.secondaryButton("כלי " + (p.getNumber() + 1) + " – " + p.getPathIndex()
-                    + " צעדים מההתחלה");
+            JButton b = UiTheme.secondaryButton(t("כלי {0} – {1} צעדים מההתחלה",
+                    (p.getNumber() + 1), p.getPathIndex()));
             b.setIcon(new Dot(UiTheme.toAwt(p.getColor())));
             b.setPreferredSize(new java.awt.Dimension(210, 46));
             b.addActionListener(e -> done(actions.moveOpponent(p)));
@@ -243,7 +245,7 @@ public final class SurpriseDialog {
         }
         choices.add(row);
         if (opponents.size() > 1) {
-            JButton back = UiTheme.quietButton("יריב אחר");
+            JButton back = UiTheme.quietButton(t("יריב אחר"));
             back.addActionListener(e -> showOpponents(opponents));
             choices.add(back);
         }
@@ -265,7 +267,7 @@ public final class SurpriseDialog {
     }
 
     private void refresh() {
-        choices.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        choices.applyComponentOrientation(UiTheme.orientation());
         choices.revalidate();
         choices.repaint();
         dialog.pack();
@@ -279,70 +281,70 @@ public final class SurpriseDialog {
         StringBuilder sb = new StringBuilder();
         switch (r.getEvent()) {
             case JUMP_TO_FINISH:
-                sb.append("הכלי של ").append(owner.getName()).append(" קפץ לבית הסיום!");
+                sb.append(t("הכלי של {0} קפץ לבית הסיום!", owner.getName()));
                 break;
             case BACK_TO_BASE:
-                sb.append("הכלי של ").append(owner.getName()).append(" חזר לטירה.");
+                sb.append(t("הכלי של {0} חזר לטירה.", owner.getName()));
                 break;
             case BACK_THREE:
-                sb.append(backText("הכלי של " + owner.getName(), r, 3));
+                sb.append(backText(owner.getName(), r, 3));
                 break;
             case LOSE_NEXT_TURN:
-                sb.append(owner.getName()).append(" מפסיד את התור הבא.");
+                sb.append(t("{0} מפסיד את התור הבא.", owner.getName()));
                 break;
             case MOVE_OPPONENT:
                 if (r.isCancelled()) {
-                    sb.append("לאף יריב אין כלי במסלול המשותף, ולכן האירוע בוטל.");
+                    sb.append(t("לאף יריב אין כלי במסלול המשותף, ולכן האירוע בוטל."));
                 } else {
                     int want = (r.getStepRoll() + 1) / 2;
-                    sb.append("יצא ").append(r.getStepRoll()).append(" בקוביית הצעדים. ")
-                            .append(backText("הכלי של " + r.getMovedPawn().getOwner().getName(), r, want));
+                    sb.append(t("יצא {0} בקוביית הצעדים.", r.getStepRoll())).append(' ')
+                            .append(backText(r.getMovedPawn().getOwner().getName(), r, want));
                 }
                 break;
             case ULTRA_BOOST:
             default:
-                sb.append("בקוביית הצעדים יצא ").append(r.getStepRoll()).append(" וב-UltraBoost יצא ")
-                        .append(r.getUltraBoostRoll()).append(", ולכן זזים ").append(steps(r.getUltraBoostSteps()))
-                        .append('.');
+                sb.append(t("בקוביית הצעדים יצא {0} וב-UltraBoost יצא {1}, ולכן זזים {2}.", r.getStepRoll(),
+                        r.getUltraBoostRoll(), steps(r.getUltraBoostSteps())));
                 if (r.hasMoves()) {
-                    sb.append(" בחרו כלי מסומן על הלוח.");
+                    sb.append(t(" בחרו כלי מסומן על הלוח."));
                 } else if (r.getUltraBoostSteps() == 0 && r.getStepRoll() != 6) {
-                    sb.append(" במקדם 0 אף כלי לא זז.");
+                    sb.append(t(" במקדם 0 אף כלי לא זז."));
                 } else {
-                    sb.append(" אין מהלך חוקי.");
+                    sb.append(t(" אין מהלך חוקי."));
                 }
                 break;
         }
         for (Pawn eaten : r.getCaptured()) {
-            sb.append(" נאכל כלי של ").append(eaten.getOwner().getName()).append(", והוא חזר לטירה.");
+            sb.append(t(" נאכל כלי של {0}, והוא חזר לטירה.", eaten.getOwner().getName()));
         }
         if (r.isPlayerFinished()) {
-            sb.append(' ').append(owner.getName()).append(" סיים במקום ").append(owner.getPlace()).append('!');
+            sb.append(' ').append(t("{0} סיים במקום {1}!", owner.getName(), owner.getPlace()));
         }
         if (r.isContinues() && !r.hasMoves()) {
-            sb.append(" הכלי נחת על משבצת מיוחדת – היא מופעלת אחרי \"המשך\".");
+            sb.append(t(" הכלי נחת על משבצת מיוחדת – היא מופעלת אחרי \"המשך\"."));
         }
         if (r.isExtraTurn()) {
-            sb.append(" יצא 6: ממשיכים בהטלה נוספת.");
+            sb.append(t(" יצא 6: ממשיכים בהטלה נוספת."));
         }
         return sb.toString();
     }
 
-    private static String backText(String who, SurpriseResult r, int wanted) {
+    /** @param name the owner of the piece that went back */
+    private static String backText(String name, SurpriseResult r, int wanted) {
         int moved = r.getFrom() - r.getTo();
         if (r.getLimit() == AnswerResult.Limit.DOUBLE_BLOCK) {
-            return moved == 0 ? who + " לא זז: Double Block חוסם את הדרך."
-                    : who + " חזר " + steps(moved) + " ונעצר לפני Double Block.";
+            return moved == 0 ? t("הכלי של {0} לא זז: Double Block חוסם את הדרך.", name)
+                    : t("הכלי של {0} חזר {1} ונעצר לפני Double Block.", name, steps(moved));
         }
         if (r.getLimit() == AnswerResult.Limit.START_SQUARE || moved < wanted) {
-            return moved == 0 ? who + " כבר במשבצת ההתחלה, ולא חוזר מעבר לה."
-                    : who + " חזר " + steps(moved) + ", עד משבצת ההתחלה.";
+            return moved == 0 ? t("הכלי של {0} כבר במשבצת ההתחלה, ולא חוזר מעבר לה.", name)
+                    : t("הכלי של {0} חזר {1}, עד משבצת ההתחלה.", name, steps(moved));
         }
-        return who + " חזר " + steps(moved) + " אחורה.";
+        return t("הכלי של {0} חזר {1} אחורה.", name, steps(moved));
     }
 
     private static String steps(int n) {
-        return n == 1 ? "צעד אחד" : n + " צעדים";
+        return Texts.steps(n);
     }
 
     private static JLabel label(String text) {
@@ -350,13 +352,14 @@ public final class SurpriseDialog {
         l.setFont(UiTheme.BODY);
         l.setForeground(UiTheme.MUTED);
         l.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
-        l.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        l.setAlignmentX(UiTheme.startAlignment());
         return l;
     }
 
     private static String html(String text, boolean bold) {
         String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        return "<html><div dir='rtl' style='width:" + TEXT_WIDTH + "px;text-align:right'>"
+        return "<html><div dir='" + (Texts.isRightToLeft() ? "rtl" : "ltr") + "' style='width:" + TEXT_WIDTH
+                + "px;text-align:" + (Texts.isRightToLeft() ? "right" : "left") + "'>"
                 + (bold ? "<b>" + safe + "</b>" : safe) + "</div></html>";
     }
 

@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 /**
  * ששת אירועי ההפתעה וההסתברות של כל אחד, לפי מסמך הפרויקט (FR-44).
  * סכום האחוזים הוא 100.
@@ -43,12 +45,12 @@ public enum SurpriseEvent {
     }
 
     public String getHebrewName() {
-        return hebrewName;
+        return t(hebrewName);
     }
 
     /** @return הסבר קצר למשתמש על מה שהאירוע עושה */
     public String getDescription() {
-        return description;
+        return t(description);
     }
 
     /** @return true אם צריך בחירה של השחקן (יריב וכלי, או הטלה) לפני שהאירוע מתבצע */

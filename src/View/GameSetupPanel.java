@@ -1,9 +1,10 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -33,6 +34,7 @@ import Model.Difficulty;
 import Model.GameSetupValidator;
 import Model.PlayerColor;
 import Model.SetupValidationResult;
+import Model.Texts;
 
 /**
  * מסך הגדרת משחק: מספר שחקנים, רמה, ושם וצבע לכל שחקן, עם הודעת שגיאה ליד כל שדה שגוי
@@ -74,8 +76,8 @@ public class GameSetupPanel extends WideCardPanel {
     private final List<JLabel> colorErrors = new ArrayList<JLabel>();
     private final List<List<Component>> rows = new ArrayList<List<Component>>();
     private final JLabel generalError = UiTheme.label(" ", UiTheme.SMALL, UiTheme.ERROR);
-    private final JButton startButton = UiTheme.primaryButton("התחל משחק");
-    private final JButton backButton = UiTheme.secondaryButton("חזרה לתפריט");
+    private final JButton startButton = UiTheme.primaryButton(t("התחל משחק"));
+    private final JButton backButton = UiTheme.secondaryButton(t("חזרה לתפריט"));
     /** The numbers of players, as one row of buttons. */
     private final JComponent countRow;
     private final JPanel levels = new JPanel(new GridLayout(1, 3, 8, 0));
@@ -87,7 +89,7 @@ public class GameSetupPanel extends WideCardPanel {
     public GameSetupPanel() {
         // the form is in a card in the middle of the dark screen, like the other screens
         super(FORM_WIDTH);
-        content.add(title("הגדרת משחק חדש", true), BorderLayout.NORTH);
+        content.add(title(t("הגדרת משחק חדש"), true), BorderLayout.NORTH);
 
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
@@ -98,7 +100,7 @@ public class GameSetupPanel extends WideCardPanel {
         int row = 0;
         c.gridx = 0;
         c.gridy = row;
-        form.add(UiTheme.label("מספר שחקנים", SIDE_LABEL, UiTheme.INK), c);
+        form.add(UiTheme.label(t("מספר שחקנים"), SIDE_LABEL, UiTheme.INK), c);
         c.gridx = 1;
         // the numbers stand in one row of buttons; the list is not on the screen and only keeps the choice
         countRow = FormStyle.pills(playerCountBox, new Color[playerCountBox.getItemCount()]);
@@ -107,7 +109,7 @@ public class GameSetupPanel extends WideCardPanel {
 
         c.gridx = 0;
         c.gridy = row;
-        form.add(UiTheme.label("רמת קושי", SIDE_LABEL, UiTheme.INK), c);
+        form.add(UiTheme.label(t("רמת קושי"), SIDE_LABEL, UiTheme.INK), c);
         levels.setOpaque(false);
         ButtonGroup group = new ButtonGroup();
         for (Difficulty d : Difficulty.values()) {
@@ -128,19 +130,19 @@ public class GameSetupPanel extends WideCardPanel {
         c.gridy = row;
         // the column of the names takes the width that is left
         c.weightx = 1;
-        form.add(UiTheme.label("שם (עד 15 תווים)", UiTheme.SMALL, UiTheme.MUTED), c);
+        form.add(UiTheme.label(t("שם (עד 15 תווים)"), UiTheme.SMALL, UiTheme.MUTED), c);
         c.gridx = 2;
         c.weightx = 0;
-        form.add(UiTheme.label("צבע", UiTheme.SMALL, UiTheme.MUTED), c);
+        form.add(UiTheme.label(t("צבע"), UiTheme.SMALL, UiTheme.MUTED), c);
         row++;
 
         for (int i = 0; i < 4; i++) {
-            JLabel playerLabel = UiTheme.label("שחקן " + (i + 1), SIDE_LABEL, UiTheme.INK);
+            JLabel playerLabel = UiTheme.label(t("שחקן {0}", i + 1), SIDE_LABEL, UiTheme.INK);
             JTextField name = new JTextField(); // without columns: with them it does not keep the width of fit()
             name.setFont(UiTheme.BODY);
             FormStyle.field(name);
             name.setDisabledTextColor(UiTheme.MUTED); // the name of a computer: locked, but easy to read
-            JComboBox<String> kind = new JComboBox<String>(new String[]{PERSON, COMPUTER});
+            JComboBox<String> kind = new JComboBox<String>(Texts.all(PERSON, COMPUTER));
             JComponent kindRow = FormStyle.pills(kind, new Color[kind.getItemCount()]);
             kindRow.setVisible(i > 0);
             JPanel nameRow = new JPanel(new BorderLayout(8, 0));
@@ -196,7 +198,7 @@ public class GameSetupPanel extends WideCardPanel {
         content.add(buttons, BorderLayout.SOUTH);
 
         playerCountBox.addActionListener(e -> updateVisibleRows());
-        applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        applyComponentOrientation(UiTheme.orientation());
         reset();
     }
 
@@ -251,12 +253,12 @@ public class GameSetupPanel extends WideCardPanel {
     private static String boardLabel(Difficulty d) {
         switch (d) {
             case EASY:
-                return "לוח רגיל";
+                return t("לוח רגיל");
             case MEDIUM:
-                return "מסלול חיצוני נוסף";
+                return t("מסלול חיצוני נוסף");
             case HARD:
             default:
-                return "שני מסלולים חיצוניים";
+                return t("שני מסלולים חיצוניים");
         }
     }
 
@@ -279,7 +281,7 @@ public class GameSetupPanel extends WideCardPanel {
         playerCountBox.setSelectedItem(2);
         difficultyButtons.get(Difficulty.EASY).setSelected(true);
         for (int i = 0; i < nameFields.size(); i++) {
-            kindBoxes.get(i).setSelectedItem(PERSON);
+            kindBoxes.get(i).setSelectedIndex(0);
             nameFields.get(i).setText("");
             colorBoxes.get(i).setSelectedItem(DEFAULT_COLORS[i]);
         }
@@ -327,7 +329,7 @@ public class GameSetupPanel extends WideCardPanel {
     public List<Boolean> getComputers() {
         List<Boolean> computers = new ArrayList<Boolean>();
         for (JComboBox<String> kind : kindBoxes) {
-            computers.add(COMPUTER.equals(kind.getSelectedItem()));
+            computers.add(kind.getSelectedIndex() == 1);
         }
         return computers;
     }

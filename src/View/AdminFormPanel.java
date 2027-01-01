@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -338,9 +340,9 @@ abstract class AdminFormPanel extends JPanel {
         return field;
     }
 
-    /** Puts a part of a short form on the side where the Hebrew text starts. */
+    /** Puts a part of a short form on the side where the text starts. */
     private static JComponent start(JComponent c) {
-        c.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        c.setAlignmentX(UiTheme.startAlignment());
         return c;
     }
 
@@ -354,8 +356,8 @@ abstract class AdminFormPanel extends JPanel {
         hiddenChar = field.getEchoChar();
         JButton show = FormStyle.eye(field);
         // the eye has no text on the screen; the word is what a screen reader says
-        show.setText(SHOW);
-        show.setToolTipText(SHOW);
+        show.setText(t(SHOW));
+        show.setToolTipText(t(SHOW));
         show.addActionListener(e -> {
             boolean shown = !isShown(field);
             if (field == passwordFields.get(0)) {
@@ -385,8 +387,8 @@ abstract class AdminFormPanel extends JPanel {
 
     private void setShown(JPasswordField field, JButton button, boolean shown) {
         field.setEchoChar(shown ? (char) 0 : hiddenChar);
-        button.setText(shown ? HIDE : SHOW);
-        button.setToolTipText(shown ? HIDE : SHOW);
+        button.setText(t(shown ? HIDE : SHOW));
+        button.setToolTipText(t(shown ? HIDE : SHOW));
         button.repaint();
     }
 

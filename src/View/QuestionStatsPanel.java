@@ -1,10 +1,10 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.ComponentOrientation;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.ArrayList;
@@ -24,6 +24,7 @@ import javax.swing.table.TableCellRenderer;
 import Model.Question;
 import Model.QuestionLevel;
 import Model.QuestionStat;
+import Model.Texts;
 
 /**
  * מסך הסטטיסטיקה של המנהל (בונוס, מטלה 7): לכל שאלה כמה פעמים נשאלה, כמה ענו נכון, אחוז
@@ -46,7 +47,7 @@ public class QuestionStatsPanel extends WideCardPanel {
     /** כתום-אדום רך לשורה של שאלה שהרמה שלה לא מתאימה. */
     private static final Color MISMATCH = new Color(0xFBE0CC);
 
-    private final DefaultTableModel model = new DefaultTableModel(COLUMNS, 0) {
+    private final DefaultTableModel model = new DefaultTableModel(Texts.all(COLUMNS), 0) {
         private static final long serialVersionUID = 1L;
 
         @Override
@@ -68,8 +69,8 @@ public class QuestionStatsPanel extends WideCardPanel {
     };
     private final JLabel summary = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
     private final JLabel message = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
-    private final JButton resetButton = UiTheme.secondaryButton("איפוס הנתונים");
-    private final JButton backButton = UiTheme.primaryButton("חזרה לשאלות");
+    private final JButton resetButton = UiTheme.secondaryButton(t("איפוס הנתונים"));
+    private final JButton backButton = UiTheme.primaryButton(t("חזרה לשאלות"));
 
     /** השורות שמוצגות, לפי הסדר שבטבלה. */
     private final List<Row> rows = new ArrayList<Row>();
@@ -77,10 +78,9 @@ public class QuestionStatsPanel extends WideCardPanel {
     public QuestionStatsPanel() {
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(title("סטטיסטיקת שאלות", false), BorderLayout.LINE_START);
-        JLabel rule = UiTheme.label("<html>מתאימה לרמה: קלה " + QuestionStat.EASY_MIN + "% ומעלה · בינונית "
-                + QuestionStat.MEDIUM_MIN + "% עד " + QuestionStat.MEDIUM_MAX + "% · קשה עד " + QuestionStat.HARD_MAX
-                + "%<br>קובעים רק אחרי " + QuestionStat.MIN_ANSWERS + " תשובות לפחות</html>",
+        top.add(title(t("סטטיסטיקת שאלות"), false), BorderLayout.LINE_START);
+        JLabel rule = UiTheme.label(t("<html>מתאימה לרמה: קלה {0}% ומעלה · בינונית {1}% עד {2}% · קשה עד {3}%<br>קובעים רק אחרי {4} תשובות לפחות</html>",
+                QuestionStat.EASY_MIN, QuestionStat.MEDIUM_MIN, QuestionStat.MEDIUM_MAX, QuestionStat.HARD_MAX, QuestionStat.MIN_ANSWERS),
                 UiTheme.SMALL, UiTheme.MUTED);
         JPanel ruleRow = new JPanel(new BorderLayout());
         ruleRow.setOpaque(false);
@@ -88,7 +88,7 @@ public class QuestionStatsPanel extends WideCardPanel {
         top.add(ruleRow, BorderLayout.LINE_END);
         content.add(top, BorderLayout.NORTH);
 
-        table.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        table.setComponentOrientation(UiTheme.orientation());
         table.setDefaultRenderer(Object.class, new CellRenderer());
         table.setRowSelectionAllowed(false);
         int[] widths = {56, 96, 520, 80, 86, 80, 140};
@@ -96,14 +96,14 @@ public class QuestionStatsPanel extends WideCardPanel {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        scroll.setComponentOrientation(UiTheme.orientation());
         FormStyle.scroll(scroll);
         content.add(scroll, BorderLayout.CENTER);
 
         JPanel buttons = new JPanel(new GridLayout(1, 2, 10, 0));
         buttons.setOpaque(false);
         for (JButton b : new JButton[]{backButton, resetButton}) {
-            b.setPreferredSize(new Dimension(170, 46));
+            UiTheme.size(b, 170, 46);
             buttons.add(b);
         }
         JPanel buttonRow = new JPanel(new BorderLayout());
@@ -121,7 +121,7 @@ public class QuestionStatsPanel extends WideCardPanel {
         bottom.add(buttonRow);
         content.add(bottom, BorderLayout.SOUTH);
 
-        applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        applyComponentOrientation(UiTheme.orientation());
     }
 
     /**
@@ -155,8 +155,9 @@ public class QuestionStatsPanel extends WideCardPanel {
             }
         }
         summary.setForeground(mismatches > 0 ? UiTheme.ERROR : UiTheme.MUTED);
-        summary.setText("נשאלו " + asked + " מתוך " + rows.size() + " שאלות  ·  " + answers + " תשובות  ·  "
-                + (mismatches == 0 ? "כל השאלות שנבדקו מתאימות לרמה" : mismatches + " לבדיקה: הרמה לא מתאימה"));
+        summary.setText(t("נשאלו {0} מתוך {1} שאלות  ·  {2} תשובות", asked, rows.size(), answers) + "  ·  "
+                + (mismatches == 0 ? t("כל השאלות שנבדקו מתאימות לרמה")
+                : t("{0} לבדיקה: הרמה לא מתאימה", mismatches)));
         message.setForeground(UiTheme.MUTED);
         message.setText(" ");
         resetButton.setEnabled(answers > 0);
@@ -186,8 +187,8 @@ public class QuestionStatsPanel extends WideCardPanel {
 
     /** @return true אם המנהל אישר למחוק את כל הנתונים */
     public boolean confirmReset() {
-        return Dialogs.confirm(this, "איפוס הסטטיסטיקה",
-                "למחוק את כל הנתונים על התשובות? השאלות עצמן לא ישתנו. אי אפשר לבטל את האיפוס.", "איפוס", "ביטול");
+        return Dialogs.confirm(this, t("איפוס הסטטיסטיקה"),
+                t("למחוק את כל הנתונים על התשובות? השאלות עצמן לא ישתנו. אי אפשר לבטל את האיפוס."), t("איפוס"), t("ביטול"));
     }
 
     /** @return מספרי השאלות לפי סדר השורות בטבלה */

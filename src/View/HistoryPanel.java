@@ -1,12 +1,12 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.ComponentOrientation;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.MouseAdapter;
@@ -52,17 +52,17 @@ public class HistoryPanel extends WideCardPanel {
     private final JLabel emptyLabel = UiTheme.label(" ", UiTheme.SUBTITLE, UiTheme.MUTED);
     private final JLabel status = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
     private final JLabel warning = UiTheme.label(" ", UiTheme.SMALL, UiTheme.ERROR);
-    private final JButton backButton = UiTheme.secondaryButton("חזרה לתפריט");
+    private final JButton backButton = UiTheme.secondaryButton(t("חזרה לתפריט"));
 
     public HistoryPanel() {
         // everything is in the wide card of the screens with a table (the same as the question list)
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(title("היסטוריית משחקים", false), BorderLayout.LINE_START);
+        top.add(title(t("היסטוריית משחקים"), false), BorderLayout.LINE_START);
         JPanel filter = new JPanel(new BorderLayout(8, 0));
         filter.setOpaque(false);
-        filter.add(UiTheme.label("רמה:", UiTheme.BODY, UiTheme.TEXT), BorderLayout.LINE_START);
-        levelBox.addItem(ALL_LEVELS);
+        filter.add(UiTheme.label(t("רמה:"), UiTheme.BODY, UiTheme.TEXT), BorderLayout.LINE_START);
+        levelBox.addItem(t(ALL_LEVELS));
         for (Difficulty d : Difficulty.values()) {
             levelBox.addItem(d.getHebrewName());
         }
@@ -79,9 +79,9 @@ public class HistoryPanel extends WideCardPanel {
         top.add(filterRow, BorderLayout.LINE_END);
         content.add(top, BorderLayout.NORTH);
 
-        table.getTableHeader().setToolTipText("לחצו על כותרת כדי למיין; לחיצה נוספת הופכת את הכיוון");
+        table.getTableHeader().setToolTipText(t("לחצו על כותרת כדי למיין; לחיצה נוספת הופכת את הכיוון"));
         table.getTableHeader().setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        table.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        table.setComponentOrientation(UiTheme.orientation());
         table.setDefaultRenderer(Object.class, new Cell());
         table.getColumnModel().getColumn(0).setPreferredWidth(50);
         table.getColumnModel().getColumn(2).setPreferredWidth(190);
@@ -89,7 +89,7 @@ public class HistoryPanel extends WideCardPanel {
         table.getColumnModel().getColumn(HistoryColumn.DURATION.ordinal()).setPreferredWidth(92);
         table.getColumnModel().getColumn(HistoryColumn.DURATION.ordinal()).setMinWidth(90);
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        scroll.setComponentOrientation(UiTheme.orientation());
         FormStyle.scroll(scroll);
 
         emptyLabel.setHorizontalAlignment(JLabel.CENTER);
@@ -110,11 +110,11 @@ public class HistoryPanel extends WideCardPanel {
         bottom.add(texts, BorderLayout.LINE_START);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         buttons.setOpaque(false);
-        backButton.setPreferredSize(new Dimension(160, 46));
+        UiTheme.size(backButton, 160, 46);
         buttons.add(backButton);
         bottom.add(buttons, BorderLayout.LINE_END);
         content.add(bottom, BorderLayout.SOUTH);
-        applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        applyComponentOrientation(UiTheme.orientation());
     }
 
     private static Object[] titles() {

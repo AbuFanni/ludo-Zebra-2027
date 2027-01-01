@@ -176,7 +176,7 @@ class WideCardPanel extends JPanel {
         JPanel block = new JPanel();
         block.setOpaque(false);
         block.setLayout(new BoxLayout(block, BoxLayout.Y_AXIS));
-        float side = middle ? Component.CENTER_ALIGNMENT : Component.RIGHT_ALIGNMENT;
+        float side = middle ? Component.CENTER_ALIGNMENT : UiTheme.startAlignment();
         label.setAlignmentX(side);
         stripe.setAlignmentX(side);
         block.add(label);

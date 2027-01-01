@@ -1,5 +1,7 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.ComponentOrientation;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,32 +31,32 @@ public class QuestionFormPanel extends AdminFormPanel {
     private static final int WIDE = 440;
     private static final String CHOOSE = "בחרו";
 
-    private final JComboBox<String> levelBox = addField("רמת קושי", new JComboBox<String>(), WIDE);
-    private final JTextField textField = addField("השאלה", new JTextField(), WIDE);
+    private final JComboBox<String> levelBox = addField(t("רמת קושי"), new JComboBox<String>(), WIDE);
+    private final JTextField textField = addField(t("השאלה"), new JTextField(), WIDE);
     private final JTextField[] answerFields = new JTextField[Question.ANSWERS];
     private final JComboBox<String> correctBox;
-    private final JButton saveButton = UiTheme.primaryButton("שמירה");
-    private final JButton cancelButton = UiTheme.secondaryButton("ביטול");
+    private final JButton saveButton = UiTheme.primaryButton(t("שמירה"));
+    private final JButton cancelButton = UiTheme.secondaryButton(t("ביטול"));
 
     /** Id of the question being edited; 0 while a new question is added. */
     private int editedId;
 
     public QuestionFormPanel() {
-        super("שאלה חדשה", false);
-        levelBox.addItem(CHOOSE);
+        super(t("שאלה חדשה"), false);
+        levelBox.addItem(t(CHOOSE));
         for (QuestionLevel level : QuestionLevel.values()) {
             levelBox.addItem(level.getHebrewName());
         }
         for (int i = 0; i < answerFields.length; i++) {
-            answerFields[i] = addField("תשובה " + (i + 1), new JTextField(), WIDE);
+            answerFields[i] = addField(t("תשובה {0}", i + 1), new JTextField(), WIDE);
         }
-        correctBox = addField("התשובה הנכונה", new JComboBox<String>(), WIDE);
-        correctBox.addItem(CHOOSE);
+        correctBox = addField(t("התשובה הנכונה"), new JComboBox<String>(), WIDE);
+        correctBox.addItem(t(CHOOSE));
         for (int i = 1; i <= Question.ANSWERS; i++) {
-            correctBox.addItem("תשובה " + i);
+            correctBox.addItem(t("תשובה {0}", i));
         }
         addButtons(saveButton, cancelButton);
-        applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        applyComponentOrientation(UiTheme.orientation());
         followText(textField);
         for (JTextField f : answerFields) {
             followText(f);
@@ -94,8 +96,8 @@ public class QuestionFormPanel extends AdminFormPanel {
     /** Empties the form for a new question. */
     public void showNew() {
         editedId = 0;
-        setHeading("שאלה חדשה");
-        setSubtitle("לכל שאלה: טקסט, 4 תשובות שונות, תשובה נכונה אחת ורמת קושי.");
+        setHeading(t("שאלה חדשה"));
+        setSubtitle(t("לכל שאלה: טקסט, 4 תשובות שונות, תשובה נכונה אחת ורמת קושי."));
         levelBox.setSelectedIndex(0);
         textField.setText("");
         for (JTextField f : answerFields) {
@@ -109,8 +111,8 @@ public class QuestionFormPanel extends AdminFormPanel {
     /** Fills the form with a question of the bank, to edit it. */
     public void showEdit(Question question) {
         editedId = question.getId();
-        setHeading("עריכת שאלה " + question.getId());
-        setSubtitle("אפשר לשנות כל שדה. השינוי נשמר מיד ויחול מהמשחק הבא.");
+        setHeading(t("עריכת שאלה {0}", question.getId()));
+        setSubtitle(t("אפשר לשנות כל שדה. השינוי נשמר מיד ויחול מהמשחק הבא."));
         levelBox.setSelectedIndex(question.getLevel().ordinal() + 1);
         textField.setText(question.getText());
         for (int i = 0; i < answerFields.length; i++) {

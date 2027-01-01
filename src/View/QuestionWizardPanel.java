@@ -1,8 +1,9 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import javax.swing.table.DefaultTableModel;
 
 import Model.Question;
 import Model.QuestionLevel;
+import Model.Texts;
 
 /**
  * Question wizard of the admin (FR-68–FR-70): every question of the bank in one table, a filter
@@ -38,7 +40,7 @@ public class QuestionWizardPanel extends WideCardPanel {
     private static final String[] COLUMNS = {"מס'", "רמה", "שאלה", "תשובה נכונה"};
     private static final int TEXT_COLUMN = 2;
 
-    private final DefaultTableModel model = new DefaultTableModel(COLUMNS, 0) {
+    private final DefaultTableModel model = new DefaultTableModel(Texts.all(COLUMNS), 0) {
         private static final long serialVersionUID = 1L;
 
         @Override
@@ -50,18 +52,18 @@ public class QuestionWizardPanel extends WideCardPanel {
     private final JComboBox<String> levelFilter = new JComboBox<String>();
     private final JLabel counts = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
     private final JLabel message = UiTheme.label(" ", UiTheme.SMALL, UiTheme.MUTED);
-    private final JButton addButton = UiTheme.primaryButton("הוספה");
-    private final JButton editButton = UiTheme.secondaryButton("עריכה");
-    private final JButton deleteButton = UiTheme.secondaryButton("מחיקה");
-    private final JButton statsButton = UiTheme.secondaryButton("סטטיסטיקה");
-    private final JButton passwordButton = UiTheme.secondaryButton("החלפת סיסמה");
-    private final JButton exitButton = UiTheme.secondaryButton("יציאה מהאשף");
+    private final JButton addButton = UiTheme.primaryButton(t("הוספה"));
+    private final JButton editButton = UiTheme.secondaryButton(t("עריכה"));
+    private final JButton deleteButton = UiTheme.secondaryButton(t("מחיקה"));
+    private final JButton statsButton = UiTheme.secondaryButton(t("סטטיסטיקה"));
+    private final JButton passwordButton = UiTheme.secondaryButton(t("החלפת סיסמה"));
+    private final JButton exitButton = UiTheme.secondaryButton(t("יציאה מהאשף"));
 
     private final List<Question> all = new ArrayList<Question>();
     private final List<Question> shown = new ArrayList<Question>();
 
     public QuestionWizardPanel() {
-        levelFilter.addItem(ALL_LEVELS);
+        levelFilter.addItem(t(ALL_LEVELS));
         for (QuestionLevel level : QuestionLevel.values()) {
             levelFilter.addItem(level.getHebrewName());
         }
@@ -72,7 +74,7 @@ public class QuestionWizardPanel extends WideCardPanel {
 
         JPanel filter = new JPanel(new BorderLayout(8, 0));
         filter.setOpaque(false);
-        filter.add(UiTheme.label("רמה:", UiTheme.BODY, UiTheme.TEXT), BorderLayout.LINE_START);
+        filter.add(UiTheme.label(t("רמה:"), UiTheme.BODY, UiTheme.TEXT), BorderLayout.LINE_START);
         filter.add(levelFilter, BorderLayout.CENTER);
         // the filter stands at the bottom of the title row, next to the table
         JPanel filterRow = new JPanel(new BorderLayout());
@@ -81,19 +83,19 @@ public class QuestionWizardPanel extends WideCardPanel {
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(title("ניהול שאלות", false), BorderLayout.LINE_START);
+        top.add(title(t("ניהול שאלות"), false), BorderLayout.LINE_START);
         top.add(filterRow, BorderLayout.LINE_END);
         content.add(top, BorderLayout.NORTH);
 
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        table.setComponentOrientation(UiTheme.orientation());
         table.setDefaultRenderer(Object.class, new CellRenderer());
         table.getColumnModel().getColumn(0).setPreferredWidth(56);
         table.getColumnModel().getColumn(1).setPreferredWidth(96);
         table.getColumnModel().getColumn(TEXT_COLUMN).setPreferredWidth(560);
         table.getColumnModel().getColumn(3).setPreferredWidth(300);
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        scroll.setComponentOrientation(UiTheme.orientation());
         FormStyle.scroll(scroll);
         content.add(scroll, BorderLayout.CENTER);
 
@@ -105,13 +107,13 @@ public class QuestionWizardPanel extends WideCardPanel {
         JPanel changes = new JPanel(new GridLayout(1, 3, 10, 0));
         changes.setOpaque(false);
         for (JButton b : new JButton[]{addButton, editButton, deleteButton}) {
-            b.setPreferredSize(new Dimension(116, 46));
+            UiTheme.size(b, 116, 46);
             changes.add(b);
         }
         JPanel account = new JPanel(new GridLayout(1, 3, 10, 0));
         account.setOpaque(false);
         for (JButton b : new JButton[]{statsButton, passwordButton, exitButton}) {
-            b.setPreferredSize(new Dimension(160, 46));
+            UiTheme.size(b, 160, 46);
             account.add(b);
         }
         JPanel buttons = new JPanel(new BorderLayout());
@@ -130,7 +132,7 @@ public class QuestionWizardPanel extends WideCardPanel {
         bottom.add(buttons);
         content.add(bottom, BorderLayout.SOUTH);
 
-        applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        applyComponentOrientation(UiTheme.orientation());
     }
 
     /** Shows the questions of the bank, with the filter back on all levels and no message. */
@@ -191,8 +193,8 @@ public class QuestionWizardPanel extends WideCardPanel {
      * @return true when the admin said yes
      */
     public boolean confirmDelete(Question question) {
-        return Dialogs.confirm(this, "מחיקת שאלה",
-                "למחוק את שאלה " + question.getId() + "? אי אפשר לבטל את המחיקה.", "מחיקה", "ביטול");
+        return Dialogs.confirm(this, t("מחיקת שאלה"),
+                t("למחוק את שאלה {0}? אי אפשר לבטל את המחיקה.", question.getId()), t("מחיקה"), t("ביטול"));
     }
 
     private void updateRowButtons() {
@@ -228,9 +230,9 @@ public class QuestionWizardPanel extends WideCardPanel {
         for (QuestionLevel level : QuestionLevel.values()) {
             text.append(level.getHebrewName()).append(": ").append(count(level)).append("  ·  ");
         }
-        text.append("סך הכול: ").append(all.size());
+        text.append(t("סך הכול: {0}", all.size()));
         if (wanted != null) {
-            text.append("  ·  מוצגות: ").append(shown.size());
+            text.append("  ·  ").append(t("מוצגות: {0}", shown.size()));
         }
         counts.setForeground(UiTheme.MUTED);
         counts.setText(text.toString());

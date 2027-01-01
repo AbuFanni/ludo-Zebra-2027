@@ -17,6 +17,7 @@ import javax.swing.JComponent;
 import javax.swing.Timer;
 
 import Model.SurpriseEvent;
+import Model.Texts;
 
 /**
  * הציורים של חלון ההפתעה בשפה העיצובית של Zebra: כותרת עם פסי זברה ו-{@code !} סגול, אייקון לכל
@@ -166,9 +167,10 @@ final class SurpriseArt {
             g.setStroke(new BasicStroke(settled ? 3f : 2f));
             g.setColor(settled ? UiTheme.SURPRISE : UiTheme.LINE);
             g.draw(box);
-            // אייקון בעיגול סגול בצד ימין (תחילת השורה בעברית)
+            // אייקון בעיגול סגול בתחילת השורה: מימין בעברית ובערבית, משמאל באנגלית
             double d = h - 2 * pad - 16;
-            double cx = w - pad - 12 - d;
+            boolean rtl = Texts.isRightToLeft();
+            double cx = rtl ? w - pad - 12 - d : pad + 12;
             double cy = pad + 8;
             g.setColor(UiTheme.SURPRISE);
             g.fill(new Ellipse2D.Double(cx, cy, d, d));
@@ -177,13 +179,13 @@ final class SurpriseArt {
             g.setFont(UiTheme.HEADING.deriveFont(24f));
             FontMetrics fm = g.getFontMetrics();
             String name = shown.getHebrewName();
-            float tx = (float) (cx - 18 - fm.stringWidth(name));
+            float tx = (float) (rtl ? cx - 18 - fm.stringWidth(name) : cx + d + 18);
             g.drawString(name, tx, (float) (h / 2.0 + (fm.getAscent() - fm.getDescent()) / 2.0));
             if (settled) {
                 String pct = shown.getPercent() + "%";
                 g.setFont(UiTheme.SMALL);
                 g.setColor(UiTheme.MUTED);
-                g.drawString(pct, (float) (pad + 16), (float) (h / 2.0 + 5));
+                g.drawString(pct, (float) (rtl ? pad + 16 : w - pad - 16 - g.getFontMetrics().stringWidth(pct)), (float) (h / 2.0 + 5));
             }
             g.dispose();
         }

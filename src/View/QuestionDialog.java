@@ -1,10 +1,12 @@
 package View;
 
+import static Model.Texts.t;
+
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.ComponentOrientation;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -33,6 +35,7 @@ import Model.Pawn;
 import Model.Player;
 import Model.Question;
 import Model.QuestionLevel;
+import Model.Texts;
 
 /**
  * חלון השאלה (FR-38, FR-41): רמת השאלה בצבע שלה, מי עונה, השאלה ו-4 כפתורי תשובה, בלי הגבלת זמן.
@@ -54,7 +57,7 @@ public final class QuestionDialog {
     private final JDialog dialog;
     private final AnswerButton[] buttons = new AnswerButton[Question.ANSWERS];
     private final JLabel feedback = new JLabel(" ");
-    private final JButton continueButton = UiTheme.primaryButton("המשך");
+    private final JButton continueButton = UiTheme.primaryButton(t("המשך"));
     private int chosen = -1;
     /** true when the computer answers: the buttons only show, and do not react to a click. */
     private boolean watching;
@@ -68,7 +71,7 @@ public final class QuestionDialog {
             owner = (Window) parent;
         }
         QuestionLevel level = question.getLevel();
-        dialog = new JDialog(owner, "שאלה " + level.getHebrewName(), JDialog.DEFAULT_MODALITY_TYPE);
+        dialog = new JDialog(owner, t("שאלה {0}", level.getHebrewName()), JDialog.DEFAULT_MODALITY_TYPE);
         // חייבים לענות: אי אפשר לסגור את החלון בלי לבחור תשובה
         dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
@@ -79,14 +82,14 @@ public final class QuestionDialog {
 
         JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setOpaque(false);
-        JLabel badge = new JLabel("שאלה " + level.getHebrewName() + "  ·  " + steps(level.getSteps()));
+        JLabel badge = new JLabel(t("שאלה {0}", level.getHebrewName()) + "  ·  " + steps(level.getSteps()));
         badge.setFont(UiTheme.BUTTON);
         badge.setForeground(UiTheme.TEXT);
         badge.setOpaque(true);
         badge.setBackground(UiTheme.question(level));
         badge.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
         header.add(badge, BorderLayout.LINE_START);
-        JLabel who = new JLabel("עונה: " + answerer.getName());
+        JLabel who = new JLabel(t("עונה: {0}", answerer.getName()));
         who.setFont(UiTheme.BODY);
         who.setForeground(UiTheme.MUTED);
         who.setIcon(new Dot(UiTheme.toAwt(answerer.getColor())));
@@ -96,7 +99,7 @@ public final class QuestionDialog {
         root.add(Box.createVerticalStrut(16));
 
         // שאלה באנגלית מוצגת משמאל לימין, כדי שסימן השאלה והמילים יישארו במקומם
-        boolean ltr = !hasHebrew(question.getText());
+        boolean ltr = !hasRightToLeft(question.getText());
         JTextArea text = new JTextArea(question.getText());
         text.setEditable(false);
         text.setFocusable(false);
@@ -106,7 +109,7 @@ public final class QuestionDialog {
         text.setFont(UiTheme.SUBTITLE.deriveFont(Font.BOLD));
         text.setForeground(UiTheme.TEXT);
         text.setSize(new Dimension(TEXT_WIDTH, Short.MAX_VALUE));
-        text.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        text.setComponentOrientation(UiTheme.orientation());
         add(root, text);
         root.add(Box.createVerticalStrut(16));
 
@@ -136,7 +139,7 @@ public final class QuestionDialog {
         bottom.add(continueButton, BorderLayout.LINE_START);
         add(root, bottom);
 
-        root.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        root.applyComponentOrientation(UiTheme.orientation());
         if (ltr) {
             text.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
         }
@@ -210,20 +213,20 @@ public final class QuestionDialog {
         StringBuilder msg = new StringBuilder();
         if (check.isCorrect()) {
             feedback.setForeground(CORRECT);
-            msg.append("תשובה נכונה! ");
+            msg.append(t("תשובה נכונה!")).append(' ');
         } else {
             feedback.setForeground(WRONG);
-            msg.append("תשובה שגויה. התשובה הנכונה: ").append(check.getCorrectAnswer()).append(". ");
+            msg.append(t("תשובה שגויה. התשובה הנכונה: {0}.", check.getCorrectAnswer())).append(' ');
         }
         msg.append(describeMove(result));
         for (Pawn eaten : result.getCaptured()) {
-            msg.append(" הכלי אכל כלי של ").append(eaten.getOwner().getName()).append(", והוא חזר לטירה.");
+            msg.append(t(" הכלי אכל כלי של {0}, והוא חזר לטירה.", eaten.getOwner().getName()));
         }
         if (result.isReachedFinish()) {
-            msg.append(" הכלי הגיע לבית!");
+            msg.append(t(" הכלי הגיע לבית!"));
         }
         if (result.getNextQuestion() != null) {
-            msg.append(" הכלי נחת על עוד משבצת שאלה – שאלה נוספת אחרי \"המשך\".");
+            msg.append(t(" הכלי נחת על עוד משבצת שאלה – שאלה נוספת אחרי \"המשך\"."));
         }
         feedback.setText(html(msg.toString(), true));
         continueButton.setVisible(true);
@@ -233,7 +236,7 @@ public final class QuestionDialog {
     }
 
     private static String steps(int n) {
-        return n == 1 ? "צעד אחד" : n + " צעדים";
+        return Texts.steps(n);
     }
 
     /**
@@ -244,25 +247,25 @@ public final class QuestionDialog {
         int moved = Math.abs(r.getStepsMoved());
         switch (r.getLimit()) {
             case FINISH_NOT_EXACT:
-                return "הכלי לא זז: נכנסים לבית רק במספר מדויק.";
+                return t("הכלי לא זז: נכנסים לבית רק במספר מדויק.");
             case DOUBLE_BLOCK:
                 if (moved == 0) {
-                    return "הכלי לא זז: Double Block חוסם את הדרך.";
+                    return t("הכלי לא זז: Double Block חוסם את הדרך.");
                 }
-                return (r.getStepsMoved() > 0 ? "הכלי התקדם " : "הכלי חזר ") + steps(moved)
-                        + (r.getStepsMoved() > 0 ? "" : " אחורה") + " ונעצר לפני Double Block.";
+                return r.getStepsMoved() > 0 ? t("הכלי התקדם {0} ונעצר לפני Double Block.", steps(moved))
+                        : t("הכלי חזר {0} אחורה ונעצר לפני Double Block.", steps(moved));
             case START_SQUARE:
-                return moved == 0 ? "הכלי כבר במשבצת ההתחלה, ולא חוזר מעבר לה."
-                        : "הכלי חזר " + steps(moved) + " אחורה, עד משבצת ההתחלה.";
+                return moved == 0 ? t("הכלי כבר במשבצת ההתחלה, ולא חוזר מעבר לה.")
+                        : t("הכלי חזר {0} אחורה, עד משבצת ההתחלה.", steps(moved));
             case NONE:
             default:
-                return r.getStepsMoved() > 0 ? "הכלי התקדם " + steps(moved) + "."
-                        : "הכלי חזר " + steps(moved) + " אחורה.";
+                return r.getStepsMoved() > 0 ? t("הכלי התקדם {0}.", steps(moved))
+                        : t("הכלי חזר {0} אחורה.", steps(moved));
         }
     }
 
     private static String html(String text, boolean bold) {
-        return html(text, bold, false);
+        return html(text, bold, !Texts.isRightToLeft());
     }
 
     /** @param ltr true לטקסט באנגלית: משמאל לימין ומיושר לשמאל */
@@ -272,10 +275,11 @@ public final class QuestionDialog {
                 + (ltr ? "left" : "right") + "'>" + (bold ? "<b>" + safe + "</b>" : safe) + "</div></html>";
     }
 
-    /** @return true אם בטקסט יש לפחות אות עברית אחת */
-    static boolean hasHebrew(String text) {
+    /** @return true אם בטקסט יש לפחות אות אחת בעברית או בערבית */
+    static boolean hasRightToLeft(String text) {
         for (int i = 0; i < text.length(); i++) {
-            if (Character.UnicodeBlock.of(text.charAt(i)) == Character.UnicodeBlock.HEBREW) {
+            Character.UnicodeBlock block = Character.UnicodeBlock.of(text.charAt(i));
+            if (block == Character.UnicodeBlock.HEBREW || block == Character.UnicodeBlock.ARABIC) {
                 return true;
             }
         }

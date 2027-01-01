@@ -1,5 +1,7 @@
 package Controller;
 
+import static Model.Texts.t;
+
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
@@ -119,6 +121,15 @@ public class MainController {
         sounds.bindSpeakers(frame.getSoundButton(), frame.getGamePanel().getSoundButton());
     }
 
+    /** @param listener runs after another language was chosen on the settings page */
+    void onLanguageChanged(Runnable listener) {
+        settingsController.onLanguageChanged(listener);
+    }
+
+    void showSettings() {
+        settingsController.open();
+    }
+
     public void showMenu() {
         frame.showCard(MainFrame.MENU);
     }
@@ -157,8 +168,8 @@ public class MainController {
         if (!gameController.hasUnsavedResult()) {
             return true;
         }
-        if (Dialogs.confirm(frame, "המשחק לא נשמר",
-                "המשחק לא נשמר בהיסטוריה. לצאת בלי לשמור?", "צא בלי לשמור", "חזרה")) {
+        if (Dialogs.confirm(frame, t("המשחק לא נשמר"),
+                t("המשחק לא נשמר בהיסטוריה. לצאת בלי לשמור?"), t("צא בלי לשמור"), t("חזרה"))) {
             gameController.discardUnsavedResult();
             return true;
         }
@@ -193,13 +204,13 @@ public class MainController {
     }
 
     private boolean confirmLeaveGame() {
-        return Dialogs.confirm(frame, "יציאה מהמשחק",
-                "לצאת מהמשחק? המשחק לא יישמר בהיסטוריה.", "כן, לצאת", "המשך לשחק");
+        return Dialogs.confirm(frame, t("יציאה מהמשחק"),
+                t("לצאת מהמשחק? המשחק לא יישמר בהיסטוריה."), t("כן, לצאת"), t("המשך לשחק"));
     }
 
     private boolean confirmCloseDuringGame() {
-        return Dialogs.confirm(frame, "סגירת התוכנה",
-                "לסגור את Ludo Zebra? המשחק הנוכחי לא יישמר בהיסטוריה.", "סגור", "המשך לשחק");
+        return Dialogs.confirm(frame, t("סגירת התוכנה"),
+                t("לסגור את Ludo Zebra? המשחק הנוכחי לא יישמר בהיסטוריה."), t("סגור"), t("המשך לשחק"));
     }
 
     /**
@@ -228,7 +239,7 @@ public class MainController {
             }
             return;
         }
-        if (Dialogs.confirm(frame, "יציאה", "לסגור את Ludo Zebra?", "סגור", "ביטול")) {
+        if (Dialogs.confirm(frame, t("יציאה"), t("לסגור את Ludo Zebra?"), t("סגור"), t("ביטול"))) {
             quit();
         }
     }

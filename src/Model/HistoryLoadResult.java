@@ -1,5 +1,7 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -54,7 +56,7 @@ public final class HistoryLoadResult {
             return "";
         }
         if (skippedLines.size() == 1) {
-            return "שורה " + skippedLines.get(0) + " בקובץ פגומה ולא מוצגת";
+            return t("שורה {0} בקובץ פגומה ולא מוצגת", skippedLines.get(0));
         }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < skippedLines.size(); i++) {
@@ -63,6 +65,6 @@ public final class HistoryLoadResult {
             }
             sb.append(skippedLines.get(i));
         }
-        return "שורות " + sb + " בקובץ פגומות ולא מוצגות";
+        return t("שורות {0} בקובץ פגומות ולא מוצגות", sb);
     }
 }

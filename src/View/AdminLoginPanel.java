@@ -1,6 +1,7 @@
 package View;
 
-import java.awt.ComponentOrientation;
+import static Model.Texts.t;
+
 
 import javax.swing.JButton;
 import javax.swing.JPasswordField;
@@ -17,19 +18,19 @@ public class AdminLoginPanel extends AdminFormPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final JTextField userField = addField("שם משתמש", new JTextField(18));
-    private final JPasswordField passwordField = addPasswordField("סיסמה");
-    private final JButton loginButton = UiTheme.primaryButton("כניסה");
-    private final JButton backButton = UiTheme.secondaryButton("חזרה לתפריט");
+    private final JTextField userField = addField(t("שם משתמש"), new JTextField(18));
+    private final JPasswordField passwordField = addPasswordField(t("סיסמה"));
+    private final JButton loginButton = UiTheme.primaryButton(t("כניסה"));
+    private final JButton backButton = UiTheme.secondaryButton(t("חזרה לתפריט"));
 
     public AdminLoginPanel() {
-        super("כניסת מנהל");
-        setSubtitle("אשף ניהול השאלות פתוח רק למנהל המערכת.");
+        super(t("כניסת מנהל"));
+        setSubtitle(t("אשף ניהול השאלות פתוח רק למנהל המערכת."));
         addButtons(loginButton, backButton);
         // Enter in either field does the same as the login button
         userField.addActionListener(e -> loginButton.doClick());
         passwordField.addActionListener(e -> loginButton.doClick());
-        applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        applyComponentOrientation(UiTheme.orientation());
     }
 
     /** Empties both fields and the error line, and lets the admin try to log in. */
