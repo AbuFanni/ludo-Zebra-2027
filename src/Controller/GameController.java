@@ -176,6 +176,7 @@ public class GameController implements GameListener {
         stop();
         this.room = room;
         this.online = online;
+        computer = new ComputerPlayer(online.getGame().getBoard().getDifficulty(), random); // for who leaves
         begin(online.getGame());
         others.start();
     }
@@ -224,6 +225,11 @@ public class GameController implements GameListener {
         }
     }
 
+    /** @return true if the computer plays on for this player on the other computers, when this player leaves now */
+    public boolean goesOnForOthers() {
+        return online != null && online.goesOnWithoutMe();
+    }
+
     /** @return true if leaving now ends the game on the other computers too */
     public boolean endsForOthers() {
         return online != null && online.endsWithoutMe();
@@ -241,8 +247,19 @@ public class GameController implements GameListener {
     private void showOthers() {
         if (online != null && !view.isBusy() && !isPawnMoving()
                 && (online.isLeavingNext() || !asking && !isWindowOpen())) {
-            online.showNext(this::animate);
+            online.showNext(this::animate, this::playsForWhoLeft);
         }
+    }
+
+    /** A player left the game over Wi-Fi. If this player did not finish yet, the computer plays on. */
+    private void playsForWhoLeft(Player who) {
+        if (who.isComputer()) {
+            view.appendLog(who.getName() + " יצא מהמשחק או התנתק. מעכשיו המחשב משחק במקומו.");
+        }
+        if (game.getPlayerToAct() == who) {
+            showHint("");
+        }
+        wakeComputer();
     }
 
     /** @return true while a window waits for the player, such as "leave the game?"; the others wait too */
@@ -258,7 +275,9 @@ public class GameController implements GameListener {
     /** What the player has to do now, or who we are waiting for. */
     private void showHint(String hint) {
         Player who = game.getPlayerToAct();
-        view.setHint(isMyTurn() ? hint : who.isComputer() ? who.getName() + " משחק..." : "ממתינים ל-" + who.getName());
+        String others = who.isComputer() ? online == null ? who.getName() + " משחק..." : "המחשב משחק במקום " + who.getName()
+                : "ממתינים ל-" + who.getName();
+        view.setHint(isMyTurn() ? hint : others);
     }
 
     /** The dice are ready, if it is the turn of a person at this computer. */
@@ -280,6 +299,9 @@ public class GameController implements GameListener {
     // ------------------------------------------------------------ the computer (Exercise 7)
 
     private boolean isComputerToAct() {
+        if (online != null) {
+            return online.playsForComputers();
+        }
         return computer != null && !game.isOver() && game.getPlayerToAct().isComputer();
     }
 

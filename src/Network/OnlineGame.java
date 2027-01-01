@@ -35,6 +35,11 @@ import Model.SurpriseResult;
  * </pre>
  * The game here has to report exactly the same words, with the same dice and the same square. If it does
  * not, the computers do not have the same game any more, and it stops instead of going on wrong.
+ * <p>
+ * When a player leaves, the computer plays for this player from then on. Only one program chooses, the one
+ * that {@link #playsForComputers()}: the host. It sends what it chose with the seat of the player who left, so
+ * for the others nothing is different. Without the host nobody passes the moves on, so the game ends, except
+ * for the last person: this one goes on alone against the computer.
  *
  * @author Waseem Abu Fanna (Zebra) – Exercise 7
  */
@@ -47,6 +52,8 @@ public final class OnlineGame implements GameListener {
     private final Room room;
     private final Game game;
     private final Player me;
+    /** true if this program chooses for the players who left. */
+    private boolean choosing;
     /** What the other players did and was not done here yet. */
     private final Deque<String[]> toDo = new ArrayDeque<String[]>();
     /** What another player did and is being done here now; null when the player of this computer acts. */
@@ -56,6 +63,7 @@ public final class OnlineGame implements GameListener {
         this.room = room;
         this.game = game;
         this.me = game.getPlayers().get(seat);
+        this.choosing = seat == 0;
         game.addListener(this);
     }
 
@@ -78,14 +86,28 @@ public final class OnlineGame implements GameListener {
         return !game.isOver() && game.getPlayerToAct() == me;
     }
 
-    /** @return true if the game ends for everybody when the player of this computer leaves now */
-    public boolean endsWithoutMe() {
-        return !game.isOver() && isNeeded(me);
+    /** @return true if this program chooses now for a player who left */
+    public boolean playsForComputers() {
+        return choosing && !game.isOver() && game.getPlayerToAct().isComputer();
     }
 
-    /** Who finished is not needed any more, except the host: it passes on what everybody does. */
-    private static boolean isNeeded(Player who) {
-        return who.getPlace() == 0 || who.getTurnOrder() == 0;
+    /** @return true if the computer plays on for the player of this computer, when this player leaves now */
+    public boolean goesOnWithoutMe() {
+        return !game.isOver() && me.getPlace() == 0 && !endsWithoutMe() && othersPlaying(me) > 0;
+    }
+
+    /** @return true if the game ends for everybody when the player of this computer leaves now */
+    public boolean endsWithoutMe() {
+        return !game.isOver() && isHost() && othersPlaying(me) > 1;
+    }
+
+    /** @return how many people still play, without this player: not the computer, and not who finished */
+    private int othersPlaying(Player without) {
+        int people = 0;
+        for (Player p : game.getPlayers()) {
+            people += p != without && !p.isComputer() && p.getPlace() == 0 ? 1 : 0;
+        }
+        return people;
     }
 
     /** @return true when the next thing to show is that a player left */
@@ -107,13 +129,23 @@ public final class OnlineGame implements GameListener {
      * @param mover makes a move in the game: {@code game::move}, or first shows the pawn walking
      */
     public void showNext(Consumer<Move> mover) {
+        showNext(mover, who -> { });
+    }
+
+    /** @param left is told who left, when the game goes on */
+    public void showNext(Consumer<Move> mover, Consumer<Player> left) {
         if (doing != null || toDo.isEmpty() || room.isClosed()) {
             return;
         }
         String[] words = toDo.poll();
         doing = words;
         try {
-            repeat(words, mover);
+            if (LEFT.equals(words[1])) {
+                doing = null;
+                left(player(words[0]), left);
+            } else {
+                repeat(words, mover);
+            }
         } catch (RuntimeException e) {
             System.err.println("Wi-Fi: cannot do " + String.join(" ", words) + ": " + e);
             room.end(DIFFERENT);
@@ -145,16 +177,27 @@ public final class OnlineGame implements GameListener {
             case "BOOST":
                 game.getSurprises().rollUltraBoost();
                 break;
-            case LEFT:
-                doing = null;
-                Player who = player(words[0]);
-                if (!game.isOver() && isNeeded(who)) {
-                    room.end(who.getName() + " יצא מהמשחק או התנתק, ולכן המשחק נגמר.");
-                }
-                break;
             default:
                 throw new IllegalArgumentException("Unknown action");
         }
+    }
+
+    /** Who finished is not needed any more. For the others the computer plays on, if there is somebody to send the moves. */
+    private void left(Player who, Consumer<Player> told) {
+        if (game.isOver()) {
+            return;
+        }
+        if (who.getTurnOrder() == 0) {
+            if (othersPlaying(who) > (me.getPlace() == 0 ? 1 : 0)) {
+                room.end(who.getName() + " יצא מהמשחק או התנתק, ולכן המשחק נגמר.");
+                return;
+            }
+            choosing = true; // nobody else plays any more, so there is nobody to send the moves to
+        }
+        if (who.getPlace() == 0) {
+            who.giveToComputer();
+        }
+        told.accept(who);
     }
 
     private Player player(String seat) {
@@ -180,7 +223,7 @@ public final class OnlineGame implements GameListener {
                 room.end(DIFFERENT);
             }
             doing = null;
-        } else if (who == me) {
+        } else if (who == me || choosing && who.isComputer()) {
             room.send(words);
         } else {
             throw new IllegalStateException("The screen let " + me.getName() + " act in the turn of " + who.getName());

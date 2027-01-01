@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import Model.Difficulty;
 import Model.Game;
+import Model.Player;
 
 /**
  * JUnit 5 tests of a game over Wi-Fi (Exercise 7): JU-W75 to JU-W81. Whole games are played over real
@@ -72,21 +73,70 @@ class OnlineGameTest {
     }
 
     @Test
-    @DisplayName("JU-W76: when a player leaves in the middle, all the others hear who it was, and the game stops")
-    void leaving() throws Exception {
-        for (int who = 0; who < 3; who++) {
-            all = Computer.game(Difficulty.MEDIUM, 3);
-            play(new Random(who), c -> c.boards.size() >= 40);
-            Computer gone = all.remove(who);
+    @DisplayName("JU-W76: when a guest leaves in the middle, the computer plays on for this player, the same for all the others")
+    void guestLeaves() throws Exception {
+        for (int i = 0; i < 6; i++) {
+            all = Computer.game(Difficulty.values()[i % 3], 3);
+            int seat = 1 + i % 2;
+            int moment = 15 + 17 * i;
+            play(new Random(i), c -> c.boards.size() >= moment || over(c));
+            Computer gone = all.remove(seat);
             Computer.run(gone.room::close);
+            play(new Random(i), OnlineGameTest::over);
+            assertEquals(all.get(0).boards, all.get(1).boards);
+            for (Computer c : all) {
+                Player left = c.online.getGame().getPlayers().get(seat);
+                assertTrue(left.isComputer() || left.getPlace() > 0, c.name);
+                assertEquals(3, c.online.getGame().getRanking().size(), c.name);
+            }
+            assertNull(gone.reason, "who left does not need to be told");
+            leave();
+        }
+    }
+
+    @Test
+    @DisplayName("JU-W90: when the host leaves a game of three the others hear who it was, and a game of two goes on against the computer")
+    void hostLeaves() throws Exception {
+        for (int players = 2; players <= 3; players++) {
+            all = Computer.game(Difficulty.HARD, players);
+            play(new Random(players), c -> c.boards.size() >= 40);
+            Computer host = all.remove(0);
+            assertEquals(players == 3, Computer.swing(host.online::endsWithoutMe));
+            assertEquals(players == 2, Computer.swing(host.online::goesOnWithoutMe));
+            Computer.run(host.room::close);
+            if (players == 2) {
+                play(new Random(players), OnlineGameTest::over);
+                assertEquals(2, all.get(0).online.getGame().getRanking().size());
+                continue;
+            }
             for (Computer c : all) {
                 Computer.await(() -> {
                     c.step(new Random());
                     return c.reason != null;
                 });
-                assertEquals(gone.name + " יצא מהמשחק או התנתק, ולכן המשחק נגמר.", c.reason);
+                assertEquals("Host יצא מהמשחק או התנתק, ולכן המשחק נגמר.", c.reason);
             }
-            assertNull(gone.reason, "who left does not need to be told");
+        }
+    }
+
+    @Test
+    @DisplayName("JU-W91: both guests leave and the host plays on with two computers; or a guest and the host leave, and the last one plays on")
+    void lastPerson() throws Exception {
+        for (int stays = 0; stays < 3; stays++) {
+            all = Computer.game(Difficulty.MEDIUM, 3);
+            play(new Random(stays), c -> c.boards.size() >= 30);
+            Computer last = all.get(stays);
+            for (int seat = 2; seat >= 0; seat--) { // the host last, so the computer already plays for the other guest
+                if (seat != stays) {
+                    Computer gone = all.remove(seat);
+                    Player left = last.online.getGame().getPlayers().get(seat);
+                    Computer.run(gone.room::close);
+                    play(new Random(seat), c -> c != last || left.isComputer() || left.getPlace() > 0 || over(c));
+                }
+            }
+            play(new Random(stays), OnlineGameTest::over);
+            assertNull(last.reason);
+            assertEquals(3, last.online.getGame().getRanking().size());
         }
     }
 
@@ -138,20 +188,25 @@ class OnlineGameTest {
     }
 
     @Test
-    @DisplayName("JU-W79: a changed program cannot play in the turn of another player: the game stops on the other computers")
+    @DisplayName("JU-W79: a changed program cannot play in the turn of another player: the game stops, or this program is thrown out")
     void outOfTurn() throws Exception {
-        String[] reasons = {"המשחק כבר לא זהה", "Guest2 יצא"};
         for (int as = 0; as < 2; as++) {
             all = Computer.game(Difficulty.EASY, 3);
             // it is the turn of the host, and Guest2 rolls: once as itself, and once as the host
             String seat = as == 0 ? "2" : "0";
             Computer.run(() -> all.get(2).room.send(seat, "ROLL", "6", "0"));
             for (Computer c : all.subList(0, 2)) {
+                Player changed = c.online.getGame().getPlayers().get(2);
                 Computer.await(() -> {
                     c.online.showNext(c.online.getGame()::move);
-                    return c.reason != null;
+                    return c.reason != null || changed.isComputer();
                 });
-                assertTrue(c.reason.startsWith(reasons[as]), c.reason);
+                if (as == 0) {
+                    assertTrue(c.reason.startsWith("המשחק כבר לא זהה"), c.reason);
+                } else {
+                    assertNull(c.reason, "the host threw it out, and the computer plays on for it");
+                }
+                assertEquals(0, c.boards.stream().filter(b -> b.startsWith("Guest2")).count(), "it did not play");
             }
             leave();
         }
@@ -170,7 +225,7 @@ class OnlineGameTest {
     }
 
     @Test
-    @DisplayName("JU-W81: when the dice are not the same on two computers, the game stops at once")
+    @DisplayName("JU-W81: when the dice are not the same on two computers, this one stops at once, and the computer plays on for it")
     void otherDice() throws Exception {
         all = Computer.game(Difficulty.EASY, 2);
         Computer guest = all.get(1);
@@ -179,9 +234,11 @@ class OnlineGameTest {
         Computer.run(() -> guest.online.showNext(game::move));
         Computer.await(() -> guest.reason != null);
         assertTrue(guest.reason.startsWith("המשחק כבר לא זהה"), guest.reason);
+        Computer host = all.get(0);
         Computer.await(() -> {
-            all.get(0).online.showNext(all.get(0).online.getGame()::move);
-            return all.get(0).reason != null;
+            host.online.showNext(host.online.getGame()::move);
+            return host.online.getGame().getPlayers().get(1).isComputer();
         });
+        assertNull(host.reason);
     }
 }

@@ -40,11 +40,13 @@ import Model.AdminAccount;
 import Model.DefaultQuestions;
 import Model.Difficulty;
 import Model.Game;
+import Model.GameListener;
 import Model.GamePhase;
 import Model.HistoryRepository;
 import Model.PlayerColor;
 import Model.Question;
 import Model.QuestionRepository;
+import Model.RollResult;
 import View.GameMode;
 import View.GameSetupPanel;
 import View.MainFrame;
@@ -52,7 +54,7 @@ import View.RoomPanel;
 
 /**
  * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R10, and
- * JU-W88 with the statistics of the questions.
+ * JU-W88, JU-W92 and JU-W93 with the statistics of the questions and the computer that plays for who left.
  * Each program here is the real one, with its screens and controllers, and the connections are real. Only the
  * main windows are not shown, and the rooms are open only to this computer, so the tests need no network.
  *
@@ -75,7 +77,7 @@ class RoomPageTest {
         final Path questions;
 
         Program(String folder) throws Exception {
-            Path here = Files.createDirectory(dir.resolve(folder));
+            Path here = Files.createTempDirectory(dir, folder);
             questions = here.resolve(QuestionRepository.DEFAULT_FILE);
             frame = new MainFrame();
             QuestionRepository bank = new QuestionRepository(questions.toFile());
@@ -251,11 +253,26 @@ class RoomPageTest {
 
     /** A host and a guest whose game has just started. */
     private void startGame() throws Exception {
+        startGame(2);
+    }
+
+    /** A game of two or three that has just started; the first program is the host. */
+    private void startGame(int players) throws Exception {
         swing(() -> {
-            new Program("host").open("Ben", 2);
+            new Program("host").open("Ben", players);
             new Program("guest").join("Ann", programs.get(0).page.getShownCode(), PlayerColor.BLUE);
+            if (players == 3) {
+                new Program("second").join("Dana", programs.get(0).page.getShownCode(), PlayerColor.GREEN);
+            }
         });
-        await(() -> programs.get(0).game() != null && programs.get(1).game() != null);
+        await(() -> {
+            for (Program p : programs) {
+                if (p.game() == null) {
+                    return false;
+                }
+            }
+            return true;
+        });
     }
 
     @AfterEach
@@ -418,9 +435,9 @@ class RoomPageTest {
     }
 
     @Test
-    @DisplayName("JU-R08 a player leaves while a question window is open: the window closes, and the menu and the reason are shown")
+    @DisplayName("JU-R08 the host leaves a game of three while a question window is open: it closes, and the menu and the reason are shown")
     void leaveDuringQuestion() throws Exception {
-        startGame();
+        startGame(3);
         Program guest = programs.get(1);
         swing(() -> {
             // the guest stands on a question square
@@ -440,7 +457,11 @@ class RoomPageTest {
         });
         await(() -> windows().size() == 1);
         assertNull(message(windows().get(0)), "the window of the question");
-        swing(() -> programs.get(0).main.showMenu());
+        swing(() -> {
+            call(programs.get(2).games, "stop"); // only the guest with the window shows a message here
+            call(programs.get(2).games, "leaveRoom");
+            programs.get(0).main.showMenu();
+        });
         readMessage("Ben יצא מהמשחק או התנתק, ולכן המשחק נגמר.");
         assertEquals(MainFrame.MENU, guest.frame.getCurrentCard());
         assertNull(guest.game());
@@ -449,17 +470,21 @@ class RoomPageTest {
     }
 
     @Test
-    @DisplayName("JU-R09 leaving the game and closing the program both say that the game ends for everybody")
+    @DisplayName("JU-R09 before leaving: the host of three is told that the game ends for everybody, a guest that the computer plays on")
     void questionBeforeLeaving() throws Exception {
-        startGame();
-        for (Runnable leave : new Runnable[]{programs.get(0).main::requestLeaveGame, programs.get(0).main::requestCloseWindow}) {
-            SwingUtilities.invokeLater(leave);
-            await(() -> windows().size() == 1);
-            swing(() -> {
-                assertTrue(message(windows().get(0)).contains("אצל שאר השחקנים"), message(windows().get(0)));
-                button(windows().get(0), "המשך לשחק").doClick(0);
-            });
-            await(() -> windows().isEmpty());
+        startGame(3);
+        for (int who = 0; who < 2; who++) {
+            MainController main = programs.get(who).main;
+            String expected = who == 0 ? "ייגמר גם אצל שאר השחקנים" : "המחשב ימשיך לשחק במקומך";
+            for (Runnable leave : new Runnable[]{main::requestLeaveGame, main::requestCloseWindow}) {
+                SwingUtilities.invokeLater(leave);
+                await(() -> windows().size() == 1);
+                swing(() -> {
+                    assertTrue(message(windows().get(0)).contains(expected), message(windows().get(0)));
+                    button(windows().get(0), "המשך לשחק").doClick(0);
+                });
+                await(() -> windows().isEmpty());
+            }
         }
         assertNotNull(programs.get(1).game(), "the game goes on");
     }
@@ -493,13 +518,8 @@ class RoomPageTest {
         Program host = programs.get(0);
         Program guest = programs.get(1);
         swing(() -> {
-            for (Program p : programs) { // on both computers the host stands on the same question square
-                Game game = p.game();
-                set(game.getPlayers().get(0).getPawns().get(0), "pathIndex", 10);
-                set(game, "questionPawn", game.getPlayers().get(0).getPawns().get(0));
-                set(game, "pendingQuestion", DefaultQuestions.all().get(0));
-                set(game, "phase", GamePhase.QUESTION);
-            }
+            askQuestion(host, 0); // on both computers the host stands on the same question square
+            askQuestion(guest, 0);
             host.game().answer(0);
         });
         await(() -> guest.game().getPhase() != GamePhase.QUESTION); // the answer arrived and was done there too
@@ -507,6 +527,78 @@ class RoomPageTest {
             assertEquals(1, answersCounted(host), "the host");
             assertEquals(0, answersCounted(guest), "the guest");
         });
+    }
+
+    /** On this computer the pawn of the player stands on a question square, and the question waits. */
+    private static void askQuestion(Program p, int seat) throws Exception {
+        Game game = p.game();
+        set(game.getPlayers().get(seat).getPawns().get(0), "pathIndex", 10);
+        set(game, "questionPawn", game.getPlayers().get(seat).getPawns().get(0));
+        set(game, "pendingQuestion", DefaultQuestions.all().get(0));
+        set(game, "phase", GamePhase.QUESTION);
+    }
+
+    @Test
+    @DisplayName("JU-W92 the computer answers for a player who left, and only the answers of people are counted")
+    void answersForWhoLeft() throws Exception {
+        startGame();
+        Program host = programs.get(0);
+        swing(() -> {
+            set(host.games, "instantComputer", true);
+            askQuestion(host, 1); // the question of the guest, who leaves now
+            programs.get(1).main.showMenu();
+        });
+        await(() -> host.game().getPhase() != GamePhase.QUESTION);
+        swing(() -> {
+            assertTrue(host.game().getPlayers().get(1).isComputer());
+            assertEquals(0, answersCounted(host), "the computer");
+            set(host.games, "instantComputer", false);
+            askQuestion(host, 0);
+            host.game().answer(0);
+            assertEquals(1, answersCounted(host), "a person");
+        });
+    }
+
+    @Test
+    @DisplayName("JU-W93 on the real screens the game of two goes on against the computer, when the guest leaves and when the host leaves")
+    void goesOnAgainstComputer() throws Exception {
+        for (int stays = 0; stays < 2; stays++) {
+            startGame();
+            Program here = programs.get(stays);
+            int seat = stays;
+            boolean[] computerRolled = {false};
+            swing(() -> {
+                set(here.games, "instantComputer", true);
+                here.frame.getGamePanel().getBoardPanel().setFastPawns(true);
+                here.game().addListener(new GameListener() {
+                    @Override
+                    public void onRolled(RollResult r) {
+                        computerRolled[0] |= r.getPlayer().getTurnOrder() != seat;
+                    }
+                });
+                programs.get(1 - seat).main.showMenu();
+            });
+            await(() -> here.game().getPlayers().get(1 - seat).isComputer());
+            // the person rolls until the computer also had a turn, and then the dice are open for the person again
+            for (int turn = 0; turn < 3 || !computerRolled[0]; turn++) {
+                await(() -> here.game().getCurrentPlayer().getTurnOrder() == seat && here.game().getPhase() == GamePhase.ROLL
+                        && here.frame.getGamePanel().getRollButton().isEnabled());
+                swing(() -> here.frame.getGamePanel().getRollButton().doClick(0));
+                await(() -> {
+                    if (here.game().getPhase() == GamePhase.MOVE && here.game().getPlayerToAct().getTurnOrder() == seat
+                            && !here.frame.getGamePanel().getBoardPanel().isAnimating()) {
+                        here.game().move(here.game().getLegalMoves().get(0)); // a 6 took a pawn out
+                    }
+                    return here.game().getCurrentPlayer().getTurnOrder() != seat || here.game().getPhase() == GamePhase.ROLL;
+                });
+            }
+            swing(() -> {
+                assertEquals(MainFrame.GAME, here.frame.getCurrentCard());
+                assertEquals(0, windows().size());
+            });
+            close();
+            programs.clear();
+        }
     }
 
     private static int answersCounted(Program p) throws Exception {

@@ -45,7 +45,7 @@ sequenceDiagram
 | New game page | A choice at the top: *this computer*, *open a room* or *join a room*. This computer: as today. Open a room: level, number of players, my name and colour. Join a room: the code, my name and colour. |
 | New game page, waiting | Who is already here (name and colour), and a button to leave. The host also sees the code, with a button to copy it. When the last player joins, the game opens on all the computers. |
 | Game screen | It looks the same. The dice and the pawns work only in my turn. In the turn of another player the hint says who we are waiting for, and I see their dice roll and their pawn walk. The window of a question or a surprise opens only for the player who has to act; the others see the result in the list of moves. |
-| Leaving a game | The question before leaving says that the game ends for everybody. When somebody else left, a message says who it was, and the menu opens. |
+| Leaving a game | The question before leaving says what happens to the others: the computer plays on, or the game ends for everybody. When the game ended, a message says who left, and the menu opens. |
 | End page | It looks the same. Both buttons close the room. |
 
 ## Opening and joining a room (`RoomPanel`, `RoomController`)
@@ -68,20 +68,19 @@ sequenceDiagram
 - A Swing timer calls `showOthers()`, except while the dice roll, a pawn walks or a window is open. It does the
   next thing that another player did.
 - `leaveRoom()` is called when the player goes back to the menu or to a new game, not when the game ends.
-- That a player left is the only thing that does not wait for an open window (`isLeavingNext()`). The question or
-  the surprise is closed, and then the message says who left.
+- That a player left is the only thing that does not wait for an open window (`isLeavingNext()`). If the game ends,
+  the question or the surprise is closed, and then the message says who left.
 
-## Nice to have: the computer takes over
+## When a player leaves
 
-When a player leaves, the game ends for everybody. After the computer player (#48) is merged, it can take over
-instead:
-
-- A guest left: the computer of the host plays for that seat, and sends the moves like all the others. For the
-  other players nothing changes. `chooseMove`, `chooseAnswer` and `chooseTarget` of `ComputerPlayer` are what is
-  needed.
-- The host left: the game ends, because everybody is connected through the host.
-
-It comes last, after a whole game works on two computers.
+- **A guest left, or was not heard for 20 seconds:** the computer plays on for this player. Only the program of the
+  host chooses (`playsForComputers()`), and it sends the moves with the seat of who left, like all the others. On
+  the other computers nothing changes, and the list of moves says what happened.
+- **The host left:** everybody is connected through the host, so a game with two or more other people ends with a
+  message. If only one person is left, this person goes on alone against the computer.
+- The answers of the computer are not counted in the statistics of the questions.
+- Nobody can come back to a game. A connection that is silent for less than 20 seconds is not a problem: the game
+  waits and goes on.
 
 ## Good to know
 

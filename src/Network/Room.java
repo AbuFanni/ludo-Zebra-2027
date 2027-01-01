@@ -58,7 +58,7 @@ public abstract class Room {
     }
 
     /** Has to grow when the messages or the rules of the game change: other versions cannot play together. */
-    static final String VERSION = "1";
+    static final String VERSION = "2";
 
     final Listener listener;
     /** The players who are here, by their seats. The host is the first one. */

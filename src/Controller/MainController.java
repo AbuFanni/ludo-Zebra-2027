@@ -239,6 +239,8 @@ public class MainController {
     private boolean confirmLeaveGame() {
         String question = gameController.endsForOthers()
                 ? "לצאת מהמשחק? הוא ייגמר גם אצל שאר השחקנים, ולא יישמר בהיסטוריה."
+                : gameController.goesOnForOthers()
+                ? "לצאת מהמשחק? אצל שאר השחקנים המחשב ימשיך לשחק במקומך."
                 : "לצאת מהמשחק? המשחק לא יישמר בהיסטוריה.";
         return Dialogs.confirm(frame, "יציאה מהמשחק", question, "כן, לצאת", "המשך לשחק");
     }
@@ -246,6 +248,8 @@ public class MainController {
     private boolean confirmCloseDuringGame() {
         String question = gameController.endsForOthers()
                 ? "לסגור את Ludo Zebra? המשחק ייגמר גם אצל שאר השחקנים, ולא יישמר בהיסטוריה."
+                : gameController.goesOnForOthers()
+                ? "לסגור את Ludo Zebra? אצל שאר השחקנים המחשב ימשיך לשחק במקומך."
                 : "לסגור את Ludo Zebra? המשחק הנוכחי לא יישמר בהיסטוריה.";
         return Dialogs.confirm(frame, "סגירת התוכנה", question, "סגור", "המשך לשחק");
     }

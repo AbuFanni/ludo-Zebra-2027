@@ -126,7 +126,7 @@ final class Computer implements Room.Listener {
             Move move = walking;
             walking = null;
             game.move(move);
-        } else if (online.isMyTurn()) {
+        } else if (online.isMyTurn() || online.playsForComputers()) {
             act(random);
         } else {
             online.showNext(move -> walking = move);
