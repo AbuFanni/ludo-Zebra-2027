@@ -54,7 +54,8 @@ public class MainController {
                 sounds);
         this.historyController = new HistoryController(frame.getHistoryPanel(), history);
         this.adminController = new AdminController(frame.getAdminLoginPanel(), frame.getAdminPasswordPanel(),
-                frame.getQuestionsPanel(), frame.getQuestionFormPanel(), admin, questions, frame::showCard,
+                frame.getQuestionsPanel(), frame.getQuestionFormPanel(), frame.getQuestionStatsPanel(), admin, questions,
+                frame::showCard,
                 this::showMenu);
     }
 

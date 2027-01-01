@@ -440,6 +440,7 @@ public class GameController implements GameListener {
     @Override
     public void onAnswered(AnswerResult r) {
         AnswerCheck check = r.getCheck();
+        recordAnswer(check);
         Player p = r.getPawn().getOwner();
         String level = check.getQuestion().getLevel().getHebrewName();
         if (check.isCorrect()) {
@@ -465,6 +466,22 @@ public class GameController implements GameListener {
             view.setHint("יצא 6: מטילים שוב");
         }
         view.getBoardPanel().repaint();
+    }
+
+    /**
+     * Bonus, Exercise 7 (Nour): counts the answer in the statistics of the question bank. A
+     * failure to write (the file is open in another copy of the game, for example) does not stop
+     * the game: the answer is just not counted.
+     */
+    private void recordAnswer(AnswerCheck check) {
+        if (questions == null) {
+            return;
+        }
+        try {
+            questions.recordAnswer(check.getQuestion().getId(), check.isCorrect());
+        } catch (IOException | RuntimeException e) {
+            System.err.println("The answer was not counted in the statistics: " + e.getMessage());
+        }
     }
 
     @Override
