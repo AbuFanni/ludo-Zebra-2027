@@ -50,7 +50,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` / `View` / `Controller` / `test` | `Language`, `Texts`, `English`: בחירת שפה במסך ההגדרות (עברית, אנגלית וערבית), כיוון המסכים לפי השפה ומסך הסיום בעיצוב החדש, `LanguageTest`, `LanguageScreensTest` (JUnit 5, JU-N23 עד JU-N33, JU-N35) | בונוס, מטלה 7 | נור |
 | `Model` / `test` | `Arabic`: הטקסטים בערבית, `ArabicTest` (JUnit 5, JU-A01 עד JU-A07) | בונוס, מטלה 7 | נימר |
 | `Network` / `test` | `RoomCode`, `Connection`, `Room`, `Host`, `Guest`, `OnlineGame`: הבסיס של משחק בכמה מחשבים באותו Wi-Fi (הסבר ב-`src/Network/README.md`), `RoomTest`, `OnlineGameTest` (JUnit 5, JU-W68 עד JU-W81, JU-W88, JU-W90 עד JU-W103) | בונוס, מטלה 7 | וסים |
-| `View` / `Controller` / `test` | `RoomPanel`, `GameMode`, `CodeField`, `RoomController`: פתיחת חדר והצטרפות לחדר במסך "משחק חדש", ויציאה של שחקן בזמן שחלון פתוח, `RoomPageTest` (JUnit 5, JU-R01 עד JU-R10) | בונוס, מטלה 7 | נימר, וסים |
+| `View` / `Controller` / `test` | `RoomPanel`, `GameMode`, `CodeField`, `RoomController`: פתיחת חדר והצטרפות לחדר במסך "משחק חדש", ויציאה של שחקן בזמן שחלון פתוח, `RoomPageTest` (JUnit 5, JU-R01 עד JU-R11) | בונוס, מטלה 7 | נימר, וסים |
 | `Model` / `View` / `Controller` / `test` | `Settings`, `SettingsPanel`, `VolumeSlider`, `Song`, `SettingsController`: מסך ההגדרות, `SettingsTest`, `SettingsPageTest` (JUnit 5, JU-W43 עד JU-W52) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `PageTransition`: מעבר חלק בין המסכים, `PageTransitionTest` (JUnit 5, JU-W36 עד JU-W42) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `BoardArt`, `DieArt`, `DiceTray`, `ClockFace`, `Plaque`, `MovesPanel`, `GameArt`: מסך המשחק החדש, `GameScreenTest`, `SurpriseDiceTest` (JUnit 5, JU-W56 עד JU-W65) | בונוס, מטלה 7 | וסים |
@@ -155,7 +155,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - כלל מסלול הבית: כלי שכבר נמצא במסלול הבית זז לפי קוביית הצעדים בלבד.
 - עיצוב חדש לכל המסכים: כרטיס אחד במרכז מסך כהה, מסך מלא, שגיאות בזמן ההקלדה במסך ההגדרה, ופודיום מלא
   במסך הסיום.
-- 233 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
+- 234 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
 
 ### מטלה 7 (בונוסים)
 
@@ -187,7 +187,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
   המודל וכל 74 בדיקות ה-JUnit עוברות עליו.
 - קובצי ההגשה של איטרציה 3 נמצאים ב-`docs`: `iteration3_Zebra.zip`, `iteration3_report_Zebra.pdf`,
   `iteration3_tests_Zebra.pdf` ו-`iteration3_scrumReport_Zebra.xlsx`.
-- מטלה 7 (בונוסים) נעשתה. הקוד שמוגש הוא `main` אחרי PR #44 עד #57, וכל 274 בדיקות המודל וכל 233 בדיקות ה-JUnit
+- מטלה 7 (בונוסים) נעשתה. הקוד שמוגש הוא `main` אחרי PR #44 עד #57, וכל 274 בדיקות המודל וכל 234 בדיקות ה-JUnit
   עוברות עליו.
 
 ## כלים

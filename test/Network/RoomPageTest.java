@@ -56,7 +56,7 @@ import View.MainFrame;
 import View.RoomPanel;
 
 /**
- * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R10, and
+ * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R11, and
  * JU-W88, JU-W92 and JU-W93 with the statistics of the questions and the computer that plays for who left, and
  * JU-W94 to JU-W97 and JU-W101 to JU-W103 with the field of the code, a game that starts before everybody came,
  * the pause, and the form when it comes back.
@@ -727,6 +727,36 @@ class RoomPageTest {
         await(() -> host.game().getPlayers().get(1).isComputer() && guest.game().getPlayers().get(0).isComputer()
                 && windows().isEmpty());
         assertTrue(Computer.swing(() -> host.frame.getGamePanel().getRollButton().isEnabled()));
+    }
+
+    @Test
+    @DisplayName("JU-R11 a question that was open when the connection was lost closes when the guest is back, so it is not answered twice")
+    void oldQuestionCloses() throws Exception {
+        startGame();
+        Program guest = programs.get(1);
+        Room room = (Room) field(guest.rooms, "room");
+        Game before = guest.game();
+        swing(() -> {
+            askQuestion(guest, 1);
+            Method ask = guest.games.getClass().getDeclaredMethod("askPendingQuestions");
+            ask.setAccessible(true);
+            SwingUtilities.invokeLater(() -> {
+                try {
+                    ask.invoke(guest.games); // waits until its window is closed
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        });
+        await(() -> windowOf(guest) != null);
+        JDialog question = Computer.swing(() -> windowOf(guest));
+        swing(() -> {
+            room.againMillis = 100;
+            room.connections.get(0).close();
+        });
+        await(() -> guest.game() != null && guest.game() != before);
+        swing(() -> assertFalse(question.isShowing(), "the window of the old game"));
+        await(() -> windows().isEmpty() && !(Boolean) field(guest.games, "asking"));
     }
 
     @Test
