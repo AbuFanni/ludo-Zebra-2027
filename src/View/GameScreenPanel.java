@@ -234,6 +234,11 @@ public class GameScreenPanel extends JPanel {
         showTurn(game.getCurrentPlayer());
     }
 
+    /** @return true while the dice roll, or while their result waits to be shown */
+    public boolean isBusy() {
+        return busy;
+    }
+
     /** מציג את השחקן שתורו. */
     public void showTurn(Player player) {
         whenDiceLand(new TurnChange(player));

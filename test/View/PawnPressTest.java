@@ -6,8 +6,10 @@ import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 import java.util.Random;
 
@@ -17,15 +19,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import Model.Board;
 import Model.BoardBuilder;
 import Model.Difficulty;
 import Model.Game;
+import Model.GamePhase;
 import Model.Pawn;
 import Model.Player;
 import Model.PlayerColor;
+import Model.Square;
+import Model.SurpriseDeck;
+import Model.SurpriseEvent;
+import Model.SurpriseSquare;
 
 /**
- * JUnit 5 tests of a press on a pawn (FR-23, Exercise 7): JU-W53 to JU-W55. The events are the ones
+ * JUnit 5 tests of a press on a pawn (FR-23, Exercise 7): JU-W53 to JU-W55, JU-W67. The events are the ones
  * that Java sends on a Mac: there is no "clicked" event when the mouse moves between the press and the
  * release.
  *
@@ -102,5 +110,54 @@ class PawnPressTest {
         Point p = middle(red.getPawns().get(0));
         send(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON3, p.x, p.y);
         assertEquals(0, pressed.size());
+    }
+
+    @Test
+    @DisplayName("JU-W67 FR-27, FR-51: a player whose pawn was pushed onto a surprise and got UltraBoost can press a pawn")
+    void pushedPawn() throws Exception {
+        Board map = BoardBuilder.build(Difficulty.HARD, new Random(3));
+        Player blue = new Player("B", PlayerColor.BLUE, 1);
+        // the roll of red, then the push of blue (half of 3 is 2 squares back), then the UltraBoost of blue
+        Deque<Integer> die = new ArrayDeque<Integer>(Arrays.asList(3, 3, 6));
+        Deque<SurpriseEvent> events = new ArrayDeque<SurpriseEvent>(
+                Arrays.asList(SurpriseEvent.MOVE_OPPONENT, SurpriseEvent.ULTRA_BOOST));
+        red = new Player("A", PlayerColor.RED, 0);
+        Game game = new Game(map, Arrays.asList(red, blue), die::poll, System::currentTimeMillis, null,
+                new SurpriseDeck(events::poll, () -> 2));
+        List<Square> redPath = map.getPath(PlayerColor.RED);
+        List<Square> bluePath = map.getPath(PlayerColor.BLUE);
+        int first = 3;
+        while (!(redPath.get(first) instanceof SurpriseSquare)) {
+            first++;
+        }
+        int second = 1;
+        while (!(bluePath.get(second) instanceof SurpriseSquare) || bluePath.get(second) == redPath.get(first)) {
+            second++;
+        }
+        put(red.getPawns().get(0), first - 3);
+        put(blue.getPawns().get(0), second + 2);
+        SwingUtilities.invokeAndWait(() -> {
+            board.setGame(game);
+            game.roll();
+            game.move(game.legalMoveFor(red.getPawns().get(0)));
+            game.getSurprises().moveOpponent(blue.getPawns().get(0));
+            game.getSurprises().rollUltraBoost();
+            board.paint(new BufferedImage(640, 640, BufferedImage.TYPE_INT_ARGB).createGraphics());
+        });
+        assertEquals(GamePhase.MOVE, game.getPhase());
+        assertEquals(red, game.getCurrentPlayer(), "it is still the turn of red");
+        Point p = middle(blue.getPawns().get(1));
+        send(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, p.x, p.y);
+        assertEquals(Arrays.asList(blue.getPawns().get(1)), pressed, "a 6 also takes a pawn out of the castle");
+        p = middle(red.getPawns().get(1));
+        send(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, p.x, p.y);
+        assertEquals(1, pressed.size(), "red has nothing to move now");
+    }
+
+    /** Only the model itself moves pawns, so a test of the screen has to ask for it this way. */
+    private static void put(Pawn pawn, int index) throws Exception {
+        java.lang.reflect.Method set = Pawn.class.getDeclaredMethod("setPathIndex", int.class);
+        set.setAccessible(true);
+        set.invoke(pawn, index);
     }
 }

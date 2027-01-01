@@ -1,17 +1,29 @@
 package Network;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.function.Consumer;
 
+import Model.AnswerResult;
+import Model.DiceRoll;
 import Model.Game;
+import Model.GameListener;
 import Model.Move;
+import Model.MoveResult;
+import Model.Pawn;
 import Model.Player;
+import Model.RollResult;
+import Model.SurpriseEvent;
+import Model.SurpriseResult;
 
 /**
  * The game of a {@link Room}. Every computer has the whole game, and it is the same everywhere because it
- * comes from the same seed. So only what the players do has to be sent. The first word is the seat of the
- * player:
+ * comes from the same seed. So only what the players do has to be sent.
+ * <p>
+ * This class listens to the game, as the screen and the sounds do (Observer). When the player of this
+ * computer did something, the game reports it and it is sent to the others. When something that another
+ * player did arrives, it is done here too. The first word is the seat of the player:
  * <pre>
  * 0 ROLL 6 3      rolled: the step die and the multiplier die (0 on the easy level)
  * 0 MOVE 2 14     moved pawn 2 to square 14 of its path
@@ -21,26 +33,30 @@ import Model.Player;
  * 0 BOOST 4 6     a surprise: rolled the step die and the UltraBoost die
  * 0 LEFT          is not in the game any more
  * </pre>
- * This is the base: who plays here, and what the others sent. The next step is to send what happens here,
- * and to repeat here what the others did. It is explained in README.md in this folder.
+ * The game here has to report exactly the same words, with the same dice and the same square. If it does
+ * not, the computers do not have the same game any more, and it stops instead of going on wrong.
  *
  * @author Waseem Abu Fanna (Zebra) – Exercise 7
  */
-public final class OnlineGame {
+public final class OnlineGame implements GameListener {
 
     static final String LEFT = "LEFT";
+    private static final String DIFFERENT =
+            "המשחק כבר לא זהה בכל המחשבים, ולכן הוא נעצר. בדקו שבכולם אותה גרסה של המשחק.";
 
-    /** Sends what happens here to the other computers: {@code room.send("0", "ROLL", "6", "3")}. */
     private final Room room;
     private final Game game;
     private final Player me;
     /** What the other players did and was not done here yet. */
     private final Deque<String[]> toDo = new ArrayDeque<String[]>();
+    /** What another player did and is being done here now; null when the player of this computer acts. */
+    private String[] doing;
 
     OnlineGame(Room room, Game game, int seat) {
         this.room = room;
         this.game = game;
         this.me = game.getPlayers().get(seat);
+        game.addListener(this);
     }
 
     public Game getGame() {
@@ -57,10 +73,21 @@ public final class OnlineGame {
         return !game.isOver() && game.getPlayerToAct() == me;
     }
 
-    /** The room calls this for everything that another player did. */
+    /** @return true if the game ends for everybody when the player of this computer leaves now */
+    public boolean endsWithoutMe() {
+        return !game.isOver() && isNeeded(me);
+    }
+
+    /** Who finished is not needed any more, except the host: it passes on what everybody does. */
+    private static boolean isNeeded(Player who) {
+        return who.getPlace() == 0 || who.getTurnOrder() == 0;
+    }
+
     void arrived(String[] words) {
         toDo.add(words);
     }
+
+    // ------------------------------------------------------------ what the others did
 
     /**
      * Does here the next thing that another player did, if there is one. The screen calls this again and
@@ -70,6 +97,113 @@ public final class OnlineGame {
      * @param mover makes a move in the game: {@code game::move}, or first shows the pawn walking
      */
     public void showNext(Consumer<Move> mover) {
-        // the next step: take one message from toDo and do the same thing in the game
+        if (doing != null || toDo.isEmpty() || room.isClosed()) {
+            return;
+        }
+        String[] words = toDo.poll();
+        doing = words;
+        try {
+            repeat(words, mover);
+        } catch (RuntimeException e) {
+            System.err.println("Wi-Fi: cannot do " + String.join(" ", words) + ": " + e);
+            room.end(DIFFERENT);
+        }
+    }
+
+    /** The game refuses what its rules do not allow. */
+    private void repeat(String[] words, Consumer<Move> mover) {
+        switch (words[1]) {
+            case "ROLL":
+                game.roll();
+                break;
+            case "MOVE":
+                Move move = game.legalMoveFor(pawn(words[0], words[2]));
+                if (move == null) {
+                    throw new IllegalArgumentException("Not a legal move");
+                }
+                mover.accept(move);
+                break;
+            case "ANSWER":
+                game.answer(Integer.parseInt(words[2]));
+                break;
+            case "SURPRISE":
+                game.getSurprises().resolveSurprise();
+                break;
+            case "PUSH":
+                game.getSurprises().moveOpponent(pawn(words[2], words[3]));
+                break;
+            case "BOOST":
+                game.getSurprises().rollUltraBoost();
+                break;
+            case LEFT:
+                doing = null;
+                Player who = player(words[0]);
+                if (!game.isOver() && isNeeded(who)) {
+                    room.end(who.getName() + " יצא מהמשחק או התנתק, ולכן המשחק נגמר.");
+                }
+                break;
+            default:
+                throw new IllegalArgumentException("Unknown action");
+        }
+    }
+
+    private Player player(String seat) {
+        return game.getPlayers().get(Integer.parseInt(seat));
+    }
+
+    private Pawn pawn(String seat, String number) {
+        return player(seat).getPawns().get(Integer.parseInt(number));
+    }
+
+    // ------------------------------------------------------------ what the game reports
+
+    /** Sends what the player of this computer did, or checks what was done here for another player. */
+    private void did(Player who, Object... what) {
+        String[] words = new String[what.length + 1];
+        words[0] = String.valueOf(who.getTurnOrder());
+        for (int i = 0; i < what.length; i++) {
+            words[i + 1] = String.valueOf(what[i]);
+        }
+        if (doing != null) {
+            if (!Arrays.equals(doing, words)) {
+                System.err.println("Wi-Fi: " + String.join(" ", doing) + " was here " + String.join(" ", words));
+                room.end(DIFFERENT);
+            }
+            doing = null;
+        } else if (who == me) {
+            room.send(words);
+        } else {
+            throw new IllegalStateException("The screen let " + me.getName() + " act in the turn of " + who.getName());
+        }
+    }
+
+    @Override
+    public void onRolled(RollResult r) {
+        DiceRoll dice = r.getDice();
+        did(r.getPlayer(), "ROLL", dice.getStep(), dice.getMultiplierDie());
+    }
+
+    @Override
+    public void onMoved(MoveResult r) {
+        Pawn pawn = r.getMove().getPawn();
+        did(pawn.getOwner(), "MOVE", pawn.getNumber(), r.getMove().getTo());
+    }
+
+    @Override
+    public void onAnswered(AnswerResult r) {
+        did(r.getPawn().getOwner(), "ANSWER", r.getCheck().getChosenIndex());
+    }
+
+    @Override
+    public void onSurpriseResolved(SurpriseResult r) {
+        Player who = r.getPawn().getOwner();
+        Pawn moved = r.getMovedPawn();
+        if (r.getEvent() == SurpriseEvent.ULTRA_BOOST) {
+            did(who, "BOOST", r.getStepRoll(), r.getUltraBoostRoll());
+        } else if (r.getEvent() == SurpriseEvent.MOVE_OPPONENT && moved != null) {
+            did(who, "PUSH", moved.getOwner().getTurnOrder(), moved.getNumber());
+        } else {
+            did(who, "SURPRISE");
+        }
     }
 }

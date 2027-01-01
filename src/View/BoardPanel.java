@@ -56,6 +56,8 @@ public class BoardPanel extends JPanel {
     }
 
     private Game game;
+    /** The player of this computer in a game over Wi-Fi, or null when everybody plays on this computer. */
+    private Player onlyPlayer;
     private PawnClickListener listener;
     private Pawn hovered;
     private final Map<Pawn, Rectangle> pawnBounds = new LinkedHashMap<Pawn, Rectangle>();
@@ -150,9 +152,16 @@ public class BoardPanel extends JPanel {
         cancelAnimation();
         showNote(null, null);
         this.game = game;
+        this.onlyPlayer = null;
         this.hovered = null;
         this.held = false;
         this.turn = game == null ? null : game.getCurrentPlayer().getColor();
+        repaint();
+    }
+
+    /** @param player who plays on this computer in a game over Wi-Fi: only this player chooses pawns here */
+    public void setOnlyPlayer(Player player) {
+        this.onlyPlayer = player;
         repaint();
     }
 
@@ -208,7 +217,8 @@ public class BoardPanel extends JPanel {
     }
 
     private boolean canChoose() {
-        return game != null && game.getPhase() == GamePhase.MOVE && !held && !isAnimating();
+        return game != null && game.getPhase() == GamePhase.MOVE && !held && !isAnimating()
+                && (onlyPlayer == null || game.getPlayerToAct() == onlyPlayer);
     }
 
     public void setPawnClickListener(PawnClickListener listener) {
@@ -314,19 +324,19 @@ public class BoardPanel extends JPanel {
         return (System.nanoTime() - animStartNanos) / 1_000_000L;
     }
 
-    /** @return הכלי של השחקן הנוכחי בנקודה, או null */
+    /** @return הכלי בנקודה, של השחקן שצריך לזוז עכשיו, או null */
     private Pawn pawnAt(Point point, boolean movableOnly) {
         if (!canChoose()) {
             return null;
         }
-        Player current = game.getCurrentPlayer();
+        Player mover = game.getPlayerToAct(); // not always the player of the turn: a surprise can move another's pawn
         Pawn found = null;
         double nearest = Double.MAX_VALUE;
         for (Map.Entry<Pawn, Rectangle> e : pawnBounds.entrySet()) {
             Pawn p = e.getKey();
             Rectangle r = ring(e.getValue());
             double distance = point.distance(r.getCenterX(), r.getCenterY());
-            if (p.getOwner() == current && r.contains(point) && distance < nearest
+            if (p.getOwner() == mover && r.contains(point) && distance < nearest
                     && (!movableOnly || game.legalMoveFor(p) != null)) {
                 found = p; // כששני כלים קרובים, זה שהעכבר קרוב יותר למרכז שלו
                 nearest = distance;
@@ -523,7 +533,7 @@ public class BoardPanel extends JPanel {
         pawnBounds.clear();
         List<Pawn> movable = new ArrayList<Pawn>();
         if (canChoose()) {
-            for (Pawn p : game.getCurrentPlayer().getPawns()) {
+            for (Pawn p : game.getPlayerToAct().getPawns()) {
                 if (game.legalMoveFor(p) != null) {
                     movable.add(p);
                 }

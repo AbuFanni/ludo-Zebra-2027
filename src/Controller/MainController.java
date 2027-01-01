@@ -11,6 +11,8 @@ import Model.HistoryRepository;
 import Model.Player;
 import Model.QuestionRepository;
 import Model.Settings;
+import Network.OnlineGame;
+import Network.Room;
 import View.Dialogs;
 import View.MainFrame;
 import View.MainMenuPanel;
@@ -119,10 +121,12 @@ public class MainController {
     }
 
     public void showMenu() {
+        gameController.leaveRoom();
         frame.showCard(MainFrame.MENU);
     }
 
     public void showSetup() {
+        gameController.leaveRoom();
         frame.getSetupPanel().reset();
         frame.showCard(MainFrame.SETUP);
     }
@@ -174,6 +178,19 @@ public class MainController {
         }
     }
 
+    /** Everybody is in the room: opens the game screen (bonus, Exercise 7). */
+    public void startOnline(Room room, OnlineGame online) {
+        gameController.start(room, online);
+        frame.showCard(MainFrame.GAME);
+    }
+
+    /** The room was closed in the middle of the game: back to the menu, and a message that says why. */
+    public void roomClosed(String reason) {
+        gameController.stop();
+        showMenu();
+        Dialogs.info(frame, "המשחק נגמר", reason);
+    }
+
     /**
      * יציאה מהמשחק לתפריט, רק אחרי אישור (FR-02).
      * <p>
@@ -192,8 +209,10 @@ public class MainController {
     }
 
     private boolean confirmLeaveGame() {
-        return Dialogs.confirm(frame, "יציאה מהמשחק",
-                "לצאת מהמשחק? המשחק לא יישמר בהיסטוריה.", "כן, לצאת", "המשך לשחק");
+        String question = gameController.endsForOthers()
+                ? "לצאת מהמשחק? הוא ייגמר גם אצל שאר השחקנים, ולא יישמר בהיסטוריה."
+                : "לצאת מהמשחק? המשחק לא יישמר בהיסטוריה.";
+        return Dialogs.confirm(frame, "יציאה מהמשחק", question, "כן, לצאת", "המשך לשחק");
     }
 
     private boolean confirmCloseDuringGame() {
