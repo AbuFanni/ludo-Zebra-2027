@@ -9,11 +9,11 @@ import static Model.Texts.t;
  */
 public enum GameMode {
     /** Everybody plays on this computer, as before. */
-    THIS_COMPUTER(t("במחשב הזה")),
+    THIS_COMPUTER("במחשב הזה"),
     /** A game over Wi-Fi: this computer opens the room and gets its code. */
-    OPEN_ROOM(t("פתיחת חדר")),
+    OPEN_ROOM("פתיחת חדר"),
     /** A game over Wi-Fi: this computer joins a room with its code. */
-    JOIN_ROOM(t("הצטרפות לחדר"));
+    JOIN_ROOM("הצטרפות לחדר");
 
     private final String hebrewName;
 
