@@ -52,7 +52,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `Model` / `View` / `Controller` / `test` | `Settings`, `SettingsPanel`, `VolumeSlider`, `Song`, `SettingsController`: מסך ההגדרות, `SettingsTest`, `SettingsPageTest` (JUnit 5, JU-W43 עד JU-W52) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `PageTransition`: מעבר חלק בין המסכים, `PageTransitionTest` (JUnit 5, JU-W36 עד JU-W42) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `BoardArt`, `DieArt`, `DiceTray`, `ClockFace`, `Plaque`, `MovesPanel`, `GameArt`: מסך המשחק החדש, `GameScreenTest`, `SurpriseDiceTest` (JUnit 5, JU-W56 עד JU-W65) | בונוס, מטלה 7 | וסים |
-| `test` | `PawnPressTest`: לחיצה על כלי (JUnit 5, JU-W53 עד JU-W55) | מטלה 7 | וסים |
+| `test` | `PawnPressTest`: לחיצה על כלי (JUnit 5, JU-W53 עד JU-W55, JU-W67) | מטלה 7 | וסים |
 | `Controller` | `Main`, `MainController`, `SetupController` | FR-01, FR-02 | נור |
 | `Model` | `Player`, `PlayerColor`, `GameSettings`, `GameSetupValidator`, `SetupValidationResult` | FR-04 עד FR-08 | נימר |
 | `Model` | `Difficulty`, `Position`, `Board`, `BoardBuilder`, `Square` והיורשים, `SquareKind`, `SquareFactory`, `QuestionLevel` | FR-09 | נימר |
@@ -74,7 +74,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | `View` / `Controller` | `Sound`, `SoundPlayer`, `SoundMixer`, `SoundButton`, `SoundController`, הקבצים ב-`View/sounds`: צלילי המשחק וכפתור ההשתקה | בונוס, מטלה 7 | וסים |
 | `Model` / `Controller` | `ComputerPlayer` (הבחירות של המחשב), הרמה הקלה והבינונית (`RandomStrategy`, `SimpleStrategy`), `Game.getPlayerToAct`, והתור של המחשב ב-`GameController` | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד |
 | `Model` / `View` / `Controller` | `MoveStrategy` (תבנית Strategy: מחלקה לכל רמה), הרמה הקשה `ExpectiMaxStrategy`, אחוזי התשובות לפי רמת השאלה, "אדם" או "מחשב" בכל שורה (`GameSetupPanel`, `GameSetupValidator`), וחלון השאלה כשהמחשב עונה (`QuestionDialog.watch`) | משחק נגד המחשב: בונוס, מטלה 7 | וסים |
-| `test` | `ComputerPlayerTest` (JUnit 5, JU-M18 עד JU-M27, JU-M35 עד JU-M37, JU-W82 עד JU-W84), `ComputerGameTest` (JUnit 5, JU-M28 עד JU-M34, JU-M38 עד JU-M40, JU-W85 עד JU-W87) | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד, וסים |
+| `test` | `ComputerPlayerTest` (JUnit 5, JU-M18 עד JU-M27, JU-M35 עד JU-M37, JU-W82 עד JU-W84), `ComputerGameTest` (JUnit 5, JU-M28 עד JU-M34, JU-M38 עד JU-M40, JU-W85 עד JU-W87, JU-W89) | משחק נגד המחשב: בונוס, מטלה 7 | מוחמד, וסים |
 | — | `build.sh`, `build.bat`, `run.bat`, `run.sh` | NFR-08 (JAR שרץ על כל מחשב) | וסים (Scrum master) |
 | `test` | `ModelTests` | בדיקות יחידה | כל אחד לחלק שלו |
 | `test` | `AdminAccountTest` (JUnit 5, JU-N01 עד JU-N12) | FR-61 עד FR-65, FR-67, NFR-13; מטלה 6 סעיף 2c | נור |
@@ -151,7 +151,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 - כלל מסלול הבית: כלי שכבר נמצא במסלול הבית זז לפי קוביית הצעדים בלבד.
 - עיצוב חדש לכל המסכים: כרטיס אחד במרכז מסך כהה, מסך מלא, שגיאות בזמן ההקלדה במסך ההגדרה, ופודיום מלא
   במסך הסיום.
-- 198 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
+- 199 בדיקות JUnit 5 שרצות בכל בנייה, ובדיקות מערכת על ה-JAR (NFR-02 עד NFR-04).
 
 ### מטלה 7 (בונוסים)
 
@@ -169,6 +169,7 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
   בפינה השמאלית העליונה של כל מסך משתיק ומפעיל הכול. במחשב בלי רמקולים המשחק עובד כרגיל, בלי צלילים.
 - מעבר חלק בין המסכים.
 - מסך משחק חדש: לוח מודפס, כלי זברה וקוביות תלת-ממד שמתגלגלות, ותנועה קטנה שמראה מה עושים עכשיו. העכבר על משבצת מיוחדת מסביר אותה.
+- סטטיסטיקת שאלות למנהל: במסך השאלות, הכפתור "סטטיסטיקה" מראה כמה פעמים כל שאלה נשאלה, כמה ענו נכון, והאם הרמה שלה מתאימה.
 - מסך הגדרות: עוצמת הצלילים והמוזיקה, שיר הרקע (שני שירים), מהירות הכלים ואנימציות. ההגדרות נשמרות בקובץ
   `settings.properties` ליד המשחק.
 

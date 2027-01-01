@@ -58,11 +58,11 @@ import Model.SurpriseEvent;
 
 /**
  * JUnit 5 tests of the game against the computer, the screens and the controllers (Exercise 7, bonus):
- * JU-M28 to JU-M34, JU-M38 to JU-M40 with two and three computers, and JU-W85 to JU-W87 with the question
- * window of the computer, the statistics and a mix of people and computers. The real program runs, but its
+ * JU-M28 to JU-M34, JU-M38 to JU-M40 with two and three computers, JU-W85 to JU-W87 with the question
+ * window of the computer, the statistics and a mix of people and computers, and JU-W89 with wide letters. The real program runs, but its
  * main window is not shown.
  *
- * @author Mohamed Shini (Zebra), JU-W85 to JU-W87: Waseem Abu Fanna – Exercise 7
+ * @author Mohamed Shini (Zebra), JU-W85 to JU-W87 and JU-W89: Waseem Abu Fanna – Exercise 7
  */
 @Timeout(value = 40, unit = TimeUnit.SECONDS)
 class ComputerGameTest {
@@ -296,14 +296,47 @@ class ComputerGameTest {
                 String where = size[0] + "x" + size[1];
                 List<Object> parts = new ArrayList<Object>(Arrays.asList(field(setup, "levels"), field(setup, "countRow")));
                 parts.addAll((List<?>) field(setup, "colorSliders"));
-                parts.addAll((List<?>) field(setup, "nameFields"));
                 parts.addAll(((List<?>) field(setup, "kindRows")).subList(1, 4));
-                for (Object part : parts) {
-                    Component c = (Component) part;
-                    String actual = where + ": " + c.getClass().getSimpleName() + " " + c.getSize();
-                    assertTrue(c.getWidth() >= c.getPreferredSize().width, actual);
-                    assertTrue(c.getHeight() >= c.getPreferredSize().height, actual);
+                fullSize(where, parts, (List<?>) field(setup, "nameFields"));
+            }
+            return null;
+        });
+    }
+
+    /** All the parts have at least the size they want. A name can be narrower, but there is room to write in it. */
+    private static void fullSize(String where, List<?> parts, List<?> names) {
+        for (Object part : parts) {
+            Component c = (Component) part;
+            String actual = where + ": " + c.getClass().getSimpleName() + " " + c.getSize();
+            assertTrue(c.getWidth() >= c.getPreferredSize().width, actual);
+            assertTrue(c.getHeight() >= c.getPreferredSize().height, actual);
+        }
+        for (Object name : names) {
+            Component c = (Component) name;
+            assertTrue(c.getWidth() >= 120 && c.getHeight() >= c.getPreferredSize().height, where + ": name " + c.getSize());
+        }
+    }
+
+    @Test
+    @DisplayName("JU-W89 setup: with wider letters, as on Windows, only the names get narrower and nothing else shrinks")
+    void wideLetters() throws Exception {
+        onEdt(() -> {
+            for (float letters : new float[]{18f, 21f, 24f}) { // the labels at the side have 15
+                GameSetupPanel setup = new GameSetupPanel();
+                ((JComboBox<?>) field(setup, "playerCountBox")).setSelectedItem(4);
+                List<?> rows = (List<?>) field(setup, "rows");
+                for (Object row : rows) {
+                    Component label = (Component) ((List<?>) row).get(0);
+                    label.setFont(label.getFont().deriveFont(2 * letters));
                 }
+                setup.setSize(900, 640);
+                for (int i = 0; i < 3; i++) {
+                    layOut(setup);
+                }
+                List<Object> parts = new ArrayList<Object>(Arrays.asList(field(setup, "levels"), field(setup, "countRow")));
+                parts.addAll((List<?>) field(setup, "colorSliders"));
+                parts.addAll(((List<?>) field(setup, "kindRows")).subList(1, 4));
+                fullSize("letters of " + letters, parts, (List<?>) field(setup, "nameFields"));
             }
             return null;
         });

@@ -113,15 +113,22 @@ class PawnPressTest {
     }
 
     @Test
-    @DisplayName("JU-W67 FR-27, FR-51: a player whose pawn was pushed onto a surprise and got UltraBoost can press a pawn")
+    @DisplayName("JU-W67 FR-27, FR-51: a player whose pawn was pushed onto a surprise and got UltraBoost can press a pawn, "
+            + "in the turn of a person and of the computer")
     void pushedPawn() throws Exception {
+        pushedInTurnOf(false);
+        pressed.clear();
+        pushedInTurnOf(true);
+    }
+
+    private void pushedInTurnOf(boolean computer) throws Exception {
         Board map = BoardBuilder.build(Difficulty.HARD, new Random(3));
         Player blue = new Player("B", PlayerColor.BLUE, 1);
         // the roll of red, then the push of blue (half of 3 is 2 squares back), then the UltraBoost of blue
         Deque<Integer> die = new ArrayDeque<Integer>(Arrays.asList(3, 3, 6));
         Deque<SurpriseEvent> events = new ArrayDeque<SurpriseEvent>(
                 Arrays.asList(SurpriseEvent.MOVE_OPPONENT, SurpriseEvent.ULTRA_BOOST));
-        red = new Player("A", PlayerColor.RED, 0);
+        red = new Player("A", PlayerColor.RED, 0, computer);
         Game game = new Game(map, Arrays.asList(red, blue), die::poll, System::currentTimeMillis, null,
                 new SurpriseDeck(events::poll, () -> 2));
         List<Square> redPath = map.getPath(PlayerColor.RED);
