@@ -19,7 +19,7 @@ import javax.swing.Timer;
 final class Connection {
 
     /** The longest message is the start of a game with four players. */
-    private static final int MAX_WORDS = 13;
+    private static final int MAX_WORDS = 15;
     /** Every computer sends an empty message this often, which only says "I am still here"... */
     private static final int ALIVE_MILLIS = 5_000;
     /** ...and one that says nothing for this long is gone, for example because it lost its Wi-Fi. */
@@ -34,6 +34,7 @@ final class Connection {
         this.socket = socket;
         this.room = room;
         socket.setSoTimeout(SILENCE_MILLIS);
+        socket.setTcpNoDelay(true); // the messages are short: each one goes out at once, and does not wait for the next
         out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
         Thread reader = new Thread(this::read, "wifi-messages");
         reader.setDaemon(true);

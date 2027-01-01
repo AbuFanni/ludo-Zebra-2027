@@ -276,6 +276,7 @@ public class MainController {
             }
             if (confirmCloseDuringGame()) {
                 gameController.stop();
+                gameController.leaveRoom(); // says goodbye, so nobody waits for this player
                 quit();
             }
         } else {

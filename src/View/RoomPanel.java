@@ -108,6 +108,8 @@ public class RoomPanel extends WideCardPanel {
     private int places;
     /** true while the page itself changes the choice, and not the player. */
     private boolean changing;
+    /** true when the player chose a colour: then it stays. */
+    private boolean colourChosen;
     private Boolean roomy;
     private boolean tight;
 
@@ -157,6 +159,7 @@ public class RoomPanel extends WideCardPanel {
         whenTyped(codeField, () -> showError(codeField, codeError, null));
         whenTyped(nameField, () -> showError(nameField, nameError, null));
         codeField.addActionListener(e -> startButton.doClick());
+        colorBox.addActionListener(e -> colourChosen |= !changing);
         nameField.addActionListener(e -> startButton.doClick());
     }
 
@@ -315,7 +318,7 @@ public class RoomPanel extends WideCardPanel {
         levelButtons.get(Difficulty.EASY).setSelected(true);
         codeField.setText("");
         nameField.setText("");
-        colorBox.setSelectedIndex(0);
+        colourChosen = false;
         clearErrors();
         showForm(mode);
     }
@@ -325,11 +328,11 @@ public class RoomPanel extends WideCardPanel {
         boolean join = mode == GameMode.JOIN_ROOM;
         changing = true;
         modeBox.setSelectedItem(mode);
-        changing = false;
-        if (colorBox.getSelectedIndex() == (join ? 0 : 1)) {
+        if (!colourChosen) {
             // the first choices are different, so two players who did not choose can play together
             colorBox.setSelectedIndex(join ? 1 : 0);
         }
+        changing = false;
         for (Component c : openRows) {
             c.setVisible(!join);
         }

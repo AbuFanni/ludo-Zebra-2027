@@ -98,6 +98,7 @@ public class RoomController implements Room.Listener {
         }
         if (nameError == null) {
             playing = false;
+            room = null; // the room of the last game: if this one cannot be opened, the button has to work again
             if (code == null) {
                 open();
             } else {
