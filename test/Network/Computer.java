@@ -64,6 +64,8 @@ final class Computer implements Room.Listener {
     @Override
     public void started(OnlineGame online) {
         this.online = online;
+        walking = null;
+        boards.clear(); // who comes back sees the game from here on
         online.getGame().addListener(new Watcher());
     }
 
@@ -126,6 +128,8 @@ final class Computer implements Room.Listener {
             Move move = walking;
             walking = null;
             game.move(move);
+        } else if (online.isNewsNext()) {
+            online.showNext(move -> walking = move); // who left or is back does not wait for a turn
         } else if (online.isMyTurn() || online.playsForComputers()) {
             act(random);
         } else {

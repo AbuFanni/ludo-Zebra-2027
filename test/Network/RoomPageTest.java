@@ -58,7 +58,7 @@ import View.RoomPanel;
 /**
  * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R10, and
  * JU-W88, JU-W92 and JU-W93 with the statistics of the questions and the computer that plays for who left, and
- * JU-W94 to JU-W97 with the field of the code and a game that starts before everybody came.
+ * JU-W94 to JU-W97 and JU-W101 with the field of the code, a game that starts before everybody came, and the pause.
  * Each program here is the real one, with its screens and controllers, and the connections are real. Only the
  * main windows are not shown, and the rooms are open only to this computer, so the tests need no network.
  *
@@ -683,6 +683,49 @@ class RoomPageTest {
         });
         await(() -> host.game() != null);
         swing(() -> assertFalse(host.game().getPlayers().get(2).isComputer(), "a person comes before the computer"));
+    }
+
+    private static JDialog windowOf(Program p) {
+        for (JDialog w : windows()) {
+            if (w.getOwner() == p.frame) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("JU-W101 on the real screens: a window with the time while the game waits, it closes when the guest is back, or when the host does not wait")
+    void pauseWindow() throws Exception {
+        startGame();
+        Program host = programs.get(0);
+        Program guest = programs.get(1);
+        Room room = (Room) field(guest.rooms, "room");
+        Game before = guest.game();
+        swing(() -> {
+            room.againMillis = 700;
+            room.connections.get(0).close();
+        });
+        await(() -> windowOf(host) != null && windowOf(guest) != null);
+        swing(() -> {
+            assertFalse(host.frame.getGamePanel().getRollButton().isEnabled(), "the game stands still");
+            assertNotNull(button(windowOf(host), "להמשיך עם המחשב"));
+            assertNotNull(button(windowOf(guest), "לא לחכות"));
+        });
+        await(() -> guest.game() != before && windows().isEmpty());
+        swing(() -> {
+            assertTrue(host.frame.getGamePanel().getRollButton().isEnabled(), "the host rolls, as before");
+            assertFalse(guest.frame.getGamePanel().getRollButton().isEnabled());
+            assertFalse(host.game().getPlayers().get(1).isComputer());
+            room.waitMillis = -1; // this time the guest does not come back
+            room.againMillis = 20;
+            room.connections.get(0).close();
+        });
+        await(() -> windowOf(host) != null);
+        swing(() -> ((AbstractButton) button(windowOf(host), "להמשיך עם המחשב")).doClick(0));
+        await(() -> host.game().getPlayers().get(1).isComputer() && guest.game().getPlayers().get(0).isComputer()
+                && windows().isEmpty());
+        assertTrue(Computer.swing(() -> host.frame.getGamePanel().getRollButton().isEnabled()));
     }
 
     private static int answersCounted(Program p) throws Exception {

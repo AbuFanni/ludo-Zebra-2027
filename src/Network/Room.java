@@ -61,7 +61,12 @@ public abstract class Room {
     }
 
     /** Has to grow when the messages or the rules of the game change: other versions cannot play together. */
-    static final String VERSION = "3";
+    static final String VERSION = "4";
+
+    /** How long a game waits for a player who lost the connection, and how often this player tries again. */
+    public static final int WAIT_SECONDS = 60;
+    int waitMillis = WAIT_SECONDS * 1000;
+    int againMillis = 2_000;
 
     final Listener listener;
     /** The players who are here, by their seats. The host is the first one. */
@@ -91,8 +96,13 @@ public abstract class Room {
             received(from, words);
         } catch (RuntimeException e) {
             System.err.println("Wi-Fi: cannot do " + words[0] + ": " + e);
-            from.close(); // and then lost() is called
+            refuse(from);
         }
+    }
+
+    /** The other program did something that is not allowed. */
+    void refuse(Connection from) {
+        from.close(); // and then lost() is called
     }
 
     final void lost(Connection who) {
@@ -102,7 +112,7 @@ public abstract class Room {
     }
 
     /** Sends a message to all the computers that this one is connected to. */
-    final void send(String... words) {
+    void send(String... words) {
         for (Connection c : connections) {
             c.send(words);
         }
@@ -113,22 +123,44 @@ public abstract class Room {
      * it, so the board, the dice, the questions and the surprises are the same everywhere.
      *
      * @param computers how many of the players are computers; they have the last seats
+     * @param elapsed   how long the game is already played, for a player who came back
+     * @param missed    everything that happened in it until now
      */
-    final void start(Difficulty level, List<Question> questions, long seed, int seat, int computers) {
+    final void start(Difficulty level, List<Question> questions, long seed, int seat, int computers, long elapsed,
+                     List<String[]> missed) {
         List<Boolean> rows = new ArrayList<Boolean>(Collections.nCopies(names.size() - computers, false));
         rows.addAll(Collections.nCopies(computers, true));
         GameSettings settings = GameSetupValidator.validate(names.size(), level, names, colours, rows).getSettings();
         Random random = new Random(seed);
+        long[] ahead = {0}; // the clock of the game starts now, and then goes on from where the others are
         Game game = new Game(BoardBuilder.build(level, random), settings.createPlayers(),
-                DiceSet.forLevel(level, random), System::currentTimeMillis,
+                DiceSet.forLevel(level, random), () -> System.currentTimeMillis() + ahead[0],
                 questions.isEmpty() ? null : new QuestionDeck(questions, random), new SurpriseDeck(random));
+        ahead[0] = elapsed;
         online = new OnlineGame(this, game, seat);
+        online.catchUp(missed);
         listener.started(online);
+    }
+
+    /** Does not wait any longer for who lost the connection: the computer plays on. */
+    public abstract void playOn();
+
+    /**
+     * The next thing in the game of the host is that a player comes back.
+     *
+     * @return false if this player is already gone again
+     */
+    boolean letBack(int seat) {
+        return true;
     }
 
     /** Leaves the room. When the host leaves, the room is closed for everybody. */
     public void close() {
         closed = true;
+        close(connections);
+    }
+
+    static void close(List<Connection> connections) {
         for (Connection c : connections) {
             c.close();
         }

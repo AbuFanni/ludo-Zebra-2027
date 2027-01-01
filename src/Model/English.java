@@ -404,6 +404,16 @@ final class English {
             "Close Ludo Zebra? For the other players, the computer plays on in your place."},
         {"המחשב לא מחובר לרשת. התחברו ל-Wi-Fi ונסו שוב.",
             "This computer is not connected to a network. Connect to the Wi-Fi and try again."},
+        // a player who lost the connection to the game over Wi-Fi
+        {"{0} חזר למשחק.", "{0} is back in the game."},
+        {"המשחק בהפסקה", "The game is paused"},
+        {"החיבור לחדר נותק", "The connection to the room was lost"},
+        {"מחכים ל-{0}", "Waiting for {0}"},
+        {"מנסים להתחבר שוב. כשזה יצליח, המשחק ימשיך מאותו מקום.", "Trying to connect again. When it works, the game goes on from the same place."},
+        {"החיבור נותק. אם הזמן נגמר, המחשב ימשיך לשחק.", "The connection was lost. When the time is over, the computer plays on."},
+        {"החיבור נותק. מי שפתח את החדר יכול להמשיך בלי לחכות.", "The connection was lost. The player who opened the room can go on without waiting."},
+        {"לא לחכות", "Do not wait"},
+        {"להמשיך עם המחשב", "Go on with the computer"},
     };
 
     private English() {

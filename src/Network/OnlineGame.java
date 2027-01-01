@@ -4,7 +4,11 @@ import static Model.Texts.t;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import Model.AnswerResult;
@@ -33,6 +37,8 @@ import Model.SurpriseResult;
  * 0 SURPRISE      did what the surprise says
  * 0 PUSH 1 3      a surprise: pushed pawn 3 of player 1 back
  * 0 BOOST 4 6     a surprise: rolled the step die and the UltraBoost die
+ * 0 LOST          lost the connection: the game stops and waits
+ * 0 BACK          came back, and the game goes on
  * 0 LEFT          is not in the game any more
  * </pre>
  * The game here has to report exactly the same words, with the same dice and the same square. If it does
@@ -48,6 +54,17 @@ import Model.SurpriseResult;
 public final class OnlineGame implements GameListener {
 
     static final String LEFT = "LEFT";
+    static final String LOST = "LOST";
+    static final String BACK = "BACK";
+
+    /** What can happen to a player of the game. */
+    public enum News { LOST, BACK, LEFT }
+
+    /** Hears from {@link #showNext} what happened to a player. */
+    public interface NewsListener {
+        void heard(Player who, News what);
+    }
+
     private static final String DIFFERENT =
             "המשחק כבר לא זהה בכל המחשבים, ולכן הוא נעצר. בדקו שבכולם אותה גרסה של המשחק.";
 
@@ -56,6 +73,8 @@ public final class OnlineGame implements GameListener {
     private final Player me;
     /** true if this program chooses for the computers. */
     private boolean choosing;
+    /** For whom the game waits, because they lost the connection. Until then nobody plays. */
+    private final Set<Player> lost = new LinkedHashSet<Player>();
     /** What the other players did and was not done here yet. */
     private final Deque<String[]> toDo = new ArrayDeque<String[]>();
     /** What another player did and is being done here now; null when the player of this computer acts. */
@@ -85,12 +104,12 @@ public final class OnlineGame implements GameListener {
 
     /** @return true when the game waits for the player of this computer: to roll, move, answer or do a surprise */
     public boolean isMyTurn() {
-        return !game.isOver() && game.getPlayerToAct() == me;
+        return lost.isEmpty() && !game.isOver() && game.getPlayerToAct() == me;
     }
 
     /** @return true if this program chooses now for a computer */
     public boolean playsForComputers() {
-        return choosing && !game.isOver() && game.getPlayerToAct().isComputer();
+        return choosing && lost.isEmpty() && !game.isOver() && game.getPlayerToAct().isComputer();
     }
 
     /** @return true if the computer plays on for the player of this computer, when this player leaves now */
@@ -112,9 +131,18 @@ public final class OnlineGame implements GameListener {
         return people;
     }
 
-    /** @return true when the next thing to show is that a player left */
-    public boolean isLeavingNext() {
-        return !toDo.isEmpty() && LEFT.equals(toDo.peek()[1]);
+    /** @return for whom the game waits; empty when it goes on */
+    public Set<Player> getLost() {
+        return Collections.unmodifiableSet(lost);
+    }
+
+    /** @return true when the next thing to show is about a player, and not something that a player did */
+    public boolean isNewsNext() {
+        return !toDo.isEmpty() && isNews(toDo.peek());
+    }
+
+    private static boolean isNews(String[] words) {
+        return LOST.equals(words[1]) || BACK.equals(words[1]) || LEFT.equals(words[1]);
     }
 
     void arrived(String[] words) {
@@ -131,26 +159,38 @@ public final class OnlineGame implements GameListener {
      * @param mover makes a move in the game: {@code game::move}, or first shows the pawn walking
      */
     public void showNext(Consumer<Move> mover) {
-        showNext(mover, who -> { });
+        showNext(mover, (who, what) -> { });
     }
 
-    /** @param left is told who left, when the game goes on */
-    public void showNext(Consumer<Move> mover, Consumer<Player> left) {
+    /** @param listener is told when something happened to a player, except when the game ends because of it */
+    public void showNext(Consumer<Move> mover, NewsListener listener) {
         if (doing != null || toDo.isEmpty() || room.isClosed()) {
             return;
         }
         String[] words = toDo.poll();
         doing = words;
         try {
-            if (LEFT.equals(words[1])) {
+            if (isNews(words)) {
                 doing = null;
-                left(player(words[0]), left);
+                news(player(words[0]), News.valueOf(words[1]), listener);
             } else {
                 repeat(words, mover);
             }
         } catch (RuntimeException e) {
             System.err.println("Wi-Fi: cannot do " + String.join(" ", words) + ": " + e);
             room.end(t(DIFFERENT));
+        }
+    }
+
+    /** For a player who comes back: does at once everything that happened until now. Nobody sees it. */
+    void catchUp(List<String[]> missed) {
+        for (String[] words : missed) {
+            if (isNews(words)) {
+                news(player(words[0]), News.valueOf(words[1]), (who, what) -> { });
+            } else {
+                doing = words;
+                repeat(words, game::move);
+            }
         }
     }
 
@@ -184,11 +224,32 @@ public final class OnlineGame implements GameListener {
         }
     }
 
-    /** Who finished is not needed any more. For the others the computer plays on, if there is somebody to send the moves. */
-    private void left(Player who, Consumer<Player> told) {
+    private void news(Player who, News what, NewsListener listener) {
         if (game.isOver()) {
             return;
         }
+        switch (what) {
+            case LOST:
+                lost.add(who);
+                listener.heard(who, what);
+                break;
+            case BACK:
+                if (room.letBack(who.getTurnOrder())) {
+                    lost.remove(who);
+                    who.takeBack();
+                    listener.heard(who, what);
+                }
+                break;
+            case LEFT:
+            default:
+                lost.remove(who);
+                left(who, listener);
+                break;
+        }
+    }
+
+    /** Who finished is not needed any more. For the others the computer plays on, if there is somebody to send the moves. */
+    private void left(Player who, NewsListener listener) {
         if (who.getTurnOrder() == 0) {
             if (othersPlaying(who) > (me.getPlace() == 0 ? 1 : 0)) {
                 room.end(t("{0} יצא מהמשחק או התנתק, ולכן המשחק נגמר.", who.getName()));
@@ -199,7 +260,7 @@ public final class OnlineGame implements GameListener {
         if (who.getPlace() == 0) {
             who.giveToComputer();
         }
-        told.accept(who);
+        listener.heard(who, News.LEFT);
     }
 
     private Player player(String seat) {
