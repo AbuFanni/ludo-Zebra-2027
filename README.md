@@ -47,7 +47,8 @@ Java (Swing), ארכיטקטורת MVC בחבילות `Model`, `View` ו-`Contro
 | חבילה | קבצים | דרישות | אחראי |
 | --- | --- | --- | --- |
 | `View` | `MainFrame`, `MainMenuPanel`, `GameSetupPanel`, `PlaceholderPanel`, `Dialogs`, `UiTheme` | FR-01 עד FR-06 | נור |
-| `Network` / `test` | `RoomCode`, `Connection`, `Room`, `Host`, `Guest`, `OnlineGame`: הבסיס של משחק בכמה מחשבים באותו Wi-Fi (הסבר ב-`src/Network/README.md`), `RoomTest` (JUnit 5, JU-W68 עד JU-W74) | בונוס, מטלה 7 | וסים |
+| `Network` / `test` | `RoomCode`, `Connection`, `Room`, `Host`, `Guest`, `OnlineGame`: הבסיס של משחק בכמה מחשבים באותו Wi-Fi (הסבר ב-`src/Network/README.md`), `RoomTest`, `OnlineGameTest` (JUnit 5, JU-W68 עד JU-W81) | בונוס, מטלה 7 | וסים |
+| `View` / `Controller` / `test` | `RoomPanel`, `GameMode`, `RoomController`: פתיחת חדר והצטרפות לחדר במסך "משחק חדש", ויציאה של שחקן בזמן שחלון פתוח, `RoomPageTest` (JUnit 5, JU-R01 עד JU-R10) | בונוס, מטלה 7 | נימר |
 | `Model` / `View` / `Controller` / `test` | `Settings`, `SettingsPanel`, `VolumeSlider`, `Song`, `SettingsController`: מסך ההגדרות, `SettingsTest`, `SettingsPageTest` (JUnit 5, JU-W43 עד JU-W52) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `PageTransition`: מעבר חלק בין המסכים, `PageTransitionTest` (JUnit 5, JU-W36 עד JU-W42) | בונוס, מטלה 7 | וסים |
 | `View` / `test` | `BoardArt`, `DieArt`, `DiceTray`, `ClockFace`, `Plaque`, `MovesPanel`, `GameArt`: מסך המשחק החדש, `GameScreenTest`, `SurpriseDiceTest` (JUnit 5, JU-W56 עד JU-W65) | בונוס, מטלה 7 | וסים |

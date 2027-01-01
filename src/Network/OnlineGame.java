@@ -83,6 +83,11 @@ public final class OnlineGame implements GameListener {
         return who.getPlace() == 0 || who.getTurnOrder() == 0;
     }
 
+    /** @return true when the next thing to show is that a player left */
+    public boolean isLeavingNext() {
+        return !toDo.isEmpty() && LEFT.equals(toDo.peek()[1]);
+    }
+
     void arrived(String[] words) {
         toDo.add(words);
     }

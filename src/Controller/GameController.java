@@ -3,6 +3,7 @@ package Controller;
 import java.awt.Dialog;
 import java.awt.Window;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -120,17 +121,11 @@ public class GameController implements GameListener {
      * @return false אם המשחק לא התחיל, כי קובץ השאלות חסר או פגום ברמה בינונית או קשה (FR-43)
      */
     public boolean start(GameSettings settings) {
-        QuestionDeck deck = null;
-        if (settings.getDifficulty().getQuestionsPerLevel() > 0) {
-            try {
-                deck = new QuestionDeck(questions.loadAll(), random);
-            } catch (QuestionFileException e) {
-                Dialogs.error(frame, "קובץ השאלות",
-                        e.getMessage() + "\nאי אפשר להתחיל משחק ברמה " + settings.getDifficulty().getHebrewName()
-                                + ". אפשר לשחק ברמה קלה, שאין בה שאלות.");
-                return false;
-            }
+        List<Question> all = questionsFor(settings.getDifficulty());
+        if (all == null) {
+            return false;
         }
+        QuestionDeck deck = all.isEmpty() ? null : new QuestionDeck(all, random);
         stop();
         Board board = BoardBuilder.build(settings.getDifficulty(), random);
         List<Player> players = settings.createPlayers();
@@ -138,6 +133,24 @@ public class GameController implements GameListener {
         begin(new Game(board, players, DiceSet.forLevel(settings.getDifficulty(), random),
                 System::currentTimeMillis, deck, new SurpriseDeck(random)));
         return true;
+    }
+
+    /**
+     * The questions of a level. If the file is missing or damaged, the player is told (FR-43).
+     *
+     * @return the questions, an empty list on a level without questions, or null if they cannot be read
+     */
+    List<Question> questionsFor(Difficulty level) {
+        if (level.getQuestionsPerLevel() == 0) {
+            return Collections.emptyList();
+        }
+        try {
+            return questions.loadAll();
+        } catch (QuestionFileException e) {
+            Dialogs.error(frame, "קובץ השאלות", e.getMessage() + "\nאי אפשר להתחיל משחק ברמה " + level.getHebrewName()
+                    + ". אפשר לשחק ברמה קלה, שאין בה שאלות.");
+            return null;
+        }
     }
 
     /** Starts a game over Wi-Fi, when everybody is in the room (bonus, Exercise 7). */
@@ -201,9 +214,13 @@ public class GameController implements GameListener {
         return online == null || online.isMyTurn();
     }
 
-    /** Shows the next thing that another player did, when nothing else happens on the screen. */
+    /**
+     * Shows the next thing that another player did, when nothing else happens on the screen. That somebody
+     * left does not wait for an open window: the answer would not count any more.
+     */
     private void showOthers() {
-        if (online != null && !asking && !view.isBusy() && !isPawnMoving() && !isWindowOpen()) {
+        if (online != null && !view.isBusy() && !isPawnMoving()
+                && (online.isLeavingNext() || !asking && !isWindowOpen())) {
             online.showNext(this::animate);
         }
     }

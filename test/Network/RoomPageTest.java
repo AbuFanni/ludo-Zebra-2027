@@ -1,0 +1,510 @@
+package Network;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Window;
+import java.io.IOException;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.net.InetAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import Controller.MainController;
+import Model.AdminAccount;
+import Model.DefaultQuestions;
+import Model.Difficulty;
+import Model.Game;
+import Model.GamePhase;
+import Model.HistoryRepository;
+import Model.PlayerColor;
+import Model.Question;
+import Model.QuestionRepository;
+import View.GameMode;
+import View.GameSetupPanel;
+import View.MainFrame;
+import View.RoomPanel;
+
+/**
+ * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R10.
+ * Each program here is the real one, with its screens and controllers, and the connections are real. Only the
+ * main windows are not shown, and the rooms are open only to this computer, so the tests need no network.
+ *
+ * @author Nimer Ziad (Zebra) – Exercise 7
+ */
+@Timeout(value = 40, unit = TimeUnit.SECONDS)
+class RoomPageTest {
+
+    @TempDir
+    Path dir;
+    private final List<Program> programs = new ArrayList<Program>();
+
+    /** One running copy of the game. */
+    private final class Program {
+        final MainFrame frame;
+        final MainController main;
+        final RoomPanel page;
+        final Object rooms;
+        final Object games;
+        final Path questions;
+
+        Program(String folder) throws Exception {
+            Path here = Files.createDirectory(dir.resolve(folder));
+            questions = here.resolve(QuestionRepository.DEFAULT_FILE);
+            frame = new MainFrame();
+            QuestionRepository bank = new QuestionRepository(questions.toFile());
+            bank.createIfMissing(DefaultQuestions.all());
+            main = new MainController(frame, new HistoryRepository(here.resolve(HistoryRepository.DEFAULT_FILE).toFile()),
+                    bank, new AdminAccount(here.resolve(AdminAccount.DEFAULT_FILE).toFile()));
+            page = frame.getRoomPanel();
+            rooms = field(main, "roomController");
+            games = field(main, "gameController");
+            call(field(main, "setupController"), "bind");
+            call(games, "bind");
+            call(rooms, "bind");
+            Method room = MainController.class.getDeclaredMethod("showGameMode", GameMode.class);
+            room.setAccessible(true);
+            frame.getSetupPanel().onRoomChosen(mode -> invoke(room, main, mode));
+            openWith((level, players, name, colour, all) -> new Host(InetAddress.getLoopbackAddress(), level, players,
+                    name, colour, all, (Room.Listener) rooms));
+            programs.add(this);
+        }
+
+        void openWith(Opening how) throws Exception {
+            Class<?> type = Class.forName("Controller.RoomController$Opener");
+            set(rooms, "opener", Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
+                    (proxy, method, a) -> how.open((Difficulty) a[0], (Integer) a[1], (String) a[2], (PlayerColor) a[3],
+                            questionList(a[4]))));
+        }
+
+        /** As a player does it: New game, the choice at the top, the fields, and the button. */
+        void open(String name, int players) throws Exception {
+            choose(GameMode.OPEN_ROOM);
+            ((JComboBox<?>) field(page, "countBox")).setSelectedItem(players);
+            ((JTextField) field(page, "nameField")).setText(name);
+            page.getStartButton().doClick(0);
+        }
+
+        void join(String name, String code, PlayerColor colour) throws Exception {
+            choose(GameMode.JOIN_ROOM);
+            ((JTextField) field(page, "codeField")).setText(code);
+            ((JTextField) field(page, "nameField")).setText(name);
+            ((JComboBox<?>) field(page, "colorBox")).setSelectedItem(colour);
+            page.getStartButton().doClick(0);
+        }
+
+        void choose(GameMode mode) {
+            main.showSetup();
+            button(frame.getSetupPanel(), mode.toString()).doClick(0);
+        }
+
+        String text(String label) throws Exception {
+            return ((JLabel) field(page, label)).getText();
+        }
+
+        boolean isWaiting() {
+            return SwingUtilities.isDescendingFrom(page.getLeaveButton(), page);
+        }
+
+        Game game() throws Exception {
+            return (Game) field(games, "game");
+        }
+    }
+
+    private interface Opening {
+        Host open(Difficulty level, int players, String name, PlayerColor colour, List<Question> all) throws IOException;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Question> questionList(Object list) {
+        return (List<Question>) list;
+    }
+
+    // ------------------------------------------------------------ help
+
+    private interface Body {
+        void run() throws Exception;
+    }
+
+    private interface Condition {
+        boolean isTrue() throws Exception;
+    }
+
+    private static void swing(Body body) throws Exception {
+        Computer.run(() -> {
+            try {
+                body.run();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    private static void await(Condition what) throws Exception {
+        Computer.await(() -> {
+            try {
+                return what.isTrue();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    private static Field find(Object of, String name) throws Exception {
+        Field f = of.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
+
+    private static Object field(Object of, String name) throws Exception {
+        return find(of, name).get(of);
+    }
+
+    private static void set(Object of, String name, Object value) throws Exception {
+        find(of, name).set(of, value);
+    }
+
+    private static void call(Object of, String name) throws Exception {
+        Method m = of.getClass().getDeclaredMethod(name);
+        m.setAccessible(true);
+        m.invoke(of);
+    }
+
+    private static void invoke(Method m, Object of, Object value) {
+        try {
+            m.invoke(of, value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static AbstractButton button(Container c, String text) {
+        for (Component k : c.getComponents()) {
+            if (k instanceof AbstractButton && text.equals(((AbstractButton) k).getText())) {
+                return (AbstractButton) k;
+            }
+            AbstractButton b = k instanceof Container ? button((Container) k, text) : null;
+            if (b != null) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    private static List<JDialog> windows() {
+        List<JDialog> open = new ArrayList<JDialog>();
+        for (Window w : Window.getWindows()) {
+            if (w instanceof JDialog && w.isShowing()) {
+                open.add((JDialog) w);
+            }
+        }
+        return open;
+    }
+
+    private static String message(Container c) {
+        for (Component k : c.getComponents()) {
+            if (k instanceof JOptionPane) {
+                return String.valueOf(((JOptionPane) k).getMessage());
+            }
+            String s = k instanceof Container ? message((Container) k) : null;
+            if (s != null) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** Waits for the message with this text, and closes it. */
+    private static void readMessage(String text) throws Exception {
+        await(() -> windows().size() == 1 && message(windows().get(0)) != null);
+        swing(() -> {
+            assertEquals(text, message(windows().get(0)));
+            windows().get(0).dispose();
+        });
+    }
+
+    /** A host and a guest whose game has just started. */
+    private void startGame() throws Exception {
+        swing(() -> {
+            new Program("host").open("Ben", 2);
+            new Program("guest").join("Ann", programs.get(0).page.getShownCode(), PlayerColor.BLUE);
+        });
+        await(() -> programs.get(0).game() != null && programs.get(1).game() != null);
+    }
+
+    @AfterEach
+    void close() throws Exception {
+        swing(() -> {
+            for (JDialog d : windows()) {
+                d.dispose();
+            }
+            for (Program p : programs) {
+                p.main.showMenu();
+                call(p.games, "stop");
+                p.frame.dispose();
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ the tests
+
+    @Test
+    @DisplayName("JU-R01 the choice at the top opens the page of a room, and \"on this computer\" comes back to the names")
+    void choice() throws Exception {
+        swing(() -> {
+            Program p = new Program("one");
+            p.main.showSetup();
+            ((JTextField) ((List<?>) field(p.frame.getSetupPanel(), "nameFields")).get(0)).setText("Dana");
+            button(p.frame.getSetupPanel(), "פתיחת חדר").doClick(0);
+            assertEquals(MainFrame.ROOM, p.frame.getCurrentCard());
+            assertEquals(GameMode.OPEN_ROOM, p.page.getMode());
+            button(p.page, "הצטרפות לחדר").doClick(0);
+            assertEquals(MainFrame.ROOM, p.frame.getCurrentCard());
+            assertEquals(GameMode.JOIN_ROOM, p.page.getMode());
+            button(p.page, "במחשב הזה").doClick(0);
+            assertEquals(MainFrame.SETUP, p.frame.getCurrentCard());
+            assertEquals("Dana", p.frame.getSetupPanel().getNames().get(0), "what was typed is still there");
+            button(p.frame.getSetupPanel(), "הצטרפות לחדר").doClick(0);
+            assertEquals(GameMode.JOIN_ROOM, p.page.getMode());
+        });
+    }
+
+    @Test
+    @DisplayName("JU-R02 opening a room shows its code, who is here and how many are missing")
+    void openRoom() throws Exception {
+        swing(() -> {
+            Program p = new Program("one");
+            p.open("Ben", 3);
+            assertTrue(p.isWaiting());
+            assertEquals(28, p.page.getShownCode().replace("-", "").length());
+            assertEquals(p.page.getShownCode(), p.text("codeFirst") + "-" + p.text("codeSecond"));
+            List<?> seats = (List<?>) field(p.page, "seats");
+            assertTrue(((JLabel) seats.get(0)).getText().startsWith("Ben"));
+            assertTrue(((JLabel) seats.get(2)).isVisible());
+            assertFalse(((JLabel) seats.get(3)).isVisible(), "a game of three");
+            assertTrue(p.text("status").contains("2"), p.text("status"));
+        });
+    }
+
+    @Test
+    @DisplayName("JU-R03 when the last player joins the game opens on both, and only the player of the turn can roll")
+    void joinRoom() throws Exception {
+        startGame();
+        swing(() -> {
+            for (Program p : programs) {
+                assertEquals(MainFrame.GAME, p.frame.getCurrentCard());
+                assertEquals("Ben", p.game().getPlayers().get(0).getName());
+                assertEquals("Ann", p.game().getPlayers().get(1).getName());
+                assertEquals(PlayerColor.BLUE, p.game().getPlayers().get(1).getColor());
+            }
+            assertTrue(programs.get(0).frame.getGamePanel().getRollButton().isEnabled());
+            assertFalse(programs.get(1).frame.getGamePanel().getRollButton().isEnabled());
+        });
+    }
+
+    @Test
+    @DisplayName("JU-R04 a wrong name or code is told at its field, before anything is opened or sent")
+    void wrongInput() throws Exception {
+        swing(() -> {
+            Program p = new Program("one");
+            p.open("", 2);
+            assertFalse(p.isWaiting());
+            assertEquals("יש להזין שם", p.text("nameError"));
+            p.join("a,b", "1234", PlayerColor.RED);
+            assertFalse(p.isWaiting());
+            assertEquals("אסור להשתמש בפסיק בשם", p.text("nameError"));
+            assertTrue(p.text("codeError").contains("28"), p.text("codeError"));
+            ((JTextField) field(p.page, "codeField")).setText("12345");
+            assertEquals(" ", p.text("codeError"), "the message goes away when the field is changed");
+            assertNull(field(p.rooms, "room"));
+        });
+    }
+
+    @Test
+    @DisplayName("JU-R05 a colour that is taken and a code of another room are refused: the form comes back with the reason")
+    void refused() throws Exception {
+        swing(() -> {
+            new Program("host").open("Ben", 2);
+            new Program("guest").join("Ann", programs.get(0).page.getShownCode(), PlayerColor.RED);
+        });
+        Program guest = programs.get(1);
+        await(() -> !guest.isWaiting());
+        swing(() -> {
+            assertFalse(guest.text("generalError").trim().isEmpty());
+            assertEquals("Ann", guest.page.getPlayerName(), "what was typed is still there");
+            String code = programs.get(0).page.getShownCode();
+            char last = code.charAt(code.length() - 1);
+            guest.join("Ann", code.substring(0, code.length() - 1) + (last == '0' ? '1' : '0'), PlayerColor.BLUE);
+        });
+        await(() -> !guest.isWaiting());
+        swing(() -> {
+            assertEquals("הקוד לא נכון.", guest.text("generalError"));
+            assertTrue(programs.get(0).isWaiting(), "the host still waits");
+            guest.join("Ann", programs.get(0).page.getShownCode(), PlayerColor.BLUE);
+        });
+        await(() -> guest.game() != null);
+    }
+
+    @Test
+    @DisplayName("JU-R06 without a network, or with a damaged question file, the player is told and stays on the form")
+    void cannotOpen() throws Exception {
+        swing(() -> {
+            Program p = new Program("one");
+            p.openWith((level, players, name, colour, all) -> {
+                throw new IOException("no network");
+            });
+            p.open("Ben", 2);
+            assertFalse(p.isWaiting());
+            assertTrue(p.text("generalError").contains("Wi-Fi"));
+            Files.write(p.questions, new byte[]{1, 2, 3});
+            ((AbstractButton) ((java.util.Map<?, ?>) field(p.page, "levelButtons")).get(Difficulty.HARD)).doClick(0);
+            SwingUtilities.invokeLater(() -> p.page.getStartButton().doClick(0)); // its window waits for the player
+        });
+        await(() -> windows().size() == 1);
+        swing(() -> {
+            assertTrue(message(windows().get(0)).contains("קשה"), message(windows().get(0)));
+            windows().get(0).dispose();
+            assertFalse(programs.get(0).isWaiting());
+        });
+    }
+
+    @Test
+    @DisplayName("JU-R07 leaving while waiting: the host sees that the guest left, and a guest is told that the room was closed")
+    void leaveWhileWaiting() throws Exception {
+        swing(() -> {
+            new Program("host").open("Ben", 3);
+            new Program("guest").join("Ann", programs.get(0).page.getShownCode(), PlayerColor.BLUE);
+        });
+        Program host = programs.get(0);
+        Program guest = programs.get(1);
+        await(() -> host.text("status").contains("אחד") && guest.text("status").contains("אחד"));
+        swing(() -> {
+            guest.page.getLeaveButton().doClick(0);
+            assertFalse(guest.isWaiting());
+        });
+        await(() -> host.text("status").contains("2"));
+        swing(() -> guest.join("Ann", host.page.getShownCode(), PlayerColor.BLUE));
+        await(() -> guest.text("status").contains("אחד"));
+        swing(() -> host.main.showMenu()); // the way to the menu also leaves the room
+        await(() -> !guest.isWaiting());
+        assertEquals("החדר נסגר.", guest.text("generalError"));
+        assertEquals(0, windows().size());
+    }
+
+    @Test
+    @DisplayName("JU-R08 a player leaves while a question window is open: the window closes, and the menu and the reason are shown")
+    void leaveDuringQuestion() throws Exception {
+        startGame();
+        Program guest = programs.get(1);
+        swing(() -> {
+            // the guest stands on a question square
+            Game game = guest.game();
+            set(game, "questionPawn", game.getPlayers().get(1).getPawns().get(0));
+            set(game, "pendingQuestion", DefaultQuestions.all().get(0));
+            set(game, "phase", GamePhase.QUESTION);
+            Method ask = guest.games.getClass().getDeclaredMethod("askPendingQuestions");
+            ask.setAccessible(true);
+            SwingUtilities.invokeLater(() -> {
+                try {
+                    ask.invoke(guest.games);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        });
+        await(() -> windows().size() == 1);
+        assertNull(message(windows().get(0)), "the window of the question");
+        swing(() -> programs.get(0).main.showMenu());
+        readMessage("Ben יצא מהמשחק או התנתק, ולכן המשחק נגמר.");
+        assertEquals(MainFrame.MENU, guest.frame.getCurrentCard());
+        assertNull(guest.game());
+        await(() -> !(Boolean) field(guest.games, "asking"));
+        assertEquals(0, windows().size());
+    }
+
+    @Test
+    @DisplayName("JU-R09 leaving the game and closing the program both say that the game ends for everybody")
+    void questionBeforeLeaving() throws Exception {
+        startGame();
+        for (Runnable leave : new Runnable[]{programs.get(0).main::requestLeaveGame, programs.get(0).main::requestCloseWindow}) {
+            SwingUtilities.invokeLater(leave);
+            await(() -> windows().size() == 1);
+            swing(() -> {
+                assertTrue(message(windows().get(0)).contains("אצל שאר השחקנים"), message(windows().get(0)));
+                button(windows().get(0), "המשך לשחק").doClick(0);
+            });
+            await(() -> windows().isEmpty());
+        }
+        assertNotNull(programs.get(1).game(), "the game goes on");
+    }
+
+    @Test
+    @DisplayName("JU-R10 in the smallest window all the parts of the page fit, also with four players on this computer")
+    void fits() throws Exception {
+        swing(() -> {
+            Constructor<RoomPanel> make = RoomPanel.class.getConstructor(GameSetupPanel.class);
+            for (int[] size : new int[][]{{884, 601}, {1280, 760}, {1920, 1000}}) {
+                GameSetupPanel setup = new GameSetupPanel();
+                ((JComboBox<?>) field(setup, "playerCountBox")).setSelectedItem(4);
+                inside(setup, setup.getStartButton(), size);
+                RoomPanel room = make.newInstance(setup);
+                inside(room, room.getStartButton(), size);
+                int top = y(room, (JComponent) field(room, "modeRow"));
+                assertEquals(y(setup, (JComponent) field(setup, "modeRow")), top, "the choice does not move");
+                room.showForm(GameMode.JOIN_ROOM);
+                inside(room, room.getStartButton(), size);
+                assertEquals(top, y(room, (JComponent) field(room, "modeRow")), "the choice does not move");
+                room.showWaiting("1921-6800-1023-5432-1748-2095-1368");
+                inside(room, room.getLeaveButton(), size);
+            }
+        });
+    }
+
+    private static int y(JComponent page, JComponent part) {
+        return SwingUtilities.convertPoint(part, 0, 0, page).y;
+    }
+
+    private static void inside(JComponent page, JComponent last, int[] size) {
+        page.setSize(size[0], size[1]);
+        for (int i = 0; i < 3; i++) { // the sizes of the form follow the height of the page
+            layOut(page);
+        }
+        Component holder = page.getComponent(0);
+        int bottom = y(page, last) + last.getHeight();
+        assertTrue(bottom <= holder.getY() + holder.getHeight(), size[0] + "x" + size[1] + ": ends at " + bottom);
+    }
+
+    private static void layOut(Container c) {
+        c.doLayout();
+        for (Component k : c.getComponents()) {
+            if (k instanceof Container) {
+                layOut((Container) k);
+            }
+        }
+    }
+}

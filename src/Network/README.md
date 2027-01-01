@@ -40,8 +40,6 @@ sequenceDiagram
 
 ## What changes on the screens
 
-This is a suggestion with no new page and no new button in the menu. If you think of a better way, go for it.
-
 | Screen | What changes |
 | --- | --- |
 | New game page | A choice at the top: *this computer*, *open a room* or *join a room*. This computer: as today. Open a room: level, number of players, my name and colour. Join a room: the code, my name and colour. |
@@ -50,17 +48,18 @@ This is a suggestion with no new page and no new button in the menu. If you thin
 | Leaving a game | The question before leaving says that the game ends for everybody. When somebody else left, a message says who it was, and the menu opens. |
 | End page | It looks the same. Both buttons close the room. |
 
-Another way is a separate page with its own button in the menu. It does not touch the New game page, which #48
-changes too, but it is one more screen.
+## Opening and joining a room (`RoomPanel`, `RoomController`)
 
-## The next step
-
-### Opening and joining a room (the New game page)
-
-- Open: `new Host(level, players, name, colour, questions, listener)`, and show `getCode()`.
+- For the player the New game page is one page with a choice at the top (`GameMode`). In the code the two rooms
+  are a card of their own, `RoomPanel`, so the form of a game on this computer hardly changes.
+- Open: `new Host(level, players, name, colour, questions, listener)`, and the page shows `getCode()`.
 - Join: `new Guest(new RoomCode(text), name, colour, listener)`.
-- A name that is not allowed, or a text that is not a code, is an `IllegalArgumentException` with a message
-  for the player. What happens later comes to `Room.Listener`: `waiting`, `started`, `closed`.
+- A wrong name or a text that is not a code is told at its field, before anything is opened or sent. What only
+  the host knows (a wrong code, a colour or a name that is taken, a full room) comes back in `closed`, and the
+  form is shown again with what was typed.
+- `RoomController` is the `Room.Listener`. In `started` it gives the room to the game screen
+  (`MainController.startOnline`). In `closed` it shows the reason on the page, or in a game calls
+  `MainController.roomClosed`.
 
 ## How the game screen does it (`GameController`)
 
@@ -69,6 +68,8 @@ changes too, but it is one more screen.
 - A Swing timer calls `showOthers()`, except while the dice roll, a pawn walks or a window is open. It does the
   next thing that another player did.
 - `leaveRoom()` is called when the player goes back to the menu or to a new game, not when the game ends.
+- That a player left is the only thing that does not wait for an open window (`isLeavingNext()`). The question or
+  the surprise is closed, and then the message says who left.
 
 ## Nice to have: the computer takes over
 
@@ -93,4 +94,4 @@ It comes last, after a whole game works on two computers.
 - When the messages or the rules change, raise `Room.VERSION`: different versions cannot play together.
 
 `RoomTest` opens and joins rooms on one computer, over real connections, and `OnlineGameTest` plays whole games.
-`build.sh` and `build.bat` run them.
+`RoomPageTest` opens, joins and leaves rooms on the screens. `build.sh` and `build.bat` run them.
