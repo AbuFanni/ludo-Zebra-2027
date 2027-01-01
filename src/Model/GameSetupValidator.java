@@ -22,6 +22,7 @@ public final class GameSetupValidator {
 
     /** אורך שם מקסימלי. */
     public static final int MAX_NAME_LENGTH = 15;
+    public static final String COMPUTER_NAME = "השם הזה שמור למחשב";
 
     private GameSetupValidator() {
     }
@@ -92,6 +93,16 @@ public final class GameSetupValidator {
     }
 
     /**
+     * In a room over Wi-Fi the computers come only at the start, when everybody already has a name.
+     *
+     * @return true if this is the name of a computer in some game, so a person in a room cannot take it
+     */
+    public static boolean isComputerName(String name) {
+        String clean = cleanName(name);
+        return ComputerPlayer.NAME.equals(clean) || ComputerPlayer.names(ComputerPlayer.MAX_COMPUTERS).contains(clean);
+    }
+
+    /**
      * @param before        the names in the rows above this one
      * @param computerNames the names of the computers in this game. A person cannot take one of them; it is
      *                      told here, because the name of a computer cannot be changed
@@ -108,7 +119,7 @@ public final class GameSetupValidator {
             return "אסור להשתמש בפסיק בשם";
         }
         if (computerNames.contains(name)) {
-            return "השם הזה שמור למחשב";
+            return COMPUTER_NAME;
         }
         for (int j = 0; j < before.size(); j++) {
             if (before.get(j).toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT))) {

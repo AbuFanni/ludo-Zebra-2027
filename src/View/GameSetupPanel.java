@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -16,6 +17,7 @@ import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -54,11 +56,16 @@ public class GameSetupPanel extends WideCardPanel {
     private static final int NAME_MIN = 120;
     /** From this height of the screen the form has its larger sizes. */
     private static final int ROOMY_FROM = 770;
+    /** Below this height, in the smallest windows, the form is tight, so four players and the buttons still fit. */
+    static final int TIGHT_BELOW = 600;
     /** The labels on the side of the form. */
     private static final Font SIDE_LABEL = UiTheme.BUTTON.deriveFont(15f);
-    private static final String PERSON = "אדם";
-    private static final String COMPUTER = "מחשב";
+    static final String PERSON = "אדם";
+    static final String COMPUTER = "מחשב";
 
+    /** Where the game is played: on this computer, or over Wi-Fi ({@link RoomPanel}; bonus, Exercise 7). */
+    private final JComboBox<GameMode> modeBox = modeBox();
+    private final JComponent modeRow = modeRow(modeBox);
     private final JComboBox<Integer> playerCountBox = new JComboBox<Integer>(new Integer[]{2, 3, 4});
     private final Map<Difficulty, JRadioButton> difficultyButtons = new EnumMap<Difficulty, JRadioButton>(Difficulty.class);
     /** Who plays in each row, as two small buttons. The first row is always a person (Exercise 7). */
@@ -81,13 +88,14 @@ public class GameSetupPanel extends WideCardPanel {
     private final JPanel levels = new JPanel(new GridLayout(1, 3, 8, 0));
     /** Whether the sizes of the form were set for a high screen or a low one; null before the first time. */
     private Boolean roomy;
+    private boolean tight;
     /** Height of the row of one player, with its error line. */
     private int rowHeight;
 
     public GameSetupPanel() {
         // the form is in a card in the middle of the dark screen, like the other screens
         super(FORM_WIDTH);
-        content.add(title("הגדרת משחק חדש", true), BorderLayout.NORTH);
+        content.add(titleWith(modeRow), BorderLayout.NORTH);
 
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
@@ -204,16 +212,18 @@ public class GameSetupPanel extends WideCardPanel {
     @Override
     protected void fit(int height) {
         boolean wanted = height >= ROOMY_FROM;
-        if (roomy != null && roomy == wanted) {
+        boolean low = height < TIGHT_BELOW;
+        if (roomy != null && roomy == wanted && tight == low) {
             return;
         }
         roomy = wanted;
-        int field = wanted ? 46 : 38;
-        int error = wanted ? 18 : 15;
+        tight = low;
+        int field = wanted ? 46 : low ? 30 : 38;
+        int error = wanted ? 18 : low ? 14 : 15;
         for (int i = 0; i < nameFields.size(); i++) {
             size(nameFields.get(i), 200, field);
+            FormStyle.height(kindRows.get(i), wanted ? 38 : low ? 28 : 34);
             nameFields.get(i).setMinimumSize(new Dimension(NAME_MIN, field));
-            FormStyle.height(kindRows.get(i), wanted ? 38 : 34);
             size(colorSliders.get(i), 200, field);
             size(nameErrors.get(i), 240, error);
             size(colorErrors.get(i), 200, error);
@@ -222,11 +232,12 @@ public class GameSetupPanel extends WideCardPanel {
             label.setBorder(new EmptyBorder(0, 0, 2 + error, 0));
             label.invalidate();
         }
-        FormStyle.height(countRow, wanted ? 40 : 36);
-        size(levels, 10, wanted ? 62 : 52);
-        size(startButton, 10, wanted ? 52 : 46);
-        size(backButton, 10, wanted ? 52 : 46);
-        ((BorderLayout) content.getLayout()).setVgap(wanted ? 16 : 8);
+        FormStyle.height(modeRow, wanted ? 40 : low ? 30 : 34);
+        FormStyle.height(countRow, wanted ? 40 : low ? 30 : 36);
+        size(levels, 10, wanted ? 62 : low ? 46 : 52);
+        size(startButton, 10, wanted ? 52 : low ? 36 : 46);
+        size(backButton, 10, wanted ? 52 : low ? 36 : 46);
+        ((BorderLayout) content.getLayout()).setVgap(wanted ? 16 : low ? 4 : 8);
         // the field, the space under it, the error line, and the space around the row
         rowHeight = field + 2 + error + 6;
     }
@@ -248,7 +259,33 @@ public class GameSetupPanel extends WideCardPanel {
         return (rows.size() - getPlayerCount()) * rowHeight;
     }
 
-    private static String boardLabel(Difficulty d) {
+    /** The height of the form with all its rows, so the card of {@link RoomPanel} stands at the same place. */
+    int fullHeight() {
+        return content.getPreferredSize().height + hiddenHeight();
+    }
+
+    /** The choice at the top of the page; {@link RoomPanel} has the same one. */
+    static JComboBox<GameMode> modeBox() {
+        return new JComboBox<GameMode>(GameMode.values());
+    }
+
+    static JComponent modeRow(JComboBox<GameMode> box) {
+        return FormStyle.pills(box, new Color[box.getItemCount()]);
+    }
+
+    /** The title of the page, and under it the choice. */
+    static JComponent titleWith(JComponent modeRow) {
+        JPanel middle = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        middle.setOpaque(false);
+        middle.add(modeRow);
+        JPanel top = new JPanel(new BorderLayout(0, 8));
+        top.setOpaque(false);
+        top.add(title("הגדרת משחק חדש", true), BorderLayout.NORTH);
+        top.add(middle, BorderLayout.SOUTH);
+        return top;
+    }
+
+    static String boardLabel(Difficulty d) {
         switch (d) {
             case EASY:
                 return "לוח רגיל";
@@ -480,6 +517,17 @@ public class GameSetupPanel extends WideCardPanel {
             colorErrors.get(i).setText(colorError == null ? " " : colorError);
             FormStyle.error(colorSliders.get(i), colorError != null);
         }
+    }
+
+    /** @param action opens the page of a room; this page shows its own choice again, for the next time */
+    public void onRoomChosen(Consumer<GameMode> action) {
+        modeBox.addActionListener(e -> {
+            GameMode mode = (GameMode) modeBox.getSelectedItem();
+            if (mode != GameMode.THIS_COMPUTER) {
+                action.accept(mode);
+                modeBox.setSelectedItem(GameMode.THIS_COMPUTER);
+            }
+        });
     }
 
     public JButton getStartButton() {

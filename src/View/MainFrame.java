@@ -28,6 +28,8 @@ public class MainFrame extends JFrame {
 
     public static final String MENU = "menu";
     public static final String SETUP = "setup";
+    /** The New game page for a game over Wi-Fi (bonus, Exercise 7). */
+    public static final String ROOM = "room";
     public static final String GAME = "game";
     public static final String SETTINGS = "settings";
     public static final String HISTORY = "history";
@@ -44,6 +46,7 @@ public class MainFrame extends JFrame {
     private final PageTransition transition = new PageTransition(root);
     private final MainMenuPanel menuPanel = new MainMenuPanel();
     private final GameSetupPanel setupPanel = new GameSetupPanel();
+    private final RoomPanel roomPanel = new RoomPanel(setupPanel);
     private final GameScreenPanel gamePanel = new GameScreenPanel();
     private final HistoryPanel historyPanel = new HistoryPanel();
     private final SettingsPanel settingsPanel = new SettingsPanel();
@@ -64,6 +67,7 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         root.add(menuPanel, MENU);
         root.add(setupPanel, SETUP);
+        root.add(roomPanel, ROOM);
         root.add(gamePanel, GAME);
         root.add(historyPanel, HISTORY);
         root.add(settingsPanel, SETTINGS);
@@ -164,6 +168,10 @@ public class MainFrame extends JFrame {
 
     public GameSetupPanel getSetupPanel() {
         return setupPanel;
+    }
+
+    public RoomPanel getRoomPanel() {
+        return roomPanel;
     }
 
     public GameScreenPanel getGamePanel() {

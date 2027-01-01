@@ -1,9 +1,12 @@
 package Controller;
 
+import java.awt.Dialog;
+import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
 import javax.swing.JButton;
+import javax.swing.SwingUtilities;
 
 import Model.AdminAccount;
 import Model.GameSettings;
@@ -11,7 +14,10 @@ import Model.HistoryRepository;
 import Model.Player;
 import Model.QuestionRepository;
 import Model.Settings;
+import Network.OnlineGame;
+import Network.Room;
 import View.Dialogs;
+import View.GameMode;
 import View.MainFrame;
 import View.MainMenuPanel;
 import View.SoundPlayer;
@@ -28,6 +34,7 @@ public class MainController {
 
     private final MainFrame frame;
     private final SetupController setupController;
+    private final RoomController roomController;
     private final GameController gameController;
     private final HistoryController historyController;
     private final AdminController adminController;
@@ -52,6 +59,7 @@ public class MainController {
         this.setupController = new SetupController(frame.getSetupPanel(), this);
         this.gameController = new GameController(frame, frame.getGamePanel(), history, questions, this,
                 sounds);
+        this.roomController = new RoomController(frame.getRoomPanel(), gameController, this);
         this.historyController = new HistoryController(frame.getHistoryPanel(), history);
         this.adminController = new AdminController(frame.getAdminLoginPanel(), frame.getAdminPasswordPanel(),
                 frame.getQuestionsPanel(), frame.getQuestionFormPanel(), frame.getQuestionStatsPanel(), admin, questions,
@@ -81,6 +89,8 @@ public class MainController {
         });
         frame.getGameOverPanel().getRetryButton().addActionListener(e -> gameController.retrySave());
         setupController.bind();
+        frame.getSetupPanel().onRoomChosen(this::showGameMode);
+        roomController.bind();
         gameController.bind();
         adminController.bind();
         settingsController.bind();
@@ -120,12 +130,27 @@ public class MainController {
     }
 
     public void showMenu() {
+        roomController.leave();
+        gameController.leaveRoom();
         frame.showCard(MainFrame.MENU);
     }
 
     public void showSetup() {
+        gameController.leaveRoom();
         frame.getSetupPanel().reset();
+        frame.getRoomPanel().reset(GameMode.OPEN_ROOM);
         frame.showCard(MainFrame.SETUP);
+    }
+
+    /** The choice at the top of the New game page: a game on this computer, or a room (bonus, Exercise 7). */
+    void showGameMode(GameMode mode) {
+        if (mode != GameMode.THIS_COMPUTER) {
+            frame.getRoomPanel().showForm(mode);
+        }
+        String page = mode == GameMode.THIS_COMPUTER ? MainFrame.SETUP : MainFrame.ROOM;
+        if (!page.equals(frame.getCurrentCard())) {
+            frame.showCard(page);
+        }
     }
 
     public void showHistory() {
@@ -175,6 +200,25 @@ public class MainController {
         }
     }
 
+    /** Everybody is in the room: opens the game screen (bonus, Exercise 7). */
+    public void startOnline(Room room, OnlineGame online) {
+        gameController.start(room, online);
+        frame.showCard(MainFrame.GAME);
+    }
+
+    /** The room was closed in the middle of the game: back to the menu, and a message that says why. */
+    public void roomClosed(String reason) {
+        gameController.stop();
+        showMenu();
+        for (Window w : frame.getOwnedWindows()) {
+            if (w instanceof Dialog && w.isVisible()) {
+                w.dispose(); // a question, a surprise or "leave the game?": there is no game any more
+            }
+        }
+        // later, so the code that waited for the closed window ends first
+        SwingUtilities.invokeLater(() -> Dialogs.info(frame, "המשחק נגמר", reason));
+    }
+
     /**
      * יציאה מהמשחק לתפריט, רק אחרי אישור (FR-02).
      * <p>
@@ -193,13 +237,21 @@ public class MainController {
     }
 
     private boolean confirmLeaveGame() {
-        return Dialogs.confirm(frame, "יציאה מהמשחק",
-                "לצאת מהמשחק? המשחק לא יישמר בהיסטוריה.", "כן, לצאת", "המשך לשחק");
+        String question = gameController.endsForOthers()
+                ? "לצאת מהמשחק? הוא ייגמר גם אצל שאר השחקנים, ולא יישמר בהיסטוריה."
+                : gameController.goesOnForOthers()
+                ? "לצאת מהמשחק? אצל שאר השחקנים המחשב ימשיך לשחק במקומך."
+                : "לצאת מהמשחק? המשחק לא יישמר בהיסטוריה.";
+        return Dialogs.confirm(frame, "יציאה מהמשחק", question, "כן, לצאת", "המשך לשחק");
     }
 
     private boolean confirmCloseDuringGame() {
-        return Dialogs.confirm(frame, "סגירת התוכנה",
-                "לסגור את Ludo Zebra? המשחק הנוכחי לא יישמר בהיסטוריה.", "סגור", "המשך לשחק");
+        String question = gameController.endsForOthers()
+                ? "לסגור את Ludo Zebra? המשחק ייגמר גם אצל שאר השחקנים, ולא יישמר בהיסטוריה."
+                : gameController.goesOnForOthers()
+                ? "לסגור את Ludo Zebra? אצל שאר השחקנים המחשב ימשיך לשחק במקומך."
+                : "לסגור את Ludo Zebra? המשחק הנוכחי לא יישמר בהיסטוריה.";
+        return Dialogs.confirm(frame, "סגירת התוכנה", question, "סגור", "המשך לשחק");
     }
 
     /**

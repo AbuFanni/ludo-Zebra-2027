@@ -56,6 +56,8 @@ public class BoardPanel extends JPanel {
     }
 
     private Game game;
+    /** The player of this computer in a game over Wi-Fi, or null when everybody plays on this computer. */
+    private Player onlyPlayer;
     private PawnClickListener listener;
     private Pawn hovered;
     private final Map<Pawn, Rectangle> pawnBounds = new LinkedHashMap<Pawn, Rectangle>();
@@ -150,9 +152,16 @@ public class BoardPanel extends JPanel {
         cancelAnimation();
         showNote(null, null);
         this.game = game;
+        this.onlyPlayer = null;
         this.hovered = null;
         this.held = false;
         this.turn = game == null ? null : game.getCurrentPlayer().getColor();
+        repaint();
+    }
+
+    /** @param player who plays on this computer in a game over Wi-Fi: only this player chooses pawns here */
+    public void setOnlyPlayer(Player player) {
+        this.onlyPlayer = player;
         repaint();
     }
 
@@ -209,7 +218,7 @@ public class BoardPanel extends JPanel {
 
     private boolean canChoose() {
         return game != null && game.getPhase() == GamePhase.MOVE && !held && !isAnimating()
-                && !game.getPlayerToAct().isComputer();
+                && !game.getPlayerToAct().isComputer() && (onlyPlayer == null || game.getPlayerToAct() == onlyPlayer);
     }
 
     public void setPawnClickListener(PawnClickListener listener) {
