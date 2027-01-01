@@ -58,7 +58,8 @@ import View.RoomPanel;
 /**
  * JUnit 5 tests of opening and joining a room on the New game page (Exercise 7, bonus): JU-R01 to JU-R10, and
  * JU-W88, JU-W92 and JU-W93 with the statistics of the questions and the computer that plays for who left, and
- * JU-W94 to JU-W97 and JU-W101 with the field of the code, a game that starts before everybody came, and the pause.
+ * JU-W94 to JU-W97 and JU-W101 to JU-W103 with the field of the code, a game that starts before everybody came,
+ * the pause, and the form when it comes back.
  * Each program here is the real one, with its screens and controllers, and the connections are real. Only the
  * main windows are not shown, and the rooms are open only to this computer, so the tests need no network.
  *
@@ -726,6 +727,50 @@ class RoomPageTest {
         await(() -> host.game().getPlayers().get(1).isComputer() && guest.game().getPlayers().get(0).isComputer()
                 && windows().isEmpty());
         assertTrue(Computer.swing(() -> host.frame.getGamePanel().getRollButton().isEnabled()));
+    }
+
+    @Test
+    @DisplayName("JU-W102 after a Wi-Fi game a room that could not be opened can be opened with a second press")
+    void opensAfterFailure() throws Exception {
+        startGame();
+        Program p = programs.get(0);
+        swing(() -> {
+            p.main.showMenu();
+            p.openWith((level, players, name, colour, all) -> {
+                throw new IOException("no network");
+            });
+            p.open("Ben", 2);
+            assertFalse(p.isWaiting());
+            p.openWith((level, players, name, colour, all) -> new Host(InetAddress.getLoopbackAddress(), level, players,
+                    name, colour, all, (Room.Listener) p.rooms));
+            p.page.getStartButton().doClick(0); // the network is back, and the message says to try again
+            assertTrue(p.isWaiting());
+        });
+    }
+
+    @Test
+    @DisplayName("JU-W103 the colour that the player chose stays when the form comes back, and without a choice the first colours are different")
+    void colourStays() throws Exception {
+        swing(() -> {
+            Program p = new Program("one");
+            p.choose(GameMode.JOIN_ROOM);
+            assertEquals(PlayerColor.GREEN, p.page.getColor());
+            p.choose(GameMode.OPEN_ROOM);
+            assertEquals(PlayerColor.RED, p.page.getColor());
+            ((JComboBox<?>) field(p.page, "colorBox")).setSelectedItem(PlayerColor.GREEN);
+            ((JTextField) field(p.page, "nameField")).setText("Ben");
+            p.page.getStartButton().doClick(0);
+            assertTrue(p.isWaiting());
+            p.page.getLeaveButton().doClick(0);
+            assertEquals(PlayerColor.GREEN, p.page.getColor(), "the host who left the room");
+            p.join("Ben", "1270-0000-0001-0000-1000-0000-0000", PlayerColor.RED);
+        });
+        Program p = programs.get(0);
+        await(() -> !p.isWaiting());
+        swing(() -> {
+            assertFalse(p.text("generalError").trim().isEmpty());
+            assertEquals(PlayerColor.RED, p.page.getColor(), "the guest whose code was wrong");
+        });
     }
 
     private static int answersCounted(Program p) throws Exception {
