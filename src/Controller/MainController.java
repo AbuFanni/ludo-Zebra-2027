@@ -215,19 +215,25 @@ public class MainController {
     public void startOnline(Room room, OnlineGame online) {
         gameController.start(room, online);
         frame.showCard(MainFrame.GAME);
+        closeWindows(); // a player who came back: a question of the game from before would be answered twice
     }
 
     /** The room was closed in the middle of the game: back to the menu, and a message that says why. */
     public void roomClosed(String reason) {
         gameController.stop();
         showMenu();
-        for (Window w : frame.getOwnedWindows()) {
-            if (w instanceof Dialog && w.isVisible()) {
-                w.dispose(); // a question, a surprise or "leave the game?": there is no game any more
-            }
-        }
+        closeWindows(); // there is no game any more
         // later, so the code that waited for the closed window ends first
         SwingUtilities.invokeLater(() -> Dialogs.info(frame, t("המשחק נגמר"), reason));
+    }
+
+    /** Closes what is open over the game: a question, a surprise or "leave the game?". */
+    private void closeWindows() {
+        for (Window w : frame.getOwnedWindows()) {
+            if (w instanceof Dialog && w.isVisible()) {
+                w.dispose();
+            }
+        }
     }
 
     /**
