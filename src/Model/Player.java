@@ -18,7 +18,7 @@ public class Player {
     private final String name;
     private final PlayerColor color;
     private final int turnOrder;
-    private final boolean computer;
+    private boolean computer;
     private final List<Pawn> pawns;
     private int place;
 
@@ -59,6 +59,11 @@ public class Player {
     /** @return true if the computer plays for this player */
     public boolean isComputer() {
         return computer;
+    }
+
+    /** From now on the computer plays for this player, who left a game over Wi-Fi (bonus, Exercise 7). */
+    public void giveToComputer() {
+        computer = true;
     }
 
     public List<Pawn> getPawns() {

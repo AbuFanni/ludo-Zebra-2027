@@ -42,7 +42,8 @@ class LanguageScreensTest {
     private static List<JPanel> screens() {
         return Arrays.asList(new MainMenuPanel(), new GameSetupPanel(), new GameScreenPanel(), new HistoryPanel(),
                 new SettingsPanel(), new GameOverPanel(), new AdminLoginPanel(), new ChangePasswordPanel(),
-                new QuestionWizardPanel(), new QuestionFormPanel(), new QuestionStatsPanel());
+                new QuestionWizardPanel(), new QuestionFormPanel(), new QuestionStatsPanel(),
+                new RoomPanel(new GameSetupPanel()));
     }
 
     /** Collects every text of a screen, with the headings of its tables, its lists and its explanations. */

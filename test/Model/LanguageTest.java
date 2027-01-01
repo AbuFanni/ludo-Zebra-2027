@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * JUnit 5 tests of the languages of the game (bonus, Exercise 7): JU-N23 to JU-N28.
+ * JUnit 5 tests of the languages of the game (bonus, Exercise 7): JU-N23 to JU-N28, JU-N32 and JU-N33.
  *
  * @author Nour Eldin Khatib (Zebra) – Exercise 7
  */
@@ -108,5 +108,29 @@ class LanguageTest {
         Path file = dir.resolve("settings.properties");
         Files.write(file, "language=xx\n".getBytes(StandardCharsets.UTF_8));
         assertEquals(Language.HEBREW, new Settings(file.toFile()).getLanguage());
+    }
+
+    @Test
+    @DisplayName("JU-N32 a message of a host in Hebrew is shown in the language of this computer, with its value")
+    void messageFromAnotherComputer() {
+        Texts.setLanguage(Language.ENGLISH);
+        assertEquals("The room is full.", Texts.received("החדר מלא."));
+        assertEquals("Player 2 already has this colour.", Texts.received("הצבע כבר נבחר ע\"י שחקן 2."));
+        assertEquals("אין כזה.", Texts.received("אין כזה."));
+        Texts.setLanguage(Language.HEBREW);
+        assertEquals("החדר מלא.", Texts.received("החדר מלא."));
+    }
+
+    @Test
+    @DisplayName("JU-N33 the name of a computer in any language is kept, because over Wi-Fi each player has a language")
+    void computerNames() {
+        for (Language l : Language.values()) {
+            Texts.setLanguage(l);
+            for (String name : new String[]{"המחשב", "Computer", "Computer 2", "מחשב 1"}) {
+                assertTrue(GameSetupValidator.isComputerName(name), name + " in " + l);
+            }
+            assertFalse(GameSetupValidator.isComputerName("Nour"));
+            assertEquals(l, Texts.getLanguage(), "the language did not change");
+        }
     }
 }

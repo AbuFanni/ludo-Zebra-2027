@@ -1,8 +1,11 @@
 package Model;
 
+import static Model.Texts.t;
+
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Gives every text of the game in the chosen language (bonus, Exercise 7). The code keeps the Hebrew text,
@@ -69,6 +72,42 @@ public final class Texts {
             }
         }
         return out.toString();
+    }
+
+    /**
+     * A message from another computer of a game over Wi-Fi. It is sent in Hebrew, because every player can
+     * have another language.
+     *
+     * @param hebrew a text of the code, perhaps with its values already in it and a full stop after it
+     * @return the same message in the language of this computer
+     */
+    public static String received(String hebrew) {
+        Map<String, String> table = TABLES.get(language);
+        if (table.containsKey(hebrew) || language == Language.HEBREW) {
+            return t(hebrew);
+        }
+        if (hebrew.endsWith(".")) {
+            return received(hebrew.substring(0, hebrew.length() - 1)) + ".";
+        }
+        for (String text : table.keySet()) {
+            int value = text.indexOf("{0}");
+            if (value > 0 && !text.contains("{1}") && hebrew.length() >= text.length() - 2
+                    && hebrew.startsWith(text.substring(0, value)) && hebrew.endsWith(text.substring(value + 3))) {
+                return t(text, hebrew.substring(value, hebrew.length() - (text.length() - value - 3)));
+            }
+        }
+        return hebrew;
+    }
+
+    /** @return what the action gives in another language, for example for a message to another computer */
+    public static <T> T in(Language other, Supplier<T> action) {
+        Language before = language;
+        language = other;
+        try {
+            return action.get();
+        } finally {
+            language = before;
+        }
     }
 
     /** @return the same texts, each one in the chosen language */
