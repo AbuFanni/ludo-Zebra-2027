@@ -11,8 +11,9 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import javax.swing.ButtonGroup;
@@ -35,7 +36,7 @@ import Model.SetupValidationResult;
 
 /**
  * מסך הגדרת משחק: מספר שחקנים, רמה, ושם וצבע לכל שחקן, עם הודעת שגיאה ליד כל שדה שגוי
- * (FR-03 עד FR-06).
+ * (FR-03 עד FR-06). In the rows after the first also who plays: a person or the computer (Exercise 7).
  * <p>
  * מבוסס על {@code WindowInterface.SettingsPanel} בפרויקט המקור (שדות כינוי ו-ComboBox של צבע לכל
  * שחקן). הבדיקה עצמה עברה ל-{@link GameSetupValidator} במודל, והמסך רק מציג את התוצאה.
@@ -48,31 +49,28 @@ public class GameSetupPanel extends WideCardPanel {
             PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE
     };
     /** Width of the form in the card. */
-    private static final int FORM_WIDTH = 700;
+    static final int FORM_WIDTH = 700;
     /** From this height of the screen the form has its larger sizes. */
     private static final int ROOMY_FROM = 770;
     /** The labels on the side of the form. */
     private static final Font SIDE_LABEL = UiTheme.BUTTON.deriveFont(15f);
+    private static final String PERSON = "אדם";
+    private static final String COMPUTER = "מחשב";
 
-    /**
-     * The choices of a game against one, two or three computers, next to the numbers of players
-     * (Exercise 7). The place in the list is the number of computers less one.
-     */
-    private static final List<String> AGAINST_COMPUTERS =
-            Arrays.asList("נגד המחשב", "נגד 2 מחשבים", "נגד 3 מחשבים");
-
-    private final JComboBox<Object> playerCountBox = new JComboBox<Object>(new Object[]{2, 3, 4,
-            AGAINST_COMPUTERS.get(0), AGAINST_COMPUTERS.get(1), AGAINST_COMPUTERS.get(2)});
+    private final JComboBox<Integer> playerCountBox = new JComboBox<Integer>(new Integer[]{2, 3, 4});
     private final Map<Difficulty, JRadioButton> difficultyButtons = new EnumMap<Difficulty, JRadioButton>(Difficulty.class);
+    /** Who plays in each row, as two small buttons. The first row is always a person (Exercise 7). */
+    private final List<JComboBox<String>> kindBoxes = new ArrayList<JComboBox<String>>();
+    private final List<JComponent> kindRows = new ArrayList<JComponent>();
     private final List<JTextField> nameFields = new ArrayList<JTextField>();
+    /** What was typed as the name of each row, while the computer plays in the row; otherwise null. */
+    private final String[] typedNames = new String[4];
     private final List<JComboBox<PlayerColor>> colorBoxes = new ArrayList<JComboBox<PlayerColor>>();
     /** What the screen shows for each colour list: a slider with the four colours. */
     private final List<ColourSlider> colorSliders = new ArrayList<ColourSlider>();
     private final List<JLabel> nameErrors = new ArrayList<JLabel>();
     private final List<JLabel> colorErrors = new ArrayList<JLabel>();
     private final List<List<Component>> rows = new ArrayList<List<Component>>();
-    /** What was typed as the name of each row, while the row belongs to a computer; otherwise null. */
-    private final String[] typedNames = new String[4];
     private final JLabel generalError = UiTheme.label(" ", UiTheme.SMALL, UiTheme.ERROR);
     private final JButton startButton = UiTheme.primaryButton("התחל משחק");
     private final JButton backButton = UiTheme.secondaryButton("חזרה לתפריט");
@@ -102,9 +100,7 @@ public class GameSetupPanel extends WideCardPanel {
         c.gridx = 1;
         // the numbers stand in one row of buttons; the list is not on the screen and only keeps the choice
         countRow = FormStyle.pills(playerCountBox, new Color[playerCountBox.getItemCount()]);
-        c.gridwidth = 2; // over the names and the colours, so the row does not push the colours out
         form.add(countRow, c);
-        c.gridwidth = 1;
         row++;
 
         c.gridx = 0;
@@ -141,6 +137,14 @@ public class GameSetupPanel extends WideCardPanel {
             JTextField name = new JTextField(16);
             name.setFont(UiTheme.BODY);
             FormStyle.field(name);
+            name.setDisabledTextColor(UiTheme.MUTED); // the name of a computer: locked, but easy to read
+            JComboBox<String> kind = new JComboBox<String>(new String[]{PERSON, COMPUTER});
+            JComponent kindRow = FormStyle.pills(kind, new Color[kind.getItemCount()]);
+            kindRow.setVisible(i > 0);
+            JPanel nameRow = new JPanel(new BorderLayout(8, 0));
+            nameRow.setOpaque(false);
+            nameRow.add(kindRow, BorderLayout.LINE_START);
+            nameRow.add(name, BorderLayout.CENTER);
             // the colours stand on a slider; the list is not on the screen and only keeps the choice.
             // They are in the order of the first choices, so the four knobs start one step apart
             JComboBox<PlayerColor> color = new JComboBox<PlayerColor>(DEFAULT_COLORS);
@@ -153,7 +157,7 @@ public class GameSetupPanel extends WideCardPanel {
             form.add(playerLabel, c);
             c.gridx = 1;
             c.weightx = 1;
-            JPanel nameStack = stack(name, nameErr);
+            JPanel nameStack = stack(nameRow, nameErr);
             form.add(nameStack, c);
             c.gridx = 2;
             c.weightx = 0;
@@ -161,6 +165,9 @@ public class GameSetupPanel extends WideCardPanel {
             form.add(colorStack, c);
             row++;
 
+            kind.addActionListener(e -> updateVisibleRows());
+            kindBoxes.add(kind);
+            kindRows.add(kindRow);
             nameFields.add(name);
             colorBoxes.add(color);
             colorSliders.add(slider);
@@ -202,7 +209,8 @@ public class GameSetupPanel extends WideCardPanel {
         int field = wanted ? 46 : 38;
         int error = wanted ? 18 : 15;
         for (int i = 0; i < nameFields.size(); i++) {
-            size(nameFields.get(i), 240, field);
+            size(nameFields.get(i), 200, field);
+            FormStyle.height(kindRows.get(i), wanted ? 38 : 34);
             size(colorSliders.get(i), 200, field);
             size(nameErrors.get(i), 240, error);
             size(colorErrors.get(i), 200, error);
@@ -262,6 +270,7 @@ public class GameSetupPanel extends WideCardPanel {
         playerCountBox.setSelectedItem(2);
         difficultyButtons.get(Difficulty.EASY).setSelected(true);
         for (int i = 0; i < nameFields.size(); i++) {
+            kindBoxes.get(i).setSelectedItem(PERSON);
             nameFields.get(i).setText("");
             colorBoxes.get(i).setSelectedItem(DEFAULT_COLORS[i]);
         }
@@ -271,7 +280,7 @@ public class GameSetupPanel extends WideCardPanel {
 
     private void updateVisibleRows() {
         int count = getPlayerCount();
-        showComputerRows();
+        showComputers(count);
         for (int i = 0; i < rows.size(); i++) {
             for (Component part : rows.get(i)) {
                 part.setVisible(i < count);
@@ -282,43 +291,41 @@ public class GameSetupPanel extends WideCardPanel {
     }
 
     /**
-     * In a game against computers the rows after the first are the computers: their names are fixed and
-     * only their colours are chosen. The names that were typed there come back with the other choices.
+     * In the row of a computer the name is fixed, and only the colour is chosen. What was typed there comes
+     * back when a person plays in the row again.
      */
-    private void showComputerRows() {
-        List<String> computers = ComputerPlayer.names(getComputerCount());
-        for (int i = 1; i < typedNames.length; i++) {
+    private void showComputers(int count) {
+        List<Boolean> computers = getComputers();
+        Iterator<String> names = ComputerPlayer.names(Collections.frequency(computers.subList(0, count), true)).iterator();
+        for (int i = 0; i < computers.size(); i++) {
             JTextField name = nameFields.get(i);
-            boolean computer = i <= computers.size();
-            if (computer) {
-                if (typedNames[i] == null) {
-                    typedNames[i] = name.getText();
-                }
-                name.setEnabled(false);
-                name.setText(computers.get(i - 1));
-            } else if (typedNames[i] != null) {
+            boolean computer = computers.get(i);
+            name.setEnabled(!computer);
+            if (computer && typedNames[i] == null) {
+                typedNames[i] = name.getText();
+            }
+            if (computer && i < count) {
+                name.setText(names.next());
+            } else if (!computer && typedNames[i] != null) {
                 String typed = typedNames[i];
                 typedNames[i] = null;
-                name.setEnabled(true);
                 name.setText(typed);
             }
         }
     }
 
-    /** @return true if a game of one player against computers was chosen */
-    public boolean isAgainstComputer() {
-        return getComputerCount() > 0;
+    /** @return for every row, true if the computer plays in it (Exercise 7) */
+    public List<Boolean> getComputers() {
+        List<Boolean> computers = new ArrayList<Boolean>();
+        for (JComboBox<String> kind : kindBoxes) {
+            computers.add(COMPUTER.equals(kind.getSelectedItem()));
+        }
+        return computers;
     }
 
-    /** @return how many computers play, 1 to 3, or 0 in a game between people */
-    public int getComputerCount() {
-        return AGAINST_COMPUTERS.indexOf(playerCountBox.getSelectedItem()) + 1;
-    }
-
-    /** @return how many rows are filled; in a game against computers, the player and then the computers */
     public int getPlayerCount() {
         Object v = playerCountBox.getSelectedItem();
-        return v instanceof Integer ? (Integer) v : 1 + getComputerCount();
+        return v instanceof Integer ? (Integer) v : 2;
     }
 
     /** @return הרמה שנבחרה, או null */
@@ -391,6 +398,9 @@ public class GameSetupPanel extends WideCardPanel {
         };
         for (JTextField f : nameFields) {
             f.getDocument().addDocumentListener(typing);
+        }
+        for (JComboBox<String> b : kindBoxes) {
+            b.addActionListener(e -> action.run());
         }
         for (JComboBox<PlayerColor> b : colorBoxes) {
             b.addActionListener(e -> action.run());

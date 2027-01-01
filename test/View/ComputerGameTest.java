@@ -58,10 +58,11 @@ import Model.SurpriseEvent;
 
 /**
  * JUnit 5 tests of the game against the computer, the screens and the controllers (Exercise 7, bonus):
- * JU-M28 to JU-M34, and JU-M38 to JU-M40 with two and three computers. The real program
- * runs, but its main window is not shown.
+ * JU-M28 to JU-M34, JU-M38 to JU-M40 with two and three computers, and JU-W85 to JU-W87 with the question
+ * window of the computer, the statistics and a mix of people and computers. The real program runs, but its
+ * main window is not shown.
  *
- * @author Mohamed Shini (Zebra) – Exercise 7
+ * @author Mohamed Shini (Zebra), JU-W85 to JU-W87: Waseem Abu Fanna – Exercise 7
  */
 @Timeout(value = 40, unit = TimeUnit.SECONDS)
 class ComputerGameTest {
@@ -218,28 +219,42 @@ class ComputerGameTest {
         return ((List<JTextField>) field(frame.getSetupPanel(), "nameFields")).get(i);
     }
 
+    /** Clicks in the setup page: one person in the first row, and a computer in each of the next ones. */
+    @SuppressWarnings("unchecked")
+    private void chooseComputers(int computers) throws Exception {
+        GameSetupPanel setup = frame.getSetupPanel();
+        ((JComboBox<?>) field(setup, "playerCountBox")).setSelectedItem(1 + computers);
+        for (int i = 1; i < 4; i++) {
+            button(kindRow(i), i <= computers ? "מחשב" : "אדם").doClick(0);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Container kindRow(int i) throws Exception {
+        return ((List<Container>) field(frame.getSetupPanel(), "kindRows")).get(i);
+    }
+
     // ------------------------------------------------------------------ the setup page
 
     @Test
-    @DisplayName("JU-M28 setup: against the computer the second name is locked, and a typed name comes back after it")
+    @DisplayName("JU-M28 setup: the name of a computer is locked, and a typed name comes back when a person plays again")
     void setupPage() throws Exception {
         onEdt(() -> {
             GameSetupPanel setup = frame.getSetupPanel();
             setup.reset();
-            JComboBox<?> count = (JComboBox<?>) field(setup, "playerCountBox");
+            assertFalse(kindRow(0).isVisible(), "the first row is always a person");
             nameField(1).setText("Ben");
-            button(setup, "נגד המחשב").doClick(0);
-            assertTrue(setup.isAgainstComputer());
+            button(kindRow(1), "מחשב").doClick(0);
+            assertEquals(Arrays.asList(false, true, false, false), setup.getComputers());
             assertEquals(2, setup.getPlayerCount());
             assertEquals(ComputerPlayer.NAME, nameField(1).getText());
             assertFalse(nameField(1).isEnabled());
-            count.setSelectedItem(3);
-            assertFalse(setup.isAgainstComputer());
+            button(kindRow(1), "אדם").doClick(0);
             assertEquals("Ben", nameField(1).getText());
             assertTrue(nameField(1).isEnabled());
-            button(setup, "נגד המחשב").doClick(0);
+            button(kindRow(1), "מחשב").doClick(0);
             setup.reset();
-            assertFalse(setup.isAgainstComputer());
+            assertFalse(setup.getComputers().contains(true));
             assertEquals("", nameField(1).getText());
             assertTrue(nameField(1).isEnabled());
             return null;
@@ -253,7 +268,7 @@ class ComputerGameTest {
             onEdt(() -> {
                 GameSetupPanel setup = frame.getSetupPanel();
                 main.showSetup();
-                button(setup, "נגד המחשב").doClick(0);
+                chooseComputers(1);
                 nameField(0).setText("Dana");
                 ((AbstractButton) ((java.util.Map<?, ?>) field(setup, "difficultyButtons")).get(d)).doClick(0);
                 setup.getStartButton().doClick(0);
@@ -268,19 +283,22 @@ class ComputerGameTest {
     }
 
     @Test
-    @DisplayName("JU-M34 setup: with the new choice every field still has its full size, in a low window and a high one")
+    @DisplayName("JU-M34 setup: with the choice in every row all the fields have their full size, in a low window and a high one")
     void setupFits() throws Exception {
         onEdt(() -> {
             for (int[] size : new int[][]{{900, 640}, {1280, 760}, {1920, 1080}}) {
                 GameSetupPanel setup = new GameSetupPanel();
+                ((JComboBox<?>) field(setup, "playerCountBox")).setSelectedItem(4);
                 setup.setSize(size[0], size[1]);
                 for (int i = 0; i < 3; i++) { // the sizes of the form follow the height of the page
                     layOut(setup);
                 }
                 String where = size[0] + "x" + size[1];
-                List<?> sliders = (List<?>) field(setup, "colorSliders");
-                for (Object part : new Object[]{sliders.get(0), sliders.get(1), field(setup, "levels"),
-                        field(setup, "countRow")}) { // the row has all six choices
+                List<Object> parts = new ArrayList<Object>(Arrays.asList(field(setup, "levels"), field(setup, "countRow")));
+                parts.addAll((List<?>) field(setup, "colorSliders"));
+                parts.addAll((List<?>) field(setup, "nameFields"));
+                parts.addAll(((List<?>) field(setup, "kindRows")).subList(1, 4));
+                for (Object part : parts) {
                     Component c = (Component) part;
                     String actual = where + ": " + c.getClass().getSimpleName() + " " + c.getSize();
                     assertTrue(c.getWidth() >= c.getPreferredSize().width, actual);
@@ -346,7 +364,7 @@ class ComputerGameTest {
     }
 
     @Test
-    @DisplayName("JU-M32 FR-39, FR-44: a question and every surprise of the computer are done without a window")
+    @DisplayName("JU-M32 FR-44: every surprise of the computer is done without a window")
     void noWindowsForComputer() throws Exception {
         for (SurpriseEvent event : SurpriseEvent.values()) {
             Game g = onEdt(() -> {
@@ -378,29 +396,6 @@ class ComputerGameTest {
                 return null;
             });
         }
-        boolean[] answered = {false};
-        onEdt(() -> {
-            Random random = new Random(11);
-            Game made = new Game(BoardBuilder.build(Difficulty.HARD, random), players(true), () -> 2, () -> 0L,
-                    new QuestionDeck(DefaultQuestions.all(), random), null);
-            List<Model.Square> path = made.getBoard().getPath(PlayerColor.RED);
-            int index = 2;
-            while (!(path.get(index) instanceof Model.QuestionSquare)) {
-                index++;
-            }
-            put(made.getPlayers().get(0).getPawns().get(0), index - 2);
-            made.addListener(new GameListener() {
-                @Override
-                public void onAnswered(Model.AnswerResult r) {
-                    answered[0] = true;
-                }
-            });
-            use(made, Difficulty.HARD);
-            return null;
-        });
-        wake();
-        waitFor("the answer", () -> answered[0]);
-        assertNull(onEdt(ComputerGameTest::openWindow), "question: no window");
     }
 
     @Test
@@ -449,23 +444,26 @@ class ComputerGameTest {
                 nameField(i).setText(typed[i]);
             }
             // up, down, and up again: the names of the computers are never kept as typed names
-            String[] choices = {"נגד המחשב", "נגד 3 מחשבים", "נגד 2 מחשבים", "נגד המחשב", "נגד 3 מחשבים"};
-            int[] computers = {1, 3, 2, 1, 3};
-            for (int c = 0; c < choices.length; c++) {
-                button(setup, choices[c]).doClick(0);
-                assertEquals(computers[c], setup.getComputerCount());
-                assertEquals(1 + computers[c], setup.getPlayerCount());
-                List<String> names = ComputerPlayer.names(computers[c]);
+            for (int computers : new int[]{1, 3, 2, 1, 3}) {
+                chooseComputers(computers);
+                assertEquals(1 + computers, setup.getPlayerCount());
+                List<String> names = ComputerPlayer.names(computers);
                 for (int i = 0; i < 4; i++) {
-                    boolean computer = i >= 1 && i <= computers[c];
-                    assertEquals(computer ? names.get(i - 1) : typed[i], nameField(i).getText(), choices[c]);
-                    assertEquals(!computer, nameField(i).isEnabled(), choices[c]);
-                    assertEquals(i <= computers[c], nameField(i).getParent().isVisible(), choices[c]);
+                    boolean computer = i >= 1 && i <= computers;
+                    assertEquals(computer ? names.get(i - 1) : typed[i], nameField(i).getText(), computers + " computers");
+                    assertEquals(!computer, nameField(i).isEnabled(), computers + " computers");
                 }
             }
-            count.setSelectedItem(4);
+            // a computer between two people, and a row that is hidden and comes back
+            button(kindRow(1), "אדם").doClick(0);
+            button(kindRow(3), "אדם").doClick(0);
+            assertEquals(Arrays.asList("Dana", "Ben", ComputerPlayer.NAME, "Noa"), setup.getNames());
+            count.setSelectedItem(2);
+            count.setSelectedItem(3);
+            assertEquals(Arrays.asList(false, false, true, false), setup.getComputers());
+            assertEquals(ComputerPlayer.NAME, nameField(2).getText());
+            button(kindRow(2), "אדם").doClick(0);
             assertEquals(Arrays.asList(typed), setup.getNames());
-            assertFalse(setup.isAgainstComputer());
             return null;
         });
     }
@@ -480,7 +478,7 @@ class ComputerGameTest {
                 onEdt(() -> {
                     GameSetupPanel setup = frame.getSetupPanel();
                     main.showSetup();
-                    button(setup, "נגד " + computers + " מחשבים").doClick(0);
+                    chooseComputers(computers);
                     nameField(0).setText("Dana");
                     ((AbstractButton) ((java.util.Map<?, ?>) field(setup, "difficultyButtons")).get(d)).doClick(0);
                     setup.getStartButton().doClick(0);
@@ -549,5 +547,138 @@ class ComputerGameTest {
                 number++;
             }
         }
+    }
+
+    // ------------------------------------------------------------------ questions, statistics and mixes
+
+    /** A hard game in which the next move of the first player lands on a question. */
+    private Game beforeQuestion(List<Player> players) throws Exception {
+        Random random = new Random(11);
+        Game made = new Game(BoardBuilder.build(Difficulty.HARD, random), players, () -> 2, () -> 0L,
+                new QuestionDeck(DefaultQuestions.all(), random), null);
+        List<Model.Square> path = made.getBoard().getPath(players.get(0).getColor());
+        int index = 2;
+        while (!(path.get(index) instanceof Model.QuestionSquare)) {
+            index++;
+        }
+        put(players.get(0).getPawns().get(0), index - 2);
+        return made;
+    }
+
+    @Test
+    @DisplayName("JU-W85 FR-39: the question of the computer is shown, a click does not answer it, and the window closes alone")
+    void showsQuestionOfComputer() throws Exception {
+        List<Integer> answers = new ArrayList<Integer>();
+        onEdt(() -> {
+            call(controller, "setInstantComputer", new Class<?>[]{boolean.class}, false);
+            setField(controller, "thinkMillis", 700);
+            setField(controller, "answerMillis", 300);
+            use(beforeQuestion(players(true)), Difficulty.HARD);
+            game().addListener(new GameListener() {
+                @Override
+                public void onAnswered(Model.AnswerResult r) {
+                    answers.add(r.getCheck().getChosenIndex());
+                }
+            });
+            call(controller, "wakeComputer", new Class<?>[0]);
+            return null;
+        });
+        waitFor("the question window", () -> openWindow() != null);
+        onEdt(() -> {
+            int clicked = 0;
+            for (AbstractButton b : buttons(openWindow())) {
+                if (b.isVisible()) {
+                    b.doClick(0);
+                    clicked++;
+                }
+            }
+            assertEquals(4, clicked, "the four answers; there is no other button before the computer answers");
+            assertEquals(0, answers.size(), "a click does not answer for the computer");
+            assertTrue(openWindow() != null, "and does not close the window");
+            return null;
+        });
+        waitFor("the answer of the computer", () -> answers.size() == 1);
+        assertTrue(onEdt(() -> openWindow() != null), "the answer is shown");
+        waitFor("the window is closed", () -> openWindow() == null);
+        assertEquals(1, onEdt(answers::size), "one answer");
+        waitFor("the game goes on", () -> game().getPhase() != GamePhase.QUESTION);
+    }
+
+    private static List<AbstractButton> buttons(Container c) {
+        List<AbstractButton> all = new ArrayList<AbstractButton>();
+        for (Component k : c.getComponents()) {
+            if (k instanceof AbstractButton) {
+                all.add((AbstractButton) k);
+            } else if (k instanceof Container) {
+                all.addAll(buttons((Container) k));
+            }
+        }
+        return all;
+    }
+
+    @Test
+    @DisplayName("JU-W86 the statistics of the questions count the answers of people, and not of the computer")
+    void countsOnlyPeople() throws Exception {
+        QuestionRepository questions = (QuestionRepository) field(controller, "questions");
+        for (boolean computer : new boolean[]{true, false}) {
+            int asked = onEdt(() -> {
+                use(beforeQuestion(players(computer)), Difficulty.HARD);
+                // without the timers and the window of the question: only what is counted is checked here
+                ((javax.swing.Timer) field(controller, "computerTimer")).stop();
+                setField(controller, "asking", true);
+                game().roll();
+                game().move(game().getLegalMoves().get(0));
+                assertEquals(GamePhase.QUESTION, game().getPhase());
+                game().answer(0);
+                ((javax.swing.Timer) field(controller, "computerTimer")).stop();
+                setField(controller, "asking", false);
+                int sum = 0;
+                for (Model.QuestionStat stat : questions.loadStats().values()) {
+                    sum += stat.getAsked();
+                }
+                return sum;
+            });
+            assertEquals(computer ? 0 : 1, asked, computer ? "the computer" : "a person");
+        }
+    }
+
+    @Test
+    @DisplayName("JU-W87 two people and two computers, one after the other: each person rolls alone, each computer by itself")
+    void peopleAndComputers() throws Exception {
+        List<Integer> rolls = new ArrayList<Integer>();
+        onEdt(() -> {
+            main.showSetup();
+            ((JComboBox<?>) field(frame.getSetupPanel(), "playerCountBox")).setSelectedItem(4);
+            button(kindRow(1), "מחשב").doClick(0);
+            button(kindRow(3), "מחשב").doClick(0);
+            nameField(0).setText("Dana");
+            nameField(2).setText("Ben");
+            frame.getSetupPanel().getStartButton().doClick(0);
+            assertEquals(MainFrame.GAME, frame.getCurrentCard());
+            List<Player> players = game().getPlayers();
+            assertEquals(Arrays.asList("Dana", "מחשב 1", "Ben", "מחשב 2"),
+                    Arrays.asList(players.get(0).getName(), players.get(1).getName(), players.get(2).getName(),
+                            players.get(3).getName()));
+            // the same players on dice without a 6, so nobody leaves the castle
+            use(new Game(game().getBoard(), players, () -> 3, () -> 0L), Difficulty.EASY);
+            game().addListener(new GameListener() {
+                @Override
+                public void onRolled(RollResult r) {
+                    rolls.add(r.getPlayer().getTurnOrder());
+                }
+            });
+            frame.getGamePanel().getRollButton().setEnabled(true);
+            return null;
+        });
+        for (int person : new int[]{0, 2, 0}) {
+            waitFor("the turn of person " + person, () -> game().getCurrentPlayer().getTurnOrder() == person
+                    && frame.getGamePanel().getRollButton().isEnabled());
+            onEdt(() -> {
+                frame.getGamePanel().getRollButton().doClick(0);
+                return null;
+            });
+        }
+        waitFor("the turn of the second person", () -> game().getCurrentPlayer().getTurnOrder() == 2);
+        assertEquals(Arrays.asList(0, 1, 2, 3, 0, 1), onEdt(() -> new ArrayList<Integer>(rolls)));
     }
 }

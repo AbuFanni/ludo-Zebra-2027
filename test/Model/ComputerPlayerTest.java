@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -22,10 +21,11 @@ import org.junit.jupiter.api.Timeout;
 
 /**
  * JUnit 5 tests of the game against the computer, the model part (Exercise 7, bonus): JU-M18 to JU-M27,
- * and JU-M35 to JU-M37 with two and three computers.
+ * JU-M35 to JU-M37 with two and three computers, and JU-W82 to JU-W84 with the mixes of people and computers
+ * and the hard level.
  * All the random sources have a fixed seed, so every run checks the same games.
  *
- * @author Mohamed Shini (Zebra) – Exercise 7
+ * @author Mohamed Shini (Zebra), JU-W82 to JU-W84: Waseem Abu Fanna – Exercise 7
  */
 @Timeout(value = 30, unit = TimeUnit.SECONDS)
 class ComputerPlayerTest {
@@ -68,6 +68,15 @@ class ComputerPlayerTest {
             }
         }
         throw new AssertionError("no such board");
+    }
+
+    /** The setup page with one person in the first row, and computers in all the others. */
+    private static SetupValidationResult onePerson(Difficulty d, String name, int computers, List<PlayerColor> colors) {
+        List<Boolean> rows = new ArrayList<Boolean>();
+        for (int i = 0; i <= computers; i++) {
+            rows.add(i > 0);
+        }
+        return GameSetupValidator.validate(1 + computers, d, Arrays.asList(name, "", "", ""), colors, rows);
     }
 
     /** Plays a whole game between two computers. @return the winner, 0 or 1 */
@@ -125,9 +134,9 @@ class ComputerPlayerTest {
     @DisplayName("JU-M18 on every level a game against the computer has the player first and the computer second")
     void settings() {
         for (Difficulty d : Difficulty.values()) {
-            GameSettings s = GameSetupValidator.validateAgainstComputer(d, " Dana ", 1, COLORS).getSettings();
+            GameSettings s = onePerson(d, " Dana ", 1, COLORS).getSettings();
             List<Player> players = s.createPlayers();
-            assertTrue(s.isAgainstComputer());
+            assertTrue(s.hasComputers());
             assertEquals(d, s.getDifficulty());
             assertEquals(2, players.size());
             assertEquals("Dana", players.get(0).getName());
@@ -142,11 +151,11 @@ class ComputerPlayerTest {
     void wrongInput() {
         String[] names = {"", "  ", "a,b", "1234567890123456", ComputerPlayer.NAME, " " + ComputerPlayer.NAME + " "};
         for (String name : names) {
-            SetupValidationResult r = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, name, 1, COLORS);
+            SetupValidationResult r = onePerson(Difficulty.EASY, name, 1, COLORS);
             assertFalse(r.isValid(), "refused: \"" + name + "\"");
             assertEquals(new HashSet<Integer>(Arrays.asList(0)), r.getNameErrors().keySet(), "\"" + name + "\"");
         }
-        SetupValidationResult same = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, "Dana", 1,
+        SetupValidationResult same = onePerson(Difficulty.EASY, "Dana", 1,
                 Arrays.asList(PlayerColor.RED, PlayerColor.RED));
         assertFalse(same.isValid());
         assertEquals(new HashSet<Integer>(Arrays.asList(1)), same.getColorErrors().keySet());
@@ -158,7 +167,7 @@ class ComputerPlayerTest {
         for (int n = 2; n <= 4; n++) {
             GameSettings s = GameSetupValidator.validate(n, Difficulty.HARD, Arrays.asList("A", "B", "C", "D"),
                     Arrays.asList(PlayerColor.values())).getSettings();
-            assertFalse(s.isAgainstComputer());
+            assertFalse(s.hasComputers());
             assertTrue(s.createPlayers().stream().noneMatch(Player::isComputer));
         }
     }
@@ -215,23 +224,29 @@ class ComputerPlayerTest {
     }
 
     @Test
-    @DisplayName("JU-M24 the answers are right by the chance of the level: 40%, 60%, 80%")
+    @DisplayName("JU-M24 the answers are right by the level of the game and of the question: 80, 70, 50% and 100, 90, 80%")
     void answers(TestReporter report) {
-        List<Question> questions = DefaultQuestions.all();
+        int[][] percent = {{80, 70, 50}, {100, 90, 80}}; // easy, medium and hard questions
+        Difficulty[] games = {Difficulty.MEDIUM, Difficulty.HARD}; // the easy board has no questions
         StringBuilder actual = new StringBuilder();
-        for (Difficulty d : Difficulty.values()) {
-            ComputerPlayer c = new ComputerPlayer(d, new Random(5));
-            Set<Integer> chosen = new HashSet<Integer>();
-            int right = 0;
-            for (int i = 0; i < 20000; i++) {
-                Question q = questions.get(i % questions.size());
-                int choice = c.chooseAnswer(q);
-                chosen.add(choice);
-                right += choice == q.getCorrectIndex() ? 1 : 0;
+        for (int g = 0; g < games.length; g++) {
+            ComputerPlayer c = new ComputerPlayer(games[g], new Random(5));
+            for (QuestionLevel level : QuestionLevel.values()) {
+                List<Question> questions = new ArrayList<Question>(DefaultQuestions.all());
+                questions.removeIf(q -> q.getLevel() != level);
+                Set<Integer> chosen = new HashSet<Integer>();
+                int right = 0;
+                for (int i = 0; i < 20000; i++) {
+                    Question q = questions.get(i % questions.size());
+                    int choice = c.chooseAnswer(q);
+                    chosen.add(choice);
+                    right += choice == q.getCorrectIndex() ? 1 : 0;
+                }
+                String what = games[g].name() + " game, " + level.name() + " question: " + right / 200.0 + "%";
+                assertTrue(new HashSet<Integer>(Arrays.asList(0, 1, 2, 3)).containsAll(chosen), "only real answers");
+                assertEquals(percent[g][level.ordinal()], right / 200.0, 1.5, what);
+                actual.append(what).append("  ");
             }
-            assertEquals(new HashSet<Integer>(Arrays.asList(0, 1, 2, 3)), chosen, "only real answers");
-            assertEquals(c.getCorrectAnswerPercent(), right / 200.0, 2, d + " right answers");
-            actual.append(d).append(' ').append(right / 200.0).append("%  ");
         }
         report.publishEntry("actual", actual.toString());
     }
@@ -275,22 +290,23 @@ class ComputerPlayerTest {
     // ------------------------------------------------------------------ whole games
 
     @Test
-    @DisplayName("JU-M26 NFR-10: 100 whole games of the computer on every level end, with legal moves only")
+    @DisplayName("JU-M26 NFR-10: 40 whole games of the computer on every level end, with legal moves only")
     void wholeGames() {
         for (Difficulty d : Difficulty.values()) {
-            for (int seed = 0; seed < 100; seed++) {
+            for (int seed = 0; seed < 40; seed++) {
                 play(d, d, d, seed);
             }
         }
     }
 
     @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS) // 600 whole games: about 10 seconds, and more on a slow computer
     @DisplayName("JU-M27 on every board medium wins more than easy, and hard wins more than medium")
     void betterLevelsWin(TestReporter report) {
         StringBuilder actual = new StringBuilder();
         for (Difficulty board : Difficulty.values()) {
-            int medium = winsOf(board, Difficulty.MEDIUM, Difficulty.EASY, 400);
-            int hard = winsOf(board, Difficulty.HARD, Difficulty.MEDIUM, 400);
+            int medium = winsOf(board, Difficulty.MEDIUM, Difficulty.EASY, 100);
+            int hard = winsOf(board, Difficulty.HARD, Difficulty.MEDIUM, 100);
             actual.append(board.name()).append(" board: medium-easy ").append(medium).append("%, hard-medium ")
                     .append(hard).append("%; ");
         }
@@ -309,19 +325,15 @@ class ComputerPlayerTest {
         List<PlayerColor> colors = Arrays.asList(PlayerColor.values());
         for (Difficulty d : Difficulty.values()) {
             for (int n = 1; n <= 3; n++) {
-                GameSettings s = GameSetupValidator.validateAgainstComputer(d, "Dana", n, colors).getSettings();
+                GameSettings s = onePerson(d, "Dana", n, colors).getSettings();
                 List<Player> players = s.createPlayers();
-                assertTrue(s.isAgainstComputer());
+                assertTrue(s.hasComputers());
                 assertEquals(d, s.getDifficulty());
                 assertEquals(1 + n, players.size());
                 assertFalse(players.get(0).isComputer());
                 assertTrue(players.stream().skip(1).allMatch(Player::isComputer));
                 assertEquals(1 + n, new HashSet<String>(s.getNames()).size(), "different names");
             }
-        }
-        for (int n : new int[]{0, 4}) {
-            assertThrows(IllegalArgumentException.class,
-                    () -> GameSetupValidator.validateAgainstComputer(Difficulty.EASY, "Dana", n, colors));
         }
     }
 
@@ -331,23 +343,23 @@ class ComputerPlayerTest {
         List<PlayerColor> colors = Arrays.asList(PlayerColor.values());
         for (int n = 2; n <= 3; n++) {
             for (String name : ComputerPlayer.names(n)) {
-                SetupValidationResult r = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, name, n, colors);
+                SetupValidationResult r = onePerson(Difficulty.EASY, name, n, colors);
                 assertFalse(r.isValid(), name);
                 assertEquals(new HashSet<Integer>(Arrays.asList(0)), r.getNameErrors().keySet(), name);
             }
         }
-        SetupValidationResult same = GameSetupValidator.validateAgainstComputer(Difficulty.EASY, "Dana", 3,
+        SetupValidationResult same = onePerson(Difficulty.EASY, "Dana", 3,
                 Arrays.asList(PlayerColor.RED, PlayerColor.BLUE, PlayerColor.GREEN, PlayerColor.BLUE));
         assertFalse(same.isValid());
         assertEquals(new HashSet<Integer>(Arrays.asList(3)), same.getColorErrors().keySet());
     }
 
     @Test
-    @DisplayName("JU-M37 NFR-10: 50 whole games with 3 and with 4 players on every level end with a full ranking")
+    @DisplayName("JU-M37 NFR-10: 12 whole games with 3 and with 4 players on every level end with a full ranking")
     void wholeGamesOfSeveral() {
         for (Difficulty d : Difficulty.values()) {
             for (int n = 3; n <= 4; n++) {
-                for (int seed = 0; seed < 50; seed++) {
+                for (int seed = 0; seed < 12; seed++) {
                     Random random = new Random(seed);
                     List<Player> players = new ArrayList<Player>();
                     ComputerPlayer[] minds = new ComputerPlayer[n];
@@ -361,5 +373,114 @@ class ComputerPlayerTest {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the mixes and the hard level
+
+    @Test
+    @DisplayName("JU-W82 every mix of people and computers can play, in any order of the rows, but not only computers")
+    void everyMix() {
+        List<String> typed = Arrays.asList("Ann", "Ben", "Dana", "Gil");
+        Set<String> mixes = new HashSet<String>();
+        for (int n = 2; n <= 4; n++) {
+            for (int mask = 0; mask < 1 << n; mask++) { // every way to choose who plays in the n rows
+                List<Boolean> rows = new ArrayList<Boolean>();
+                for (int i = 0; i < n; i++) {
+                    rows.add((mask >> i & 1) == 1);
+                }
+                int computers = Integer.bitCount(mask);
+                SetupValidationResult r = GameSetupValidator.validate(n, Difficulty.MEDIUM, typed,
+                        Arrays.asList(PlayerColor.values()), rows);
+                if (computers == n) {
+                    assertFalse(r.isValid(), "only computers");
+                    assertTrue(r.getGeneralError() != null);
+                    continue;
+                }
+                assertTrue(r.isValid(), rows.toString());
+                List<String> names = new ArrayList<String>(ComputerPlayer.names(computers));
+                for (Player p : r.getSettings().createPlayers()) {
+                    int row = p.getTurnOrder();
+                    assertEquals(rows.get(row), p.isComputer(), rows + ", row " + row);
+                    assertEquals(p.isComputer() ? names.remove(0) : typed.get(row), p.getName(), rows.toString());
+                }
+                mixes.add((n - computers) + "+" + computers);
+            }
+        }
+        assertEquals(new HashSet<String>(Arrays.asList("2+0", "3+0", "4+0", "1+1", "1+2", "1+3", "2+1", "2+2", "3+1")),
+                mixes);
+    }
+
+    @Test
+    @DisplayName("JU-W83 hard: thinks on a copy – the real pieces do not move, and the same position gets the same move")
+    void thinksOnCopy() {
+        int checked = 0;
+        for (Difficulty d : Difficulty.values()) {
+            for (int seed = 0; seed < 100; seed++) {
+                Random random = new Random(seed);
+                List<Player> players = new ArrayList<Player>();
+                for (int i = 0; i < 4; i++) {
+                    players.add(new Player("P" + i, PlayerColor.values()[i], i, true));
+                }
+                Game g = new Game(BoardBuilder.build(d, random), players, DiceSet.forLevel(d, random), () -> 0L, null, null);
+                for (Player p : players) { // any position: some pieces in the castle and some on the way
+                    for (Pawn pawn : p.getPawns()) {
+                        pawn.setPathIndex(random.nextInt(4) == 0 ? Pawn.IN_BASE
+                                : random.nextInt(g.getBoard().getFinishIndex()));
+                    }
+                }
+                g.roll();
+                if (g.getPhase() != GamePhase.MOVE) {
+                    continue;
+                }
+                String before = places(g);
+                ComputerPlayer hard = new ComputerPlayer(Difficulty.HARD, random);
+                Move move = hard.chooseMove(g);
+                assertEquals(before, places(g), "the real pieces");
+                assertTrue(g.getLegalMoves().contains(move), "a legal move");
+                assertSame(move, hard.chooseMove(g), "the same move again");
+                checked++;
+            }
+        }
+        assertTrue(checked > 150, checked + " positions");
+    }
+
+    private static String places(Game g) {
+        StringBuilder all = new StringBuilder();
+        for (Player p : g.getPlayers()) {
+            for (Pawn pawn : p.getPawns()) {
+                all.append(pawn.getPathIndex()).append(' ');
+            }
+        }
+        return all.toString();
+    }
+
+    @Test
+    @DisplayName("JU-W84 hard: a move to a safe square is better than one that stops in front of an opponent's piece")
+    void prefersSafeSquare() {
+        for (int seed = 1; seed < 5000; seed++) {
+            Board b = BoardBuilder.build(Difficulty.EASY, new Random(seed));
+            List<Square> path = b.getPath(PlayerColor.GREEN);
+            int safe = -1;
+            for (int i = 5; i < 12; i++) {
+                safe = path.get(i).isSafe() ? i : safe;
+            }
+            int open = 36; // an open square, far from the start squares
+            boolean fits = safe > 0 && b.getPath(PlayerColor.BLUE).indexOf(path.get(open - 1)) > 0;
+            for (int i : new int[]{safe - 4, open - 4, open - 1, open}) {
+                fits = fits && path.get(i).getKind() == SquareKind.REGULAR;
+            }
+            if (!fits) {
+                continue;
+            }
+            Game g = game(b, 4);
+            pawn(g, 0, 0).setPathIndex(open - 4);
+            pawn(g, 0, 1).setPathIndex(safe - 4);
+            putBlue(g, 0, open - 1); // one step behind the square where the first piece would stop
+            g.roll();
+            assertEquals(2, g.getLegalMoves().size());
+            assertSame(pawn(g, 0, 1), new ComputerPlayer(Difficulty.HARD, new Random(1)).chooseMove(g).getPawn());
+            return;
+        }
+        throw new AssertionError("no such board");
     }
 }

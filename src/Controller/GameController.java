@@ -58,7 +58,7 @@ public class GameController implements GameListener {
     private static final String ROLL_HINT = "לחצו כאן כדי להטיל";
     /** The computer waits before every action, so the player can follow what it does. */
     private static final int COMPUTER_MILLIS = 700;
-    /** A question or a surprise of the computer has no window, so its note on the board stays longer. */
+    /** A surprise of the computer has no window, so its note on the board stays longer. */
     private static final int COMPUTER_READ_MILLIS = 1500;
     /** How soon to look again while the dice roll, a piece moves or a window is open. */
     private static final int COMPUTER_RETRY_MILLIS = 100;
@@ -75,6 +75,9 @@ public class GameController implements GameListener {
     /** The choices of all the computers of the game, or null in a game without them. */
     private ComputerPlayer computer;
     private boolean instantComputer;
+    /** How long the question of the computer is on the screen before its answer, and after it. */
+    private int thinkMillis = 2000;
+    private int answerMillis = 3500;
     private Game game;
     private boolean asking;
     /** הודעת סיום המשחק, אם המשחק נגמר בזמן שחלון שאלה פתוח; מוצגת אחרי שהוא נסגר. */
@@ -139,7 +142,7 @@ public class GameController implements GameListener {
         stop();
         Board board = BoardBuilder.build(settings.getDifficulty(), random);
         List<Player> players = settings.createPlayers();
-        computer = settings.isAgainstComputer() ? new ComputerPlayer(settings.getDifficulty(), random) : null;
+        computer = settings.hasComputers() ? new ComputerPlayer(settings.getDifficulty(), random) : null;
         // FR-15: the step die, and on the medium and hard levels also Boost or UltraBoost
         game = new Game(board, players, DiceSet.forLevel(settings.getDifficulty(), random),
                 System::currentTimeMillis, deck, new SurpriseDeck(random));
@@ -218,7 +221,7 @@ public class GameController implements GameListener {
                 animate(computer.chooseMove(game));
                 break;
             case QUESTION:
-                game.answer(computer.chooseAnswer(game.getPendingQuestion()));
+                answerForComputer();
                 break;
             case SURPRISE:
                 resolveComputerSurprise(game.getSurprises());
@@ -226,6 +229,32 @@ public class GameController implements GameListener {
             default:
                 break;
         }
+    }
+
+    /** The question is shown also when the computer answers it, so everybody can follow. */
+    private void answerForComputer() {
+        final Game current = game;
+        Question question = current.getPendingQuestion();
+        int answer = computer.chooseAnswer(question);
+        if (instantComputer) {
+            current.answer(answer);
+            return;
+        }
+        asking = true;
+        try {
+            sounds.questionOpens();
+            QuestionDialog.watch(frame, question, current.getQuestionPawn().getOwner(), answer, current::answer,
+                    thinkMillis, answerMillis);
+        } catch (RuntimeException e) {
+            // as with the question of a person: without the window the game still goes on
+            System.err.println("Question window of the computer failed: " + e);
+            if (current.getPhase() == GamePhase.QUESTION && current.getPendingQuestion() == question) {
+                current.answer(answer);
+            }
+        } finally {
+            asking = false;
+        }
+        showGameOverAfterQuestion();
     }
 
     private void resolveComputerSurprise(SurpriseHandler surprises) {
@@ -419,9 +448,7 @@ public class GameController implements GameListener {
         view.setRollEnabled(false);
         if (p.isComputer()) {
             view.setHint(computerHint(p));
-            view.explain(game.getQuestionPawn(), "שאלה " + q.getLevel().getHebrewName() + ": " + p.getName()
-                    + " עונה...");
-            waitForComputer(COMPUTER_READ_MILLIS);
+            wakeComputer();
             return;
         }
         view.setHint("ענו על השאלה");
@@ -485,7 +512,8 @@ public class GameController implements GameListener {
         if (r.hasMoves()) {
             view.setRollEnabled(false);
             wakeComputer();
-            view.setHint(owner.isComputer() ? computerHint(owner) : owner.getName() + ": בחרו כלי מסומן (" + r.getUltraBoostSteps() + " צעדים"
+            view.setHint(owner.isComputer() ? computerHint(owner)
+                    : owner.getName() + ": בחרו כלי מסומן (" + r.getUltraBoostSteps() + " צעדים"
                     + (r.getStepRoll() == 6 ? ", או הוצאה מהטירה" : "") + ")");
         } else if (r.isContinues() && game != null && game.getPhase() == GamePhase.QUESTION) {
             announceQuestion(game.getQuestionPawn().getOwner(), game.getPendingQuestion());
@@ -532,6 +560,10 @@ public class GameController implements GameListener {
         } finally {
             asking = false;
         }
+        showGameOverAfterQuestion();
+    }
+
+    private void showGameOverAfterQuestion() {
         if (gameOverAfterQuestion != null) {
             Runnable show = gameOverAfterQuestion;
             gameOverAfterQuestion = null;
@@ -565,12 +597,11 @@ public class GameController implements GameListener {
     @Override
     public void onAnswered(AnswerResult r) {
         AnswerCheck check = r.getCheck();
-        recordAnswer(check);
         Player p = r.getPawn().getOwner();
-        String level = check.getQuestion().getLevel().getHebrewName();
-        if (p.isComputer()) {
-            view.explain(r.getPawn(), p.getName() + (check.isCorrect() ? " ענה נכון" : " טעה"));
+        if (!p.isComputer()) {
+            recordAnswer(check); // the statistics are about people: how hard a question is for them
         }
+        String level = check.getQuestion().getLevel().getHebrewName();
         if (check.isCorrect()) {
             view.appendLog(p.getName() + " ענה נכון על שאלה " + level + ".");
         } else {

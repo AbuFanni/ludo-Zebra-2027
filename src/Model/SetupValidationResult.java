@@ -26,10 +26,6 @@ public final class SetupValidationResult {
         }
     }
 
-    void clearNameErrors() {
-        nameErrors.clear();
-    }
-
     void setGeneralError(String message) {
         this.generalError = message;
     }
